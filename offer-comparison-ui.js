@@ -1,7 +1,9 @@
-import {buildComparison,comparisonRecommendations,sortComparison,cheaperIdentical,completeOffer} from "./offer-comparison.js?v=49";
+import {buildComparison,comparisonRecommendations,sortComparison,cheaperIdentical,completeOffer} from "./offer-comparison.js?v=51";
+import {offerOpeningLink} from "./supabase/functions/live-web-search/product-link.mjs?v=51";
 const euros=value=>new Intl.NumberFormat("de-DE",{style:"currency",currency:"EUR"}).format(value);
 function el(tag,className,content){const node=document.createElement(tag);if(className)node.className=className;if(content!==undefined)node.textContent=content;return node;}
-function link(label,url,className=""){const node=el("a",className,label);node.href=url;node.target="_blank";node.rel="noopener noreferrer";return node;}
+function link(label,url,className=""){const node=el("a",className,label);node.setAttribute("href",url);node.target="_blank";node.rel="noopener noreferrer";return node;}
+const destination=row=>row.offerLinkType==="lookup"?offerOpeningLink(row.name,row.merchant):row.url;
 function ratingLabel(row){return row.rating?`${row.rating.value.toLocaleString("de-DE")} / ${row.rating.best} · ${row.rating.count} Produktbewertungen`:"Noch keine Produktbewertungen";}
 const conditions={new:"Neuware laut Anbieter",used:"Gebraucht laut Anbieter",refurbished:"Überholt laut Anbieter",damaged:"Beschädigt laut Anbieter",unknown:"Zustand beim Händler prüfen"};
 const unresolvedNames={axle:"Achse",side:"Einbauseite",source:"Herstellerquelle",equipment_code:"Ausstattungscode"};
@@ -28,7 +30,7 @@ function card(row,rows,recommendations,onPhotoError){
  const when=Date.parse(row.observedAt);if(Number.isFinite(when))body.append(el("p","comparison-detail","Preisstand: "+new Date(when).toLocaleString("de-DE")));
  if(row.factsAt)body.append(el("p","comparison-detail","Weitere Angaben: Stand "+new Date(row.factsAt).toLocaleString("de-DE")));
  const cheaper=cheaperIdentical(row,rows);if(cheaper)body.append(link("Gleiches Teil und gleicher Lieferumfang bei "+cheaper.merchant+": "+euros(cheaper.price),cheaper.url,"comparison-alternative"));
- const actions=el("div","comparison-actions");actions.append(link(row.offerLinkType==="shopping"?"Angebot bei Google Shopping ↗":"Zum Händler ↗",row.url,"comparison-buy"));if(row.sourceUrl)actions.append(link("Herstellerbeleg ↗",row.sourceUrl));body.append(actions);article.append(body);return article;
+ const actions=el("div","comparison-actions");actions.append(link(row.offerLinkType==="lookup"?"Händlerangebot öffnen ↗":"Zum Händler ↗",destination(row),"comparison-buy"));if(row.sourceUrl)actions.append(link("Herstellerbeleg ↗",row.sourceUrl));body.append(actions);article.append(body);return article;
 }
 function featuredPanel(rows,recommendations,onPhotoError){
  const panel=el("section","comparison-featured");panel.setAttribute("aria-label","Qualitätsempfehlung");const row=recommendations.featured;
@@ -36,7 +38,7 @@ function featuredPanel(rows,recommendations,onPhotoError){
  const visual=el("div","comparison-featured-photo");visual.append(photo(row,onPhotoError));const body=el("div","comparison-featured-body");
  body.append(el("span","comparison-badge comparison-recommended-badge","Empfohlen"),el("h3","",row.name),el("p","comparison-featured-price",euros(row.price)+" · "+row.merchant),el("p","",ratingLabel(row)));
  body.append(el("p","comparison-featured-reason","Warum empfohlen: "+(row.fitment==="cross_reference_found"?"OE-Referenz mit dokumentierter Fahrzeuganwendung verknüpft":"Herstelleranwendung gefunden")+", keine bekannten offenen Abgleichpunkte und mindestens 4 / 5 aus mindestens 5 Produktbewertungen. Die Rangfolge berücksichtigt auch die Anzahl der Bewertungen."));
- body.append(link(row.offerLinkType==="shopping"?"Empfohlenes Angebot bei Google Shopping ↗":"Empfohlenes Angebot ansehen ↗",row.url,"comparison-buy"));panel.append(visual,body);return panel;
+ body.append(link("Empfohlenes Angebot ansehen ↗",destination(row),"comparison-buy"));panel.append(visual,body);return panel;
 }
 export function renderOfferComparison(container,data={},options={}){
  const rows=buildComparison(data);container.replaceChildren();container.hidden=!rows.length;if(!rows.length)return {rows,offers:[]};

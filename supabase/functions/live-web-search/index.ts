@@ -11,6 +11,8 @@ import {understandPartQuery} from "./part-search.mjs";
 import {lookupShopping} from "./search-providers.mjs";
 import {shoppingProducts,shoppingQuery,combineProducts} from "./shopping-products.mjs";
 import {offerObservations} from "./offer-observations.mjs";
+import {offerInput,merchantSearchLink} from "./product-link.mjs";
+import {merchantQuery,merchantResult} from "./offer-resolver.mjs";
 
 const publishableKeys = () => Object.values(JSON.parse(Deno.env.get("SUPABASE_PUBLISHABLE_KEYS") || "{}"));
 const serviceKey = () => JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}").default ||
@@ -65,7 +67,7 @@ async function saveResearch(key:string, payload:any, minutes:number, checked = n
       query_hash:key,payload,checked_at:checked.toISOString(),
       expires_at:new Date(+checked+minutes*60000).toISOString()
     }]);
-  } catch { console.warn("CarParts search cache write failed"); }
+  } catch { console.warn("PartKryx search cache write failed"); }
 }
 
 async function manufacturerReferences(vehicle:Vehicle, category:string) {
@@ -87,7 +89,7 @@ async function webResearch(key:string, vehicle:Vehicle, term:string, category:st
   const phrase=reference
     ? [term,reference,applications[0]?.manufacturer,vehicle.make,vehicle.model].filter(Boolean).join(" ")
     : partsQuery(vehicle,term);
-  const web = await lookupSerper(phrase+" Ersatzteil kaufen -site:ebay.de -site:ebay.com",Deno.env.get("SERPER_API_KEY"));
+  const web = await lookupSerper([phrase,details.transmission,"Ersatzteil kaufen -site:ebay.de -site:ebay.com"].filter(Boolean).join(" "),Deno.env.get("SERPER_API_KEY"));
   if (web.status!=="live") return web;
   try {
     const links = new Map();
@@ -129,7 +131,7 @@ async function research(vehicle:Vehicle, term:string, category:string, key:strin
     catalogueParts(database,engines,vehicle,term,category,true)
   ]);
   if (reviewed.status==="rejected" || catalogue.status==="rejected") {
-    console.warn("CarParts source lookup unavailable", reviewed.status, catalogue.status);
+    console.warn("PartKryx source lookup unavailable", reviewed.status, catalogue.status);
   }
   const applications = catalogue.status==="fulfilled" ? catalogue.value : [];
   const foundParts = [...new Map(filterApplications(applications,vehicle,term,details).map(p=>[p.id,p])).values()];
@@ -172,10 +174,10 @@ async function research(vehicle:Vehicle, term:string, category:string, key:strin
   const observations=offerObservations(products);
   if (observations.length) {
     await database("rpc/save_catalogue_offer_observations",{},{records:observations})
-      .catch(()=>console.warn("CarParts merchant observations could not be stored"));
+      .catch(()=>console.warn("PartKryx merchant observations could not be stored"));
   }
   const failures = [...direct.failures,...fallback.failures];
-  for (const {merchant,reason} of failures) console.warn("CarParts merchant",merchant,reason);
+  for (const {merchant,reason} of failures) console.warn("PartKryx merchant",merchant,reason);
   const payload = {
     products, search_plan:plan, shopping_status:shopping.status,
     results:web.results, references, web_status:web.status,
@@ -192,6 +194,20 @@ async function research(vehicle:Vehicle, term:string, category:string, key:strin
   return {...payload,status:hasResults?"live":"empty",fetched_at:checked.toISOString()};
 }
 
+async function resolveOffer(input:{name:string;merchant:string}){
+  const key=await hashKey(["merchant-offer-link-v3",input]);
+  const cached=await savedResearch(key);if(cached)return cached;
+  const fallback={status:"search",search_url:merchantSearchLink(input.name,input.merchant)};
+  if(!Deno.env.get("SERPER_API_KEY"))return fallback;
+  const claim=await database("rpc/reserve_parts_web_lookup",{},{key_hash:key});
+  if(claim!=="reserved")return {...fallback,reason:claim};
+  const result=await lookupSerper(merchantQuery(input),Deno.env.get("SERPER_API_KEY"));
+  const url=merchantResult(result.results,input);
+  const payload=url?{status:"resolved",url}:{...fallback,reason:result.status};
+  await saveResearch(key,payload,url?1440:10);
+  return payload;
+}
+
 Deno.serve(async (request:Request)=>{
   const {allowed, headers, json} = siteRequest(request, "content-type, apikey");
   if (!allowed) return json({error:"Origin not permitted"},403);
@@ -200,6 +216,11 @@ Deno.serve(async (request:Request)=>{
   try {
     if (!publishableKeys().includes(request.headers.get("apikey")||"")) return json({error:"Invalid publishable key"},401);
     const p = await readJson(request,4000);
+    if(p?.action==="resolve_offer"){
+      const input=offerInput(p);
+      if(!input||Object.keys(p).some(key=>!["action","name","merchant"].includes(key)))return json({error:"Invalid offer"},422);
+      return json(await resolveOffer(input));
+    }
     if (!p || typeof p!=="object" || Array.isArray(p) || Object.keys(p).some(key=>!fields.has(key))) {
       return json({error:"Invalid input"},422);
     }
@@ -222,11 +243,11 @@ Deno.serve(async (request:Request)=>{
     if(understanding.status==="ambiguous")return json({status:"needs_clarification",understanding,products:[],results:[],references:[],provider:"none"});
     term=understanding.query;
     const category=p.literal ? "" : understanding.category || (understanding.status==="identifier"?normalize(p.category||""):"");
-    const key = await hashKey(["complete-offers-v4",Boolean(Deno.env.get("SERPER_API_KEY")),vehicle,term,category,details,p.literal===true]);
+    const key = await hashKey(["complete-offers-v6",Boolean(Deno.env.get("SERPER_API_KEY")),vehicle,term,category,details,p.literal===true]);
     return json({...await research(vehicle,term,category,key,details),understanding});
   } catch (error) {
     if (error instanceof JsonBodyError) return json({error:error.message},error.status);
-    console.error("CarParts research",error instanceof Error ? error.message : "unknown");
+    console.error("PartKryx research",error instanceof Error ? error.message : "unknown");
     return json({status:"error",products:[],results:[],references:[]},503);
   }
 });

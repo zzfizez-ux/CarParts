@@ -1,6 +1,6 @@
-import {hasPartNumber, partNumber, seriesEvidence, words} from "./vehicle-fitment.mjs?v=48";
+import {hasPartNumber, partNumber, seriesEvidence, transmissionConflict, words} from "./vehicle-fitment.mjs?v=51";
 
-const limits = {engine:160, oe_number:40, axle:10, side:10, equipment_code:3};
+const limits = {engine:160, transmission:80, oe_number:40, axle:10, side:10, equipment_code:3};
 const enums = {axle:["front","rear"], side:["left","right"]};
 export function validateSearchDetails(input = {}) {
   if (!input || typeof input!=="object" || Array.isArray(input) || Object.keys(input).some(key=>!(key in limits)))
@@ -62,6 +62,7 @@ export function filterProducts(products,applications,term,details={},excluded=[]
   return products.filter(product=>{
     if(requestConflicts(searchTerm(term,details)+" "+product.name).length)return false;
     const identity=[product.name,product.sku,product.description,product.url].filter(Boolean).join(" ");
+    if (transmissionConflict(identity, details.transmission)) return false;
     const matched=applications.filter(row=>(row.id===product.part_id && (product.evidence==="manufacturer"||product.evidence==="shopping")) ||
       (product.evidence==="shopping"&&row.id===product.reference_part_id&&(row.oe||[]).some(number=>hasPartNumber(identity,number))));
     return !conflictsWithApplications(identity,excluded) && matchesRequestedReference(identity,details.oe_number,matched);
@@ -117,7 +118,7 @@ export function filterApplications(rows,vehicle,term,details={}) {
 export function searchPlan(vehicle,term,category,details={},engines=[],applications=[],{preflight=false}={}) {
   if(requestConflicts(term,details).length)return {status:"conflict",questions:[],matched_parts:[],message:"Einbaupositionen widersprechen sich. Bitte Suchbegriff und Zusatzangaben korrigieren."};
   const selected=selectedDetails(term,details),type=words(category||term),questions=[];
-  const ask=(key,label,help,options=[])=>questions.push({key,label,help,options,max_length:limits[key],optional:["oe_number","equipment_code"].includes(key)});
+  const ask=(key,label,help,options=[])=>questions.push({key,label,help,options,max_length:limits[key],optional:["oe_number","equipment_code","transmission"].includes(key)});
   const engine=String(details.engine||vehicle.engine||"");
   if (!engine || (engines.length && !engines.some(row=>words(row.designation)===words(engine)))) {
     ask("engine","Genaue Motorisierung / Elektro-Variante","Motorcode und Leistung stehen z. B. in Fahrzeugunterlagen. Wähle nur die tatsächlich vorhandene Variante.",
@@ -127,7 +128,9 @@ export function searchPlan(vehicle,term,category,details={},engines=[],applicati
     ask("axle","Vorder- oder Hinterachse?","Die Einbauposition unterscheidet die Ausführungen.",[{value:"front",label:"Vorne"},{value:"rear",label:"Hinten"}]);
   if (/spiegel|scheinwerfer|ruckleucht|querlenker|antriebswelle|spurstangenkopf/.test(type) && !selected.side)
     ask("side","Linke oder rechte Fahrzeugseite?","Links und rechts werden in Fahrtrichtung angegeben.",[{value:"left",label:"Links"},{value:"right",label:"Rechts"}]);
-  if (preflight) return {status:questions.length?"needs_details":"ready_to_search",questions};
+  if (/getriebe|kupplungsaktuator|transmission/.test(type))
+    ask("transmission","Getriebeart oder Getriebecode, falls bekannt","Zum Beispiel Automatik, DSG, DQ250 oder ZF 6HP21. Bekannte Angaben aus deinen Unterlagen helfen, die Ausführung einzugrenzen. Du kannst das Feld frei lassen.");
+  if (preflight) return {status:questions.some(question=>!question.optional)?"needs_details":"ready_to_search",questions};
   const eligible=filterApplications(applications,vehicle,term,details);
   const codes=[...new Set(eligible.flatMap(row=>row.assessment.equipment_codes))];
   if (codes.length && !selected.equipment_code)

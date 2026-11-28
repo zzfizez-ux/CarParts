@@ -22,8 +22,8 @@ Deno.serve(async req=>{
   const time=new Date(login.timestamp*1000).toLocaleString("de-DE",{timeZone:"Europe/Berlin"});
   const response=await fetch("https://api.resend.com/emails",{method:"POST",headers:{
    Authorization:"Bearer "+key,"Content-Type":"application/json","Idempotency-Key":"carparts-login-"+claims.session_id
-  },body:JSON.stringify({from,to:[user.email],subject:"Neue Anmeldung bei CarParts",
-   text:"Dein CarParts-Konto wurde am "+time+" Uhr (Berlin) angemeldet. Wenn du das warst, ist nichts zu tun. Andernfalls ändere dein Passwort über „Passwort vergessen“ auf "+primarySiteUrl()}),signal:AbortSignal.timeout(8000)});
+  },body:JSON.stringify({from:from.includes("<")?from.replace(/^[^<]*/,"PartKryx "):from,to:[user.email],subject:"Neue Anmeldung bei PartKryx",
+   text:"Dein PartKryx-Konto wurde am "+time+" Uhr (Berlin) angemeldet. Wenn du das warst, ist nichts zu tun. Andernfalls ändere dein Passwort über „Passwort vergessen“ auf "+primarySiteUrl()}),signal:AbortSignal.timeout(8000)});
   return reply(response.ok?204:502);
  }catch{return reply(503)}
 });

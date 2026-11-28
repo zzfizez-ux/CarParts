@@ -3,18 +3,19 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'; frame-src 'none'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.8/dist/umd/supabase.js https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1/; worker-src 'self' blob:; connect-src 'self' https://umhzxsryqhwzxrmkbmwp.supabase.co https://cdn.jsdelivr.net https://vpic.nhtsa.dot.gov; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' https: data: blob:">
-<meta name="description" content="CarParts — search compatible vehicle parts with vehicle data, VIN/OCR assistance and transparent fitment confidence.">
-<title>CarParts — Find the right part. First time.</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'; frame-src https://sketchfab.com; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.8/dist/umd/supabase.js https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1/; worker-src 'self' blob:; connect-src 'self' https://umhzxsryqhwzxrmkbmwp.supabase.co https://cdn.jsdelivr.net https://vpic.nhtsa.dot.gov; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' https: data: blob:">
+<meta name="description" content="PartKryx — search compatible vehicle parts with vehicle data, VIN/OCR assistance and transparent fitment confidence.">
+<title>PartKryx — Find the right part. First time.</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=49.1">
+<link rel="stylesheet" href="styles.css?v=51">
+<link rel="stylesheet" href="showroom.css?v=51">
 <link rel="stylesheet" href="account.css?v=28">
 </head>
 <body>
 <header class="nav">
-<a class="brand" href="#"><span class="brand-mark">CP</span><span>Car<span>Parts</span></span></a>
-<nav class="nav-links"><a href="#how" data-i18n="how">How it works</a><a href="#parts" data-i18n="browse">Browse parts</a><a href="#why" data-i18n="why">Why CarParts</a></nav>
+<a class="brand" href="#"><span class="brand-mark">PK</span><span>Part<span>Kryx</span></span></a>
+<nav class="nav-links"><a href="#how" data-i18n="how">How it works</a><a href="#parts" data-i18n="browse">Browse parts</a><a href="#why" data-i18n="why">Why PartKryx</a></nav>
 <div class="nav-tools">
   <button class="tool-btn" id="themeBtn" type="button" title="Toggle dark mode">☾ <span data-i18n="dark">Dark</span></button>
   <button class="tool-btn" id="langBtn" type="button">DE</button>
@@ -27,11 +28,41 @@
 <main>
 <section class="hero"><div class="hero-copy"><div class="eyebrow"><span class="pulse"></span><span data-i18n="smart">Smart vehicle parts search</span></div>
 <h1 data-i18n="heroTitle">Find the right part.<br><em>First time.</em></h1>
-<p class="hero-text" data-i18n="heroText">Tell us what you drive and what you need. CarParts matches compatible parts to your vehicle — from everyday replacements to original OEM parts.</p>
+<p class="hero-text" data-i18n="heroText">Tell us what you drive and what you need. PartKryx matches compatible parts to your vehicle — from everyday replacements to original OEM parts.</p>
 <div class="hero-actions"><a class="primary-btn" href="#finder" data-i18n="findPart">Find a part <span>→</span></a><a class="text-btn" href="#how" data-i18n="seeHow">See how it works</a></div>
 <div class="trust-row"><div><strong>100%</strong><span data-i18n="compat">compatibility focused</span></div><div><strong>OEM</strong><span data-i18n="after">and aftermarket</span></div><div><strong>VIN</strong><span data-i18n="data">vehicle data assisted</span></div></div></div>
-<div class="hero-visual"><div class="visual-glow"></div><div class="vehicle-card"><div class="vehicle-top"><span data-i18n="yourVehicle">YOUR VEHICLE</span><b>● <span id="vehicleStatus" data-i18n="ready">READY</span></b></div><div class="car-art"><svg viewBox="0 0 620 250"><path d="M92 166c16-33 44-49 88-57l63-53c19-16 44-25 69-25h76c31 0 57 12 80 37l35 40c34 7 61 18 77 38l10 13c6 8 1 18-9 18H105c-17 0-23-2-13-11Z" fill="url(#carPaint)" stroke="#e9eef2" stroke-width="4"/><defs><linearGradient id="carPaint" x1="0" x2="1"><stop offset="0" stop-color="#b8c4d1"/><stop offset=".55" stop-color="#f2f5f7"/><stop offset="1" stop-color="#8e9baa"/></linearGradient></defs><path d="M248 71l-46 38h98V71zM317 71v38h143l-32-37c-17-14-35-20-56-20h-55z" fill="#263442" opacity=".9"/><circle cx="188" cy="169" r="42" fill="#151c24"/><circle cx="188" cy="169" r="21" fill="#8793a0"/><circle cx="473" cy="169" r="42" fill="#151c24"/><circle cx="473" cy="169" r="21" fill="#8793a0"/></svg></div>
-<div class="vehicle-info"><div><strong id="vehicleName">Vehicle not selected</strong><span id="vehicleSub">Choose make, model and year below</span></div><button id="changeVehicle" data-i18n="change">Change</button></div></div><div class="floating-chip chip-one">✓ <span data-i18n="exactFit">Vehicle check</span></div><div class="floating-chip chip-two">VIN + OEM</div></div></section>
+<div class="hero-visual">
+<section class="showroom" data-showroom aria-label="Drehbare 3D-Fahrzeugansicht">
+  <div class="showroom-top"><span>PartKryx Garage</span><div class="showroom-controls">
+    <button type="button" data-car-prev aria-label="Vorheriges Auto">‹</button>
+    <button type="button" data-car-pause aria-label="Automatischen Wechsel und Drehung pausieren">Ⅱ</button>
+    <button type="button" data-car-next aria-label="Nächstes Auto">›</button>
+  </div></div>
+  <div class="showroom-stage">
+    <canvas tabindex="0" aria-label="3D-Auto drehen" aria-describedby="showroomHelp">Die 3D-Ansicht benötigt WebGL. Öffne alternativ das detaillierte Modell.</canvas>
+    <div class="showroom-embed" data-car-embed hidden></div>
+    <div class="showroom-view-tools">
+      <button type="button" data-car-zoom-in aria-label="Auto vergrößern">+</button>
+      <button type="button" data-car-zoom-out aria-label="Auto verkleinern">−</button>
+      <button type="button" data-car-reset aria-label="Ansicht zurücksetzen">↺</button>
+    </div>
+  </div>
+  <div class="showroom-bottom">
+    <div class="showroom-info"><div><h2 data-car-title>Deine 3D-Garage</h2><p data-car-subtitle>Vier Modelle entdecken</p></div><span class="showroom-counter" data-car-counter>01 / 04</span></div>
+    <p class="showroom-status" data-car-status id="showroomHelp">Ziehen zum Drehen · Stilisierte 3D-Ansicht</p>
+    <div class="showroom-tabs" aria-label="Ausgestelltes Auto auswählen">
+      <button type="button" data-car-index="0" aria-label="BMW X5 anzeigen" aria-pressed="false"></button>
+      <button type="button" data-car-index="1" aria-label="Mercedes-AMG CLS 63 S anzeigen" aria-pressed="false"></button>
+      <button type="button" data-car-index="2" aria-label="Mercedes-Benz S 600 W221 anzeigen" aria-pressed="false"></button>
+      <button type="button" data-car-index="3" aria-label="BMW M3 Competition anzeigen" aria-pressed="false"></button>
+    </div>
+    <button class="showroom-detail" type="button" data-car-detail>Detailliertes 3D-Modell</button>
+    <p class="showroom-credit" data-car-credit hidden></p>
+  </div>
+</section>
+<div class="selected-vehicle-summary"><div class="vehicle-top"><span data-i18n="yourVehicle">DEIN FAHRZEUG</span><b><span id="vehicleStatus">NICHT AUSGEWÄHLT</span></b></div>
+<div class="vehicle-info"><div><strong id="vehicleName">Noch kein Fahrzeug ausgewählt</strong><span id="vehicleSub">Wähle dein Auto für die Teilesuche aus</span></div><button id="changeVehicle" data-i18n="change">Ändern</button></div></div>
+</div></section>
 
 <section class="finder-section" id="finder"><div class="section-heading"><div><span class="eyebrow" data-i18n="finder">PART FINDER</span><h2 data-i18n="startKnow">Start with what you know.</h2></div><p data-i18n="finderText">Search the live vehicle database by make, model, year and engine. You can also choose a vehicle photo for local VIN recognition.</p></div>
 <div class="finder-grid">
@@ -44,7 +75,7 @@
 <div class="vin-validation-panel">
   <div class="vin-controls"><button type="button" id="vinCheckBtn">VIN jetzt prüfen</button><button type="button" id="vinApplyBtn" hidden>VIN-Fahrzeugdaten übernehmen</button></div>
   <div id="vinStatus" class="vin-status vin-idle" role="status" aria-live="polite">VIN optional – prüfe die Nummer, bevor du dich auf Fahrzeugangaben verlässt.</div>
-  <small class="vin-privacy">VIN-Prüfung über die öffentliche NHTSA-Fahrzeugdatenbank (USA). Dabei wird deine VIN zur Prüfung an NHTSA übermittelt. CarParts speichert die VIN weder in der Garage noch in Supabase. Eine bestätigte VIN ist keine Garantie, dass ein Ersatzteil passt – Motor-/PR-Code und Herstellerangaben bleiben wichtig.</small>
+  <small class="vin-privacy">VIN-Prüfung über die öffentliche NHTSA-Fahrzeugdatenbank (USA). Dabei wird deine VIN zur Prüfung an NHTSA übermittelt. PartKryx speichert die VIN weder in der Garage noch in Supabase. Eine bestätigte VIN ist keine Garantie, dass ein Ersatzteil passt – Motor-/PR-Code und Herstellerangaben bleiben wichtig.</small>
 </div>
 <label class="full"><span data-i18n="need">What do you need?</span><div class="search-input"><span>⌕</span><input id="partSearch" maxlength="80" data-i18n-placeholder="partPlaceholder" placeholder="e.g. front brake pads, oil filter…"><button id="searchBtn" data-i18n="search">Search</button></div></label>
 <div id="partSearchHints" hidden aria-live="polite"></div>
@@ -58,15 +89,15 @@
 <div class="vehicle-confirm" id="vehicleConfirm"><span>✓</span><div><strong id="confirmTitle">No vehicle selected</strong><small id="confirmText">Select make, model and year to build a fitment profile.</small></div><button class="ghost-btn" id="saveGarageBtn" type="button" data-i18n="saveGarage" disabled>Save vehicle</button><div class="profile-readout"><small>Fahrzeugangaben / Details<br>keine Passgarantie</small><b id="fitmentScore" class="fitment-score">0%</b></div></div>
 </div></div></section>
 
-<section class="results-section" id="parts"><div class="results-head"><div><span class="eyebrow" data-i18n="matched">PARTS ON CARPARTS</span><h2 id="resultsTitle">Select a vehicle to search parts</h2></div><span class="catalog-evidence-pill">Herstellerbelege · gezielte Teilesuche</span></div><div class="catalog-status" id="catalogStatus"><span class="catalog-dot"></span><span>CarParts Katalog · geprüfte Artikel direkt auf dieser Seite</span></div><section id="searchUnderstanding" aria-live="polite" hidden></section><section id="searchGuide" class="search-guide" aria-live="polite" hidden></section><section id="offerComparison" class="offer-comparison" aria-label="Angebotsvergleich" hidden></section><section id="sharedResearch" aria-live="polite"></section><div class="results-grid" id="resultsGrid"></div></section>
+<section class="results-section" id="parts"><div class="results-head"><div><span class="eyebrow" data-i18n="matched">PARTS ON PARTKRYX</span><h2 id="resultsTitle">Select a vehicle to search parts</h2></div><span class="catalog-evidence-pill">Herstellerbelege · gezielte Teilesuche</span></div><div class="catalog-status" id="catalogStatus"><span class="catalog-dot"></span><span>PartKryx Katalog · geprüfte Artikel direkt auf dieser Seite</span></div><section id="searchUnderstanding" aria-live="polite" hidden></section><section id="searchGuide" class="search-guide" aria-live="polite" hidden></section><section id="offerComparison" class="offer-comparison" aria-label="Angebotsvergleich" hidden></section><section id="sharedResearch" aria-live="polite"></section><div class="results-grid" id="resultsGrid"></div></section>
 
-<section class="confidence"><div class="confidence-icon">✓</div><div><span class="eyebrow" data-i18n="noGuess">NO GUESSING</span><h2 data-i18n="confidenceTitle">Not enough information? We'll tell you exactly what to check.</h2><p data-i18n="confidenceText">If more than one variant is possible, CarParts will not pretend the fit is certain. We'll explain what is missing — such as VIN, engine code, OEM number, dimensions or a clearer photo.</p></div><button class="outline-btn light" id="learnBtn" data-i18n="example">See an example →</button></section>
+<section class="confidence"><div class="confidence-icon">✓</div><div><span class="eyebrow" data-i18n="noGuess">NO GUESSING</span><h2 data-i18n="confidenceTitle">Not enough information? We'll tell you exactly what to check.</h2><p data-i18n="confidenceText">If more than one variant is possible, PartKryx will not pretend the fit is certain. We'll explain what is missing — such as VIN, engine code, OEM number, dimensions or a clearer photo.</p></div><button class="outline-btn light" id="learnBtn" data-i18n="example">See an example →</button></section>
 
-<section class="how" id="how"><div class="section-heading centered"><span class="eyebrow" data-i18n="howIt">HOW IT WORKS</span><h2 data-i18n="howTitle">Parts shopping, without the parts knowledge.</h2><p data-i18n="howText">Vehicle data is used first. Fitment confidence is shown before you choose a part.</p></div><div class="steps"><article><span>01</span><div class="step-icon">🚗</div><h3 data-i18n="step1">Identify your vehicle</h3><p data-i18n="step1p">Use the live vehicle database, a VIN, or upload a document/photo for identifier extraction.</p></article><article><span>02</span><div class="step-icon">⌕</div><h3 data-i18n="step2">Tell us what you need</h3><p data-i18n="step2p">Search by part name. CarParts keeps the selected vehicle attached to the search.</p></article><article><span>03</span><div class="step-icon">✓</div><h3 data-i18n="step3">Choose your match</h3><p data-i18n="step3p">Compare value, premium and OEM options, with uncertainty shown clearly.</p></article></div></section>
+<section class="how" id="how"><div class="section-heading centered"><span class="eyebrow" data-i18n="howIt">HOW IT WORKS</span><h2 data-i18n="howTitle">Parts shopping, without the parts knowledge.</h2><p data-i18n="howText">Vehicle data is used first. Fitment confidence is shown before you choose a part.</p></div><div class="steps"><article><span>01</span><div class="step-icon">🚗</div><h3 data-i18n="step1">Identify your vehicle</h3><p data-i18n="step1p">Use the live vehicle database, a VIN, or upload a document/photo for identifier extraction.</p></article><article><span>02</span><div class="step-icon">⌕</div><h3 data-i18n="step2">Tell us what you need</h3><p data-i18n="step2p">Search by part name. PartKryx keeps the selected vehicle attached to the search.</p></article><article><span>03</span><div class="step-icon">✓</div><h3 data-i18n="step3">Choose your match</h3><p data-i18n="step3p">Compare value, premium and OEM options, with uncertainty shown clearly.</p></article></div></section>
 <section class="why" id="why"><div><span class="eyebrow" data-i18n="built">BUILT DIFFERENT</span><h2 data-i18n="builtTitle">The simple way to find vehicle parts.</h2></div><div class="feature-list"><div><b>01</b><div><h3 data-i18n="f1">Vehicle-first search</h3><p data-i18n="f1p">Vehicle selection comes before part matching, reducing generic and incorrect results.</p></div></div><div><b>02</b><div><h3 data-i18n="f2">Clear compatibility</h3><p data-i18n="f2p">No fake certainty. Missing fitment information is called out and explained.</p></div></div><div><b>03</b><div><h3 data-i18n="f3">Your preference, your price</h3><p data-i18n="f3p">Find the cheapest good option, best value, premium quality or original parts.</p></div></div></div></section>
-</main><footer><div class="brand"><span class="brand-mark">CP</span><span>Car<span>Parts</span></span></div><p>Find the right part. First time.</p><small>© 2026 CarParts · Smarter vehicle parts search</small><span class="source-credits">Vehicle data by <a href="https://vehiclesdb.com" target="_blank" rel="noopener noreferrer">VehiclesDB</a> (CC BY 4.0, <a href="https://github.com/zzfizez-ux/CarParts/blob/main/data/VEHICLESDB-ATTRIBUTION.md" target="_blank" rel="noopener noreferrer">Quellnachweise</a>) · Diagnose-Hinweise: <a href="https://github.com/MechanicDB/MechanicDB-public" target="_blank" rel="noopener noreferrer">MechanicDB</a> (ODbL 1.0) · Modelle und Baureihen: <a href="https://github.com/gor3a/vehicle-makes-models">vehicle-makes-models</a> / autoevolution.com · <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a> · <a href="series-index.js">bearbeiteter Modellindex</a></span><span class="site-version" aria-label="Website-Version">CarParts Build 49 · 27.11.2026</span></footer>
+</main><footer><div class="brand"><span class="brand-mark">PK</span><span>Part<span>Kryx</span></span></div><p>Find the right part. First time.</p><small>© 2026 PartKryx · Smarter vehicle parts search</small><span class="source-credits">Vehicle data by <a href="https://vehiclesdb.com" target="_blank" rel="noopener noreferrer">VehiclesDB</a> (CC BY 4.0, <a href="https://github.com/zzfizez-ux/CarParts/blob/main/data/VEHICLESDB-ATTRIBUTION.md" target="_blank" rel="noopener noreferrer">Quellnachweise</a>) · Diagnose-Hinweise: <a href="https://github.com/MechanicDB/MechanicDB-public" target="_blank" rel="noopener noreferrer">MechanicDB</a> (ODbL 1.0) · Modelle und Baureihen: <a href="https://github.com/gor3a/vehicle-makes-models">vehicle-makes-models</a> / autoevolution.com · <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a> · <a href="series-index.js">bearbeiteter Modellindex</a></span><span class="site-version" aria-label="Website-Version">PartKryx Build 51 · 28.11.2026</span></footer>
 <div class="toast" id="toast"></div><div class="modal-backdrop" id="modalBackdrop"><div class="modal" role="dialog" aria-modal="true"><button class="modal-close" id="modalClose">×</button><div id="modalContent"></div></div></div>
-<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" integrity="sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F" crossorigin="anonymous" defer></script><script src="catalog-config.js?v=28"></script><script src="popular-models.js?v=20261122-db34"></script><script src="open-oilfilters.js?v=20261115-cache18"></script><script src="vin-check.js?v=20261115-vin17"></script><script src="series-index.js?v=23"></script><script type="module" src="app.js?v=20261127-build49"></script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" integrity="sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F" crossorigin="anonymous" defer></script><script src="catalog-config.js?v=28"></script><script src="popular-models.js?v=20261122-db34"></script><script src="open-oilfilters.js?v=20261115-cache18"></script><script src="vin-check.js?v=20261115-vin17"></script><script src="series-index.js?v=23"></script><script type="module" src="app.js?v=20261127-build51"></script>
 <dialog id="accountDialog" aria-labelledby="accountTitle">
 <button type="button" data-close aria-label="Schließen">×</button>
 <h2 id="accountTitle">Anmelden</h2><p data-identity></p>
@@ -84,5 +115,6 @@
 </dialog>
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.8/dist/umd/supabase.js" integrity="sha384-l7yJnh/cWKcqeTC5adHUdc5b+J4Kb2QTGRSkCQehn1YT5xEFlrgwnXOYuvrtI1F6" crossorigin="anonymous"></script>
 <script defer src="account.js?v=31"></script>
+<script type="module" src="showroom.js?v=51"></script>
 </body></html>
 

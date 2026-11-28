@@ -1,4 +1,4 @@
-import {partAliases} from "./part-search.mjs?v=48";
+import {partAliases} from "./part-search.mjs?v=51";
 export function words(value) {
   return String(value ?? "").normalize("NFKD").toLowerCase().replace(/\p{M}/gu, "")
     .replace(/ß/g, "ss").replace(/[^a-z0-9]+/g, " ").trim();
@@ -134,6 +134,24 @@ export function hasPartNumber(text, number) {
   if (value.length < 4 || !/\d/.test(value)) return false;
   const pattern = value.split("").join("[\\s./_–-]*");
   return new RegExp("\\b" + pattern + "\\b", "i").test(String(text ?? ""));
+}
+
+export function variantConflict(vehicle, text) {
+  const brand = words(vehicle.make);
+  const pattern = brand === "bmw" ? /\b[1-8]\d{2}\s*[ide]\b/g
+    : /^mercedes/.test(brand) ? /\b(?:cls|cla|cl|glc|gle|gls|gl|sl|a|b|c|e|s|g)\s*\d{2,3}(?:\s*[de])?\b/g : null;
+  if (!pattern) return false;
+  const compactVariant = value => value.replace(/\s/g, "");
+  const selected = [...words(vehicle.engine).matchAll(pattern)].map(match => compactVariant(match[0]));
+  const offered = [...words(text).matchAll(pattern)].map(match => compactVariant(match[0]));
+  return selected.length > 0 && offered.length > 0 && !selected.some(value => offered.includes(value));
+}
+
+export function transmissionConflict(text, requested = "") {
+  const codes = value => [...String(value).toUpperCase().matchAll(/\b(?:ZF\s*)?((?:GA)?[6-9]\s*(?:HP|DCT)\s*\d{1,3}[A-Z]?|D[QL]\s*\d{3}|722[ .]\d{1,3})\b/g)]
+    .map(match => match[1].replace(/[ .]/g, ""));
+  const selected = codes(requested), offered = codes(text);
+  return selected.length > 0 && offered.length > 0 && !selected.some(value => offered.includes(value));
 }
 
 const categories = {

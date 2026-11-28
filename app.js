@@ -1,11 +1,11 @@
-import {understandPartQuery} from "./supabase/functions/live-web-search/part-search.mjs?v=48";
-import {bindPartSearchHints,renderQueryUnderstanding} from "./smart-search-ui.js?v=48";
-import {effectiveVehicle, searchPlan, validateSearchDetails} from "./supabase/functions/live-web-search/search-guide.mjs?v=49";
-import {renderOfferComparison} from "./offer-comparison-ui.js?v=49";
-import {renderSearchGuide} from "./search-guide-ui.js?v=43";
-import "./supabase-catalog.js?v=49";
+import {understandPartQuery} from "./supabase/functions/live-web-search/part-search.mjs?v=51";
+import {bindPartSearchHints,renderQueryUnderstanding} from "./smart-search-ui.js?v=51";
+import {effectiveVehicle, searchPlan, validateSearchDetails} from "./supabase/functions/live-web-search/search-guide.mjs?v=51";
+import {renderOfferComparison} from "./offer-comparison-ui.js?v=51";
+import {renderSearchGuide} from "./search-guide-ui.js?v=51";
+import "./supabase-catalog.js?v=51";
 import {availableSeries, displayModel, loadSeries, selectedSeries, seriesEngines, updateSeriesYears, years} from "./vehicle-series.js?v=38";
-import {seriesEvidence} from "./supabase/functions/live-web-search/vehicle-fitment.mjs?v=48";
+import {seriesEvidence} from "./supabase/functions/live-web-search/vehicle-fitment.mjs?v=51";
 
 const API="https://vpic.nhtsa.dot.gov/api/vehicles";
 const CATALOG_DEMO=false;
@@ -20,7 +20,7 @@ function storePreference(key,value){
  try{localStorage.setItem(key,value);return true}catch{return false}
 }
 const state={mode:"value",lang:preference("cp-lang")==="de"?"de":"en",vehicle:null,garage:(()=>{try{return JSON.parse(preference("cp-garage","[]"))}catch{return []}})()};
-// Never persist VINs: remove any VIN previously saved by older CarParts versions.
+// Never persist VINs: remove any VIN previously saved by older PartKryx versions.
 const savedText=value=>typeof value==="string"?value:"";
 state.garage=Array.isArray(state.garage)?state.garage.filter(v=>savedText(v?.make)&&savedText(v.model)).map(v=>({
  make:v.make,model:v.model,year:v.year,engine:savedText(v.engine),variant:savedText(v.variant),series:savedText(v.series)
@@ -316,13 +316,13 @@ function setCatalogStatus(status){
  el.classList.toggle("live",status==="ready");
  const label=el.querySelector("span:last-child");if(!label)return;
  label.textContent=status==="ready"?"Artikel mit Quellenbeleg · Ausstattung prüfen":
- status==="loading"?"Durchsuche den CarParts-Katalog…":
+ status==="loading"?"Durchsuche den PartKryx-Katalog…":
  status==="error"?"Teilekatalog nicht erreichbar":
  status==="empty"?"Noch keine belegten Angebote für diese Auswahl":
  status==="research"?"Recherchierte Quellen · Ausführung am Fahrzeug prüfen":
  status==="merchant"?"Händlerangebote · Ausführung am Fahrzeug prüfen":
  status==="diagnostic"?"Offene Diagnose-Bauteilhinweise · keine Teilepassform bestätigt":
- status==="community"?"Open-Data-Recherche · Teilenummern NICHT fitmentgeprüft":"CarParts Teilekatalog · Suchergebnisse direkt auf dieser Seite";
+ status==="community"?"Open-Data-Recherche · Teilenummern NICHT fitmentgeprüft":"PartKryx Teilekatalog · Suchergebnisse direkt auf dieser Seite";
 }
 function placeholderPartImage(kind){
  const category=String(kind||"").toLocaleLowerCase("de-DE");
@@ -345,8 +345,8 @@ function inlineCatalogEmpty(term,unavailable=false){
   "Für diese Fahrzeugauswahl noch keine belegten Artikel";
  const details=unavailable?
   "Die Datenbankanfrage hat nicht funktioniert. Es werden keine geschätzten Angebote angezeigt.":
-  "CarParts hat für diesen Suchbegriff und diese genaue Motorvariante noch keinen überprüften Teile-Datensatz. Wir zeigen bewusst keine erfundenen Preise oder unbestätigte Passformen.";
- $("resultsTitle").textContent="Teilesuche · "+(state.vehicle?vehicleLabel(state.vehicle):"CarParts");
+  "PartKryx hat für diesen Suchbegriff und diese genaue Motorvariante noch keinen überprüften Teile-Datensatz. Wir zeigen bewusst keine erfundenen Preise oder unbestätigte Passformen.";
+ $("resultsTitle").textContent="Teilesuche · "+(state.vehicle?vehicleLabel(state.vehicle):"PartKryx");
  $("resultsGrid").innerHTML='<div class="catalog-empty"><div class="catalog-empty-icon">⌕</div><h3>'+title+
   '</h3><p>'+details+'</p><div class="catalog-empty-query">Suchbegriff: <strong>'+esc(term)+
   '</strong></div><p class="catalog-empty-tip">Tipp: Motorcode, Baujahr und genaue Teilebezeichnung helfen, den Artikel einzugrenzen.</p></div>';
@@ -357,7 +357,7 @@ function renderResultsInternal(term){
  $("searchUnderstanding")?.replaceChildren();if($("searchUnderstanding"))$("searchUnderstanding").hidden=true;
  clearOfferComparison();
  $("sharedResearch")?.replaceChildren();
- $("resultsTitle").textContent=state.vehicle?"Teile im CarParts-Katalog für "+vehicleLabel(state.vehicle):
+ $("resultsTitle").textContent=state.vehicle?"Teile im PartKryx-Katalog für "+vehicleLabel(state.vehicle):
   "Wähle zuerst ein Fahrzeug";
  $("resultsGrid").innerHTML='<div class="empty-results">'+(state.vehicle?
   "Suche nach einem Ersatzteil. Gefundene geprüfte Artikel erscheinen hier direkt mit Foto, Preis und Quelle, soweit diese Daten vorliegen.":
@@ -398,7 +398,7 @@ function catalogOfferList(offers) {
 function renderSupabaseCards(rows,liveProducts=[]){
  $("resultsTitle").textContent="Ersatzteile für "+vehicleLabel(state.vehicle);
  const intro='<div class="catalog-grid-heading"><h3>'+rows.length+' Herstellerreferenz'+(rows.length===1?"":"en")+
-  ' im CarParts-Katalog</h3><p>Der Herstellerbeleg gilt für die angegebene Motoranwendung. Baureihe, Ausstattung und Teilenummer im Beleg abgleichen.</p></div>';
+  ' im PartKryx-Katalog</h3><p>Der Herstellerbeleg gilt für die angegebene Motoranwendung. Baureihe, Ausstattung und Teilenummer im Beleg abgleichen.</p></div>';
  const cards=rows.map(p=>{
   const validUrl=x=>typeof x==="string"&&/^https:\/\//i.test(x);
   const products=liveProducts.filter(item=>item.part_id===p.id);
@@ -631,6 +631,12 @@ async function showSharedResearch(vehicle,term,requestId,catalogue){
   if(data.search_plan)showSearchGuide(data.search_plan,term);
   panel.replaceChildren();
   const comparison=renderOfferComparison($("offerComparison"),{catalogue:rows,products,sources:links,provider:data.provider});
+  if(!comparison.offers.length&&!literalSearch&&understandPartQuery(term).recognized==="Getriebesteuergerät"){
+   const alternative=document.createElement("aside");alternative.className="smart-search";
+   const text=document.createElement("p");text.textContent="Das Steuergerät wird teilweise zusammen mit der kompletten Getriebemechatronik angeboten. Du kannst diese Baugruppe zusätzlich suchen.";
+   const button=document.createElement("button");button.type="button";button.className="smart-search-choice";button.textContent="Komplette Getriebemechatronik suchen";
+   button.onclick=()=>choosePartSuggestion({query:"Getriebemechatronik"});alternative.append(text,button);panel.append(alternative);
+  }
   const offered=new Set(products.map(item=>item.sku).filter(Boolean));
   showManufacturerReferences(panel,references.filter(row=>!offered.has(row.manufacturer_part_number)));
   const notice=merchantNotice(data);
@@ -675,7 +681,7 @@ async function renderSupabaseResults(term,requestId){
  if(preflight.status==="conflict"){
   showSearchGuide(preflight,term);grid.replaceChildren();setCatalogStatus("error");return false;
  }
- if(preflight.questions.length&&!skipPreflight){
+ if(preflight.questions.some(question=>!question.optional)&&!skipPreflight){
   grid.innerHTML='<div class="empty-results">Ergänze die bekannten Angaben oben, damit wir die richtige Ausführung suchen können.</div>';
   showSearchGuide(preflight,term,true);setCatalogStatus("research");return true;
  }
@@ -752,7 +758,7 @@ async function browseCatalogue(){
  clearOfferComparison();
  $("sharedResearch").replaceChildren();
  $("searchUnderstanding").replaceChildren();$("searchUnderstanding").hidden=true;
- $("resultsTitle").textContent="Teile im CarParts-Katalog für "+vehicleLabel(vehicle);
+ $("resultsTitle").textContent="Teile im PartKryx-Katalog für "+vehicleLabel(vehicle);
  grid.innerHTML='<div class="empty-results">Lade gespeicherte Teile…</div>';
  setCatalogStatus("loading");
  $("parts").scrollIntoView({behavior:"smooth"});
@@ -872,7 +878,7 @@ document.querySelectorAll(".quality-toggle button").forEach(b=>b.onclick=()=>{do
 $("themeBtn").onclick=()=>{document.body.classList.toggle("dark");storePreference("cp-dark",document.body.classList.contains("dark"));$("themeBtn").firstChild.textContent=document.body.classList.contains("dark")?"☀ ":"☾ ";$("themeBtn").lastChild.textContent=state.lang==="de"?(document.body.classList.contains("dark")?"Hell":"Dunkel"):(document.body.classList.contains("dark")?"Light":"Dark")};
 if(preference("cp-dark")==="true"){document.body.classList.add("dark");$("themeBtn").firstChild.textContent="☀ "}
 
-const T={en:{series:"Generation / chassis code",how:"How it works",browse:"Browse parts",why:"Why CarParts",dark:"Dark",garage:"My garage",saveGarage:"Save vehicle",smart:"Smart vehicle parts search",heroTitle:"Find the right part.<br><em>First time.</em>",heroText:"Select your vehicle and search source-backed replacement parts directly on CarParts. Availability, photos and prices appear only when verified data is available.",findPart:"Find a part <span>→</span>",seeHow:"See how it works",compat:"compatibility focused",after:"and aftermarket",data:"vehicle data assisted",yourVehicle:"YOUR VEHICLE",ready:"READY",change:"Change",exactFit:"Vehicle check",finder:"PART FINDER",startKnow:"Start with what you know.",finderText:"Search the live vehicle database by make, model, year and engine. You can also choose a vehicle photo for local VIN recognition.",uploadTitle:"Upload a vehicle photo",uploadText:"Choose a photo with a readable VIN, such as a picture of your registration document.",choose:"Choose file",vehicleDetails:"VEHICLE DETAILS",make:"Brand",model:"Model",year:"Year",engine:"Engine",body:"Body / variant",need:"What do you need?",search:"Search",partPlaceholder:"e.g. front brake pads, oil filter…",matched:"PARTS ON CARPARTS",best:"Best value",premium:"Premium",oem:"OEM",noGuess:"NO GUESSING",confidenceTitle:"Not enough information? We'll tell you exactly what to check.",confidenceText:"If more than one variant is possible, CarParts will not pretend the fit is certain. We'll explain what is missing — such as VIN, engine code, OEM number, dimensions or a clearer photo.",example:"See an example →",howIt:"HOW IT WORKS",howTitle:"Parts shopping, without the parts knowledge.",howText:"Select your vehicle, then see available source-backed parts directly on CarParts. Exact fitment requires checking the manufacturer details.",step1:"Identify your vehicle",step1p:"Use the live vehicle database, a VIN, or choose a photo to read the VIN.",step2:"Tell us what you need",step2p:"Search by part name. CarParts keeps the selected vehicle attached to the search.",step3:"Choose your match",step3p:"See sourced articles and current merchant offers when available, with missing prices clearly indicated.",built:"BUILT DIFFERENT",builtTitle:"The simple way to find vehicle parts.",f1:"Vehicle-first search",f1p:"Vehicle selection comes before part matching, reducing generic and incorrect results.",f2:"Clear compatibility",f2p:"No fake certainty. Missing fitment information is called out and explained.",f3:"Your preference, your price",f3p:"Find the cheapest good option, best value, premium quality or original parts."},de:{series:"Baureihe / Typcode",how:"So funktioniert's",browse:"Teile finden",why:"Warum CarParts",dark:"Dunkel",garage:"Meine Garage",saveGarage:"Fahrzeug speichern",smart:"Intelligente Teilesuche",heroTitle:"Das richtige Teil.<br><em>Beim ersten Mal.</em>",heroText:"Gib dein Fahrzeug und das gesuchte Teil an. CarParts sucht passende Teile — von Ersatzteilen bis zu Original-OEM-Teilen.",findPart:"Teil finden <span>→</span>",seeHow:"So funktioniert's",compat:"auf Kompatibilität fokussiert",after:"OEM & Zubehör",data:"mit Fahrzeugdaten",yourVehicle:"DEIN FAHRZEUG",ready:"BEREIT",change:"Ändern",exactFit:"Fahrzeugabgleich",finder:"TEILEFINDER",startKnow:"Starte mit deinen Angaben.",finderText:"Suche über die Fahrzeugdatenbank nach Marke, Modell, Baujahr und Motor. Du kannst die VIN auch aus einem Fahrzeugfoto erkennen lassen.",uploadTitle:"Fahrzeugfoto hochladen",uploadText:"Wähle ein Foto mit lesbarer VIN, etwa ein Bild vom Fahrzeugschein.",choose:"Datei wählen",vehicleDetails:"FAHRZEUGDATEN",make:"Marke",model:"Modell",year:"Baujahr",engine:"Motor",body:"Karosserie / Variante",need:"Was brauchst du?",search:"Suchen",partPlaceholder:"z. B. Bremsbeläge vorne, Ölfilter…",matched:"ERSATZTEILE AUF CARPARTS",best:"Preis-Leistung",premium:"Premium",oem:"OEM",noGuess:"KEIN RATESPIEL",confidenceTitle:"Nicht genug Informationen? Wir sagen dir genau, was noch fehlt.",confidenceText:"Wenn mehrere Varianten möglich sind, behauptet CarParts nicht einfach, dass das Teil passt. Wir zeigen dir, ob VIN, Motorkennbuchstabe, OEM-Nummer, Maße oder ein klareres Foto fehlt.",example:"Beispiel ansehen →",howIt:"SO FUNKTIONIERT'S",howTitle:"Teilesuche ohne Fachwissen.",howText:"Wähle dein Fahrzeug und sieh dir belegte Ersatzteile direkt auf CarParts an. Prüfe vor dem Kauf die genaue Herstellerausführung.",step1:"Fahrzeug bestimmen",step1p:"Nutze die Live-Fahrzeugdatenbank, eine VIN oder wähle ein Foto, um die VIN zu erkennen.",step2:"Teil angeben",step2p:"Suche nach dem Namen des Teils. Dein Fahrzeug bleibt mit der Suche verknüpft.",step3:"Passendes Teil wählen",step3p:"Vergleiche Preis-Leistung, Premium und OEM — mit klarer Kennzeichnung bei Unsicherheit.",built:"ANDERS GEDACHT",builtTitle:"Die einfache Art, Fahrzeugteile zu finden.",f1:"Fahrzeug zuerst",f1p:"Die Fahrzeugauswahl kommt vor der Teilesuche und reduziert allgemeine Fehlresultate.",f2:"Klare Kompatibilität",f2p:"Keine erfundene Sicherheit. Fehlende Angaben werden erklärt.",f3:"Deine Wahl, dein Preis",f3p:"Günstig und gut, beste Preis-Leistung, Premium oder Originalteil."}};
+const T={en:{series:"Generation / chassis code",how:"How it works",browse:"Browse parts",why:"Why PartKryx",dark:"Dark",garage:"My garage",saveGarage:"Save vehicle",smart:"Smart vehicle parts search",heroTitle:"Find the right part.<br><em>First time.</em>",heroText:"Select your vehicle and search source-backed replacement parts directly on PartKryx. Availability, photos and prices appear only when verified data is available.",findPart:"Find a part <span>→</span>",seeHow:"See how it works",compat:"compatibility focused",after:"and aftermarket",data:"vehicle data assisted",yourVehicle:"YOUR VEHICLE",ready:"READY",change:"Change",exactFit:"Vehicle check",finder:"PART FINDER",startKnow:"Start with what you know.",finderText:"Search the live vehicle database by make, model, year and engine. You can also choose a vehicle photo for local VIN recognition.",uploadTitle:"Upload a vehicle photo",uploadText:"Choose a photo with a readable VIN, such as a picture of your registration document.",choose:"Choose file",vehicleDetails:"VEHICLE DETAILS",make:"Brand",model:"Model",year:"Year",engine:"Engine",body:"Body / variant",need:"What do you need?",search:"Search",partPlaceholder:"e.g. front brake pads, oil filter…",matched:"PARTS ON PARTKRYX",best:"Best value",premium:"Premium",oem:"OEM",noGuess:"NO GUESSING",confidenceTitle:"Not enough information? We'll tell you exactly what to check.",confidenceText:"If more than one variant is possible, PartKryx will not pretend the fit is certain. We'll explain what is missing — such as VIN, engine code, OEM number, dimensions or a clearer photo.",example:"See an example →",howIt:"HOW IT WORKS",howTitle:"Parts shopping, without the parts knowledge.",howText:"Select your vehicle, then see available source-backed parts directly on PartKryx. Exact fitment requires checking the manufacturer details.",step1:"Identify your vehicle",step1p:"Use the live vehicle database, a VIN, or choose a photo to read the VIN.",step2:"Tell us what you need",step2p:"Search by part name. PartKryx keeps the selected vehicle attached to the search.",step3:"Choose your match",step3p:"See sourced articles and current merchant offers when available, with missing prices clearly indicated.",built:"BUILT DIFFERENT",builtTitle:"The simple way to find vehicle parts.",f1:"Vehicle-first search",f1p:"Vehicle selection comes before part matching, reducing generic and incorrect results.",f2:"Clear compatibility",f2p:"No fake certainty. Missing fitment information is called out and explained.",f3:"Your preference, your price",f3p:"Find the cheapest good option, best value, premium quality or original parts."},de:{series:"Baureihe / Typcode",how:"So funktioniert's",browse:"Teile finden",why:"Warum PartKryx",dark:"Dunkel",garage:"Meine Garage",saveGarage:"Fahrzeug speichern",smart:"Intelligente Teilesuche",heroTitle:"Das richtige Teil.<br><em>Beim ersten Mal.</em>",heroText:"Gib dein Fahrzeug und das gesuchte Teil an. PartKryx sucht passende Teile — von Ersatzteilen bis zu Original-OEM-Teilen.",findPart:"Teil finden <span>→</span>",seeHow:"So funktioniert's",compat:"auf Kompatibilität fokussiert",after:"OEM & Zubehör",data:"mit Fahrzeugdaten",yourVehicle:"DEIN FAHRZEUG",ready:"BEREIT",change:"Ändern",exactFit:"Fahrzeugabgleich",finder:"TEILEFINDER",startKnow:"Starte mit deinen Angaben.",finderText:"Suche über die Fahrzeugdatenbank nach Marke, Modell, Baujahr und Motor. Du kannst die VIN auch aus einem Fahrzeugfoto erkennen lassen.",uploadTitle:"Fahrzeugfoto hochladen",uploadText:"Wähle ein Foto mit lesbarer VIN, etwa ein Bild vom Fahrzeugschein.",choose:"Datei wählen",vehicleDetails:"FAHRZEUGDATEN",make:"Marke",model:"Modell",year:"Baujahr",engine:"Motor",body:"Karosserie / Variante",need:"Was brauchst du?",search:"Suchen",partPlaceholder:"z. B. Bremsbeläge vorne, Ölfilter…",matched:"ERSATZTEILE AUF PARTKRYX",best:"Preis-Leistung",premium:"Premium",oem:"OEM",noGuess:"KEIN RATESPIEL",confidenceTitle:"Nicht genug Informationen? Wir sagen dir genau, was noch fehlt.",confidenceText:"Wenn mehrere Varianten möglich sind, behauptet PartKryx nicht einfach, dass das Teil passt. Wir zeigen dir, ob VIN, Motorkennbuchstabe, OEM-Nummer, Maße oder ein klareres Foto fehlt.",example:"Beispiel ansehen →",howIt:"SO FUNKTIONIERT'S",howTitle:"Teilesuche ohne Fachwissen.",howText:"Wähle dein Fahrzeug und sieh dir belegte Ersatzteile direkt auf PartKryx an. Prüfe vor dem Kauf die genaue Herstellerausführung.",step1:"Fahrzeug bestimmen",step1p:"Nutze die Live-Fahrzeugdatenbank, eine VIN oder wähle ein Foto, um die VIN zu erkennen.",step2:"Teil angeben",step2p:"Suche nach dem Namen des Teils. Dein Fahrzeug bleibt mit der Suche verknüpft.",step3:"Passendes Teil wählen",step3p:"Vergleiche Preis-Leistung, Premium und OEM — mit klarer Kennzeichnung bei Unsicherheit.",built:"ANDERS GEDACHT",builtTitle:"Die einfache Art, Fahrzeugteile zu finden.",f1:"Fahrzeug zuerst",f1p:"Die Fahrzeugauswahl kommt vor der Teilesuche und reduziert allgemeine Fehlresultate.",f2:"Klare Kompatibilität",f2p:"Keine erfundene Sicherheit. Fehlende Angaben werden erklärt.",f3:"Deine Wahl, dein Preis",f3p:"Günstig und gut, beste Preis-Leistung, Premium oder Originalteil."}};
 function applyLang(){const d=T[state.lang];document.documentElement.lang=state.lang;document.querySelectorAll("[data-i18n]").forEach(el=>{const k=el.dataset.i18n;if(d[k]!=null)el.innerHTML=d[k]});document.querySelectorAll("[data-i18n-placeholder]").forEach(el=>el.placeholder=d[el.dataset.i18nPlaceholder]);$("langBtn").textContent=state.lang==="en"?"DE":"EN";$("themeBtn").lastChild.textContent=state.lang==="de"?(document.body.classList.contains("dark")?"Hell":"Dunkel"):(document.body.classList.contains("dark")?"Light":"Dark");storePreference("cp-lang",state.lang)}
 $("langBtn").onclick=()=>{state.lang=state.lang==="en"?"de":"en";applyLang()};applyLang();
 

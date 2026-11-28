@@ -48,7 +48,7 @@ Kupplungsgeberzylinder|Kupplungsgeber;Geberzylinder;clutch master cylinder
 Kupplungsnehmerzylinder|Kupplungsnehmer;Nehmerzylinder;clutch slave cylinder
 Zentralausrücker|Ausrücklager;central clutch release device
 Kupplungsaktuator|Kupplungssteller;Kupplung Aktuator;Kupplung Stellmotor;Aktuator Kupplung;clutch actuator
-Getriebesteuergerät|Getriebe Steuergerät;Getriebesteuerung;Automatik Steuergerät;Steuergerät Automatikgetriebe;Steuergerät Getriebe;Automatikgetriebesteuergerät;transmission control unit;TCU
+Getriebesteuergerät|Getriebe Steuergerät;Getriebesteuerung;Automatik Steuergerät;Steuergerät Automatikgetriebe;Steuergerät Getriebe;Automatikgetriebesteuergerät;Getriebe Computer;Getriebe Steuerbox;Getriebe Elektronik;Getriebesteuermodul;Schaltcomputer;Automatik Schaltcomputer;EGS Steuergerät;EGS;transmission control unit;transmission control module;TCU;TCM
 Getriebemechatronik|DSG Mechatronik;Mechatronik Getriebe;Mechatronik;Getriebe Mechatronik
 Motorsteuergerät|Motor Steuergerät;Motorsteuerung;engine control unit;ECU
 Schwungrad|Zweimassenschwungrad;ZMS;flywheel
@@ -124,7 +124,7 @@ const groups=[
  {aliases:["filter"],names:["Ölfilter","Luftfilter","Innenraumfilter","Kraftstofffilter"],question:"Welchen Filter meinst du?"},
  {aliases:["kupplung zylinder","kupplungszylinder"],names:["Kupplungsgeberzylinder","Kupplungsnehmerzylinder"],question:"Suchst du den Geber am Pedal oder den Nehmer am Getriebe?"}
 ].map(group=>({...group,aliases:[...new Set(group.aliases.flatMap(value=>[normal(value),normal(ascii(value))]))]}));
-const fillers=new Set("ich was etwas suche such suchen brauche brauch benotige bitte einen eine ein der die das fur mein meine meinen meinem am vom zum ersatzteil ersatzteile kaufen".split(" "));
+const fillers=new Set("ich was etwas suche such suchen brauche brauch benotige bitte einen eine ein der die das fur furs fuers mein meine meinen meinem am vom zum ersatzteil ersatzteile kaufen".split(" "));
 const positions=new Map(Object.entries({vorne:"vorne",vorn:"vorne",vorderachse:"vorne",front:"vorne",hinten:"hinten",hinterachse:"hinten",rear:"hinten",links:"links",left:"links",rechts:"rechts",right:"rechts",oben:"oben",unten:"unten"}));
 const vocabulary=[...new Set([...entries.flatMap(entry=>entry.aliases),...groups.flatMap(group=>group.aliases)].flatMap(alias=>alias.split(" ")).filter(token=>/^[a-z]{4,}$/.test(token)))];
 const knownWords=new Set([...vocabulary,...fillers,...positions.keys()]);
@@ -139,9 +139,42 @@ function distance(a,b,max=2){
 }
 function spelling(token){
  if(!/^[a-z]{4,}$/.test(token)||knownWords.has(token))return token;
+ if(entries.some(entry=>entry.aliases.some(alias=>compact(alias).startsWith(token))))return token;
  const max=token.length>=7?2:1;let best=max+1,chosen="",tied=false;
  for(const word of vocabulary){const cost=distance(token,word,max);if(cost<best){best=cost;chosen=word;tied=false;}else if(cost===best&&word.replace(/ae/g,"a").replace(/oe/g,"o").replace(/ue/g,"u")!==chosen.replace(/ae/g,"a").replace(/oe/g,"o").replace(/ue/g,"u"))tied=true;}
  return best<=max&&!tied?chosen:token;
+}
+function repairCompounds(tokens){
+ const result=[];
+ const exactSpans=[...entries,...groups].flatMap(entry=>matching(tokens,entry.aliases));
+ for(let start=0;start<tokens.length;){
+  const exact=exactSpans.filter(span=>span.start===start).sort((a,b)=>b.end-a.end)[0];
+  if(exact){result.push(...tokens.slice(start,exact.end));start=exact.end;continue;}
+  let best=null;
+  for(let end=Math.min(tokens.length,start+4);end>start;end--){
+   const span=tokens.slice(start,end);
+   if(span.some(token=>/\d/.test(token.raw)||positions.has(token.value)))continue;
+   const phrase=span.map(token=>compact(token.value)).join("");
+   if(phrase.length<9)continue;
+   if([...entries,...groups].some(entry=>entry.aliases.some(alias=>compact(alias).startsWith(phrase))))continue;
+   // Exact known words must keep their component boundaries and any qualifiers.
+   if([...entries,...groups].some(entry=>entry.aliases.some(alias=>compact(alias)===phrase)))continue;
+   const max=phrase.length>=16?4:phrase.length>=13?3:2,candidates=[];
+   for(const entry of [...entries,...groups])for(const alias of entry.aliases){
+    const candidate=compact(alias);
+    if(candidate.length<9||Math.abs(candidate.length-phrase.length)>max)continue;
+    const cost=distance(phrase,candidate,max);
+    if(cost<=max)candidates.push({value:alias,cost,entry});
+   }
+   candidates.sort((a,b)=>a.cost-b.cost);
+   const first=candidates[0];
+   if(!first||candidates.some(candidate=>candidate.cost===first.cost&&candidate.entry!==first.entry))continue;
+   if(!best||first.cost<best.cost)best={...first,end};
+  }
+  if(best){result.push({raw:tokens.slice(start,best.end).map(token=>token.raw).join(" "),value:best.value});start=best.end;}
+  else result.push(tokens[start++]);
+ }
+ return result;
 }
 function tokensFor(input){return [...input.matchAll(/[\p{L}\p{N}]+(?:[._/\-][\p{L}\p{N}]+)*/gu)].flatMap(match=>/\d/.test(match[0])?[match[0]]:match[0].split(/[._/\-]/)).map(raw=>({raw,value:normal(raw)})).filter(token=>!fillers.has(token.value));}
 function matching(tokens,aliases){
@@ -163,7 +196,7 @@ export function understandPartQuery(input,{literal=false}={}){
  // Pure article/reference numbers and diagnostic codes must remain byte-for-byte intact.
  if(/\d/.test(original)&&!entries.some(entry=>entry.aliases.some(alias=>normal(original).includes(alias)&&alias.length>=4))&&
   original.split(" ").every(token=>/\d/.test(token)||/^[A-Z]{1,4}$/i.test(token)))return {...base,status:"identifier"};
- let tokens=tokensFor(original);const changes=[];
+ let tokens=repairCompounds(tokensFor(original));const changes=[];
  const protectedSpans=[...entries,...groups].flatMap(entry=>matching(tokens,entry.aliases));
  tokens=tokens.map((token,index)=>{const value=protectedSpans.some(span=>index>=span.start&&index<span.end)?token.value:spelling(token.value);if(value!==token.value)changes.push([token.raw,value]);return {...token,value};});
  const found=entries.map(entry=>({entry,...matching(tokens,entry.aliases)[0]})).filter(match=>Number.isInteger(match.start)).sort((a,b)=>b.size-a.size);
@@ -185,8 +218,13 @@ export function understandPartQuery(input,{literal=false}={}){
 export function suggestPartQueries(input,limit=5){
  const understanding=understandPartQuery(input);
  if(understanding.status==="ambiguous")return understanding.suggestions.slice(0,limit);
+ const needle=compact(input);
+ if(needle.length>=3&&!/\d/.test(needle)){
+  const prefixes=entries.filter(entry=>entry.aliases.some(alias=>compact(alias).startsWith(needle)));
+  if(prefixes.length)return prefixes.slice(0,limit).map(entry=>choice(entry.name));
+ }
  if(understanding.status==="corrected")return [{label:understanding.query,query:understanding.query,category:understanding.category,description:explanations[understanding.recognized]||"Mit diesem Begriff weitersuchen."}];
- const needle=compact(input);if(needle.length<3||/\d/.test(needle))return [];
+ if(needle.length<3||/\d/.test(needle))return [];
  return entries.filter(entry=>entry.aliases.some(alias=>compact(alias).startsWith(needle))).slice(0,limit).map(entry=>choice(entry.name));
 }
 

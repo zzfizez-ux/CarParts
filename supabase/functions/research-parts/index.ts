@@ -1,4 +1,4 @@
-// CarParts source-reviewed research catalog and privacy-safe demand queue.
+// PartKryx source-reviewed research catalog and privacy-safe demand queue.
 // This is NOT a general web crawler. It returns reviewed public manufacturer references,
 // and records category demand until further legally reusable source adapters are approved.
 import {siteRequest} from "../_shared/site-config.mjs";
@@ -88,7 +88,7 @@ Deno.serve(async(req:Request)=>{
     :"Suchanfrage erfasst. Für diese Kategorie fehlt noch eine freigegebene externe Datenquelle."});
  }catch(e){
   if(e instanceof JsonBodyError)return response({error:e.message},e.status);
-  console.error("CarParts research lookup",e instanceof Error?e.message:"unknown error");
+  console.error("PartKryx research lookup",e instanceof Error?e.message:"unknown error");
   return response({error:"Research temporarily unavailable"},503);
  }
 });

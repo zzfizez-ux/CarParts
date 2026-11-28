@@ -16,7 +16,7 @@ export function renderSearchGuide(container,plan,details,onApply,{onSkip}={}) {
   const form=document.createElement("form");
   form.className="search-guide-form";
   const advanced=document.createElement("details");advanced.className="search-guide-advanced";
-  const summary=document.createElement("summary");summary.textContent="Teilenummer oder Ausstattungscode vorhanden? (optional)";advanced.append(summary);
+  const summary=document.createElement("summary");summary.textContent="Weitere Angaben ergänzen (optional)";advanced.append(summary);
   for (const question of plan.questions) {
     const label=document.createElement("label"),title=document.createElement("span"),help=document.createElement("small");
     title.textContent=question.label;help.textContent=question.help;

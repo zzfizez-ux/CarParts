@@ -7,6 +7,14 @@ test("common misspellings, transpositions and split German compounds resolve to 
  const cases={"oelfillter":"Ölfilter","ölfitler":"Ölfilter","bremsbelege vorne":"Bremsbeläge vorne","brems beläge hinten links":"Bremsbeläge hinten links","Bremsklöze hinten":"Bremsbeläge hinten","innenraumfiler":"Innenraumfilter","Wisch Wasser Pumpe":"Scheibenwaschpumpe","getriebe steuergerät":"Getriebesteuergerät","waermepumpe":"Wärmepumpe","Luft Massen Messer":"Luftmassenmesser"};
  for(const [input,expected] of Object.entries(cases)){const found=understandPartQuery(input);assert.equal(found.query,expected,input);assert.equal(found.status,"corrected",input);}
 });
+test("strong compound typos and transmission controller acronyms share the canonical search",()=>{
+ for(const query of ["getribe steur geret","getribestuergerett","Getribe Stuergerät","TCM","EGS","Steuergerät fürs Automatikgetriebe"]){
+  const result=understandPartQuery(query);assert.equal(result.query,"Getriebesteuergerät",query);assert.equal(result.category,"Getriebesteuergerät",query);
+ }
+ assert.equal(understandPartQuery("kuplung steur geret").status,"ambiguous");
+ assert.equal(understandPartQuery("getriebest").status,"unknown");
+ assert.equal(understandPartQuery("Getriebesteuergerät 6HP21").query,"Getriebesteuergerät 6HP21");
+});
 test("the user's clutch example, including typos, asks a meaningful question instead of choosing a clutch kit",()=>{
  for(const query of ["Kupplung Steuergerät","kupllung steuergeret","Kupllungssteuergerät","clutch control unit"]){
   const result=understandPartQuery(query);assert.equal(result.status,"ambiguous",query);assert.equal(result.category,"");assert.deepEqual(result.suggestions.map(item=>item.label),["Getriebesteuergerät","Getriebemechatronik","Kupplungsaktuator"]);

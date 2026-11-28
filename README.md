@@ -1,12 +1,14 @@
-# CarParts
+# PartKryx
 
 Die Website läuft auf GitHub Pages. Der Fahrzeugkatalog, die Herstelleranwendungen, die Händlersuche und die Anmeldung laufen über Supabase. `index.html` ist der Einstieg. Die früheren Versions-URLs führen zum aktuellen Teilefinder.
 
-[CarParts öffnen](https://zzfizez-ux.github.io/CarParts/)
+[PartKryx öffnen](https://zzfizez-ux.github.io/CarParts/)
+
+Die Startseite zeigt vier originale stilisierte 3D-Fahrzeuge mit Drehung per Maus, Touch oder Pfeiltasten, Zoom, Pause und automatischem Modellwechsel. Die detaillierte Ansicht lädt das jeweils verlinkte Sketchfab-Modell mit Quellen- und Lizenzangabe. Das externe W221-Modell stellt die S-Klasse-Baureihe dar; der Modellautor bestätigt keine einzelne S-600-Ausstattung. Bei reduzierter Bewegung startet der automatische Wechsel pausiert. Die bisherige GitHub-Adresse und interne Schnittstellen bleiben für bestehende Links und gespeicherte Fahrzeuge erreichbar.
 
 ## Geführte Teilesuche ohne eBay
 
-CarParts nutzt den vorhandenen Herstellerkatalog, Händlerproduktseiten und optional **Serper**. Der Ablauf fragt fehlende Angaben gezielt nach und hält Recherchetreffer von belegten Fahrzeuganwendungen getrennt. eBay, Auto Parts Finder und Mwmbl werden vom aktuellen Such-Endpunkt nicht aufgerufen.
+PartKryx nutzt den vorhandenen Herstellerkatalog, Händlerproduktseiten und optional **Serper**. Der Ablauf fragt fehlende Angaben gezielt nach und hält Recherchetreffer von belegten Fahrzeuganwendungen getrennt. eBay, Auto Parts Finder und Mwmbl werden vom aktuellen Such-Endpunkt nicht aufgerufen.
 
 Die vollständige Struktur, Kostenrechnung und Einrichtung stehen in [docs/TEILESUCHE.md](docs/TEILESUCHE.md). Für die breite Webrecherche wird nur das Supabase-Secret **`SERPER_API_KEY`** benötigt. Ohne dieses Secret bleiben Katalog und Rückfragen nutzbar; neue Serper-Webtreffer sind dann nicht verfügbar.
 
@@ -47,7 +49,7 @@ Der erste Befehl validiert die Datei. Der zweite schreibt die Daten in atomaren 
 
 [Händlerbeobachtungen mit Bildern](supabase/sql/catalogue_offer_images.sql) ergänzt den Import um Bildverweise auf das tatsächlich geprüfte Händlerprodukt. Verifizierte Live-Angebote für bekannte Herstellerartikel werden ebenfalls mit Preis, Währung, Bildverweis, Quelle und Abrufzeitpunkt gespeichert. Dafür ist die private Funktion `save_catalogue_offer_observations` ausschließlich für die Servicerolle freigegeben. Der Browser zeigt solche Angebote höchstens sieben Tage ab dem Abruf an. Bilder werden von der Händlerquelle geladen und mit einem Link zur Bildquelle gekennzeichnet. Die Datei enthält die Datenbankänderung einschließlich der aktualisierten Importfunktion und wird nach `catalogue_import.sql` angewendet.
 
-- Jede Zeile enthält den CarParts-Marke-/Modellnamen, die konkrete Motorbezeichnung, Baureihenschlüssel, Anwendungsjahre, Teilehersteller, Artikelnummer und eine Herstellerquelle. `engine_year_from` und `engine_year_to` beschreiben optional das weitere Produktionsfenster des Fahrzeugs. Für die Artikelsuche gilt das Anwendungsfenster.
+- Jede Zeile enthält den PartKryx-Marke-/Modellnamen, die konkrete Motorbezeichnung, Baureihenschlüssel, Anwendungsjahre, Teilehersteller, Artikelnummer und eine Herstellerquelle. `engine_year_from` und `engine_year_to` beschreiben optional das weitere Produktionsfenster des Fahrzeugs. Für die Artikelsuche gilt das Anwendungsfenster.
 - `oe_numbers` enthält die Originalreferenzen des Herstellers. `offers` enthält einzelne Händlerproduktlinks, beobachteten Preis, Währung, Datum und Quelle. `images` enthält das konkrete Produktfoto, seine Quelle und die Freigabe für die Anzeige.
 - Suche in öffentlich einsehbaren Anwendungen zuerst nach Baureihe und Motor, dann nach der Teilenummer. Prüfe die OE-Referenz, wenn mehrere Teile mit derselben Bezeichnung gelistet werden. Ein gefundener API-Hinweis kann zur weiteren Recherche beitragen. Der Import übernimmt für den Katalog die geprüfte Herstelleranwendung.
 
@@ -57,7 +59,7 @@ Die Anmeldung über Supabase Auth ist oben rechts erreichbar. Der Browser behäl
 
 Für die GitHub-Pages-Website in Supabase **Authentication → URL Configuration** die Adresse `https://zzfizez-ux.github.io/CarParts/` als **Site URL** und als **Redirect URL** eintragen. Bereits verwendete weitere Redirect URLs in der Liste lassen.
 
-Mit dem Supabase-Standardversand enthält die Passwort-Reset-Mail einen Link, der das Formular für das neue Passwort öffnet. Für die CarParts-Mail mit Einmalcode zuerst unter **Authentication → Emails → SMTP Settings** den eigenen Versand einrichten. Dann unter **Reset password** den Betreff **Passwort für dein CarParts-Konto zurücksetzen** und den HTML-Inhalt aus [recovery.html](supabase/templates/recovery.html) speichern. Der Button in der CarParts-Mail öffnet das Codeformular. Der Code wird erst bei der Eingabe und Prüfung verwendet.
+Mit dem Supabase-Standardversand enthält die Passwort-Reset-Mail einen Link, der das Formular für das neue Passwort öffnet. Für die PartKryx-Mail mit Einmalcode zuerst unter **Authentication → Emails → SMTP Settings** den eigenen Versand einrichten. Dann unter **Reset password** den Betreff **Passwort für dein PartKryx-Konto zurücksetzen** und den HTML-Inhalt aus [recovery.html](supabase/templates/recovery.html) speichern. Der Button in der PartKryx-Mail öffnet das Codeformular. Der Code wird erst bei der Eingabe und Prüfung verwendet.
 
 Die Edge Function `login-notification` sendet die Benachrichtigung nach verifiziertem Passwortlogin über Resend. Dafür werden `RESEND_API_KEY` und `CARPARTS_MAIL_FROM` als serverseitige Funktionsvariablen hinterlegt. Ein Testkonto mit zustellbarer Adresse dient zur Abnahme von Registrierung, Sitzungswiederherstellung, Anmeldebenachrichtigung und Passwort-Reset.
 

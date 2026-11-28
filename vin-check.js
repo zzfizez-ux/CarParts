@@ -1,4 +1,4 @@
-// VIN verification helpers for CarParts.
+// VIN verification helpers for PartKryx.
 // The ISO/US checksum checks transcription; it does NOT authenticate vehicle ownership or prove parts fitment.
 // For some international VINs (including European-market vehicles) position 9 is not required to use the North-American check-digit convention.
 (function(){

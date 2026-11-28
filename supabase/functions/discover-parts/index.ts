@@ -1,4 +1,4 @@
-// CarParts on-demand discovery: source is the immutable, CC0-licensed OilSpec snapshot.
+// PartKryx on-demand discovery: source is the immutable, CC0-licensed OilSpec snapshot.
 // This endpoint receives make/model/year only. Never send or store VINs, IPs or raw user text.
 // No arbitrary URLs, scraping of marketplaces, prices, or unverified "fits" claims.
 import {siteRequest} from "../_shared/site-config.mjs";
@@ -135,7 +135,7 @@ Deno.serve(async (req: Request) => {
     return respond({ rows: rowsToClient(discovered), source: "newly-saved", stored: discovered.length, verified: false, license: "CC0-1.0" });
   } catch (e) {
     if (e instanceof JsonBodyError) return respond({error:e.message},e.status);
-    console.error("CarParts community lookup failed", e instanceof Error ? e.message : "unknown");
+    console.error("PartKryx community lookup failed", e instanceof Error ? e.message : "unknown");
     return respond({ error: "Community source temporarily unavailable" }, 503);
   }
 });

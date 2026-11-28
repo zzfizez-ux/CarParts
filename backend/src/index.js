@@ -59,7 +59,7 @@ export default {async fetch(request,env){
  if(request.method==="OPTIONS")return new Response(null,{status:204,headers});
  if(!env.DB)return bad("D1 database binding DB is missing.",503,headers);
  const url=new URL(request.url);
- if(url.pathname==="/health"&&request.method==="GET")return json({ok:true,service:"CarParts catalog",catalog:"database"},200,headers);
+ if(url.pathname==="/health"&&request.method==="GET")return json({ok:true,service:"PartKryx catalog",catalog:"database"},200,headers);
  if(url.pathname==="/catalog/search"&&request.method==="POST"){
   let body;try{body=await request.json()}catch{return bad("Invalid JSON",400,headers)}
   try{const result=await search(env.DB,body);if(result.error)return bad(result.error,result.status,headers);return json(result,200,headers)}catch(e){return bad("Catalog search failed.",500,headers)}

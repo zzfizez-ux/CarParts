@@ -1,4 +1,4 @@
-import {googleProductLink} from "./supabase/functions/live-web-search/product-link.mjs?v=49";
+import {googleProductLink,merchantSearchLink} from "./supabase/functions/live-web-search/product-link.mjs?v=51";
 const DAY=24*60*60*1000;
 export function comparisonUrl(raw){
  try{const url=new URL(raw);if(url.protocol!=="https:"||url.username||url.password||url.port||/(^|\.)ebay\.[a-z.]+$/i.test(url.hostname))return "";if(/(^|\.)google\.[a-z.]+$/i.test(url.hostname))return googleProductLink(raw);url.hash="";return url.href;}catch{return "";}
@@ -11,12 +11,14 @@ function ratingFact(value){
  return {value:value.value,best:value.best,worst:value.worst,count:value.count};
 }
 function productRow(item,order){
- const url=comparisonUrl(item.url);if(!url)return null;
+ // Also repair old comparison snapshots; an obsolete cached Google ID link must never be opened.
+ const google=/^https:\/\/(?:www\.)?google\.[a-z.]+\//i.test(String(item.url||""));
+ const url=comparisonUrl(google?merchantSearchLink(item.name,item.merchant):item.url);if(!url)return null;
  const price=item.currency==="EUR"?amount(item.price):null,facts=item.facts||{};
  const shipping=typeof facts.shipping_price==="number"&&Number.isFinite(facts.shipping_price)&&facts.shipping_price>=0&&facts.shipping_currency==="EUR"?facts.shipping_price:null;
  return {url,kind:"product",order,name:text(item.name,200)||"Händlerangebot",description:text(item.description),
   merchant:text(item.merchant,120)||new URL(url).hostname,manufacturer:text(item.manufacturer,120),sku:text(item.sku,90),
-  price,image:comparisonUrl(item.image),offerLinkType:text(item.offer_link_type,20),priceSource:text(item.price_source,120),imageSource:text(item.image_source,120),observedAt:text(item.observed_at,40),factsAt:"",sourceUrl:comparisonUrl(item.source_url),
+  price,image:comparisonUrl(item.image),offerLinkType:google?"lookup":text(item.offer_link_type,20),priceSource:text(item.price_source,120),imageSource:text(item.image_source,120),observedAt:text(item.observed_at,40),factsAt:"",sourceUrl:comparisonUrl(item.source_url),
   fitment:item.fitment_status||"unconfirmed",unresolved:Array.isArray(item.fitment_unresolved)?item.fitment_unresolved:[],
   conflicts:Array.isArray(item.fitment_conflicts)?item.fitment_conflicts:[],condition:text(item.condition),
   availability:text(facts.availability,60),itemCondition:text(facts.item_condition,30)||"unknown",
