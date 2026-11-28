@@ -40,7 +40,7 @@ async function database(table:string, filter:Record<string,string>, body?:unknow
 
 function validText(value:unknown,max:number,required=false):value is string {
   return typeof value==="string" && value.length<=max && (!required||!!value.trim()) &&
-    /^[\p{L}\p{N}\p{M} &'’.,+()#:/_–—-]*$/u.test(value) &&
+    /^[\p{L}\p{N}\p{M} &'’.,+()#;:/_–—-]*$/u.test(value) &&
     !/\b[A-HJ-NPR-Z0-9]{17}\b/i.test(value);
 }
 

@@ -4,7 +4,7 @@ import {parseHTML} from "linkedom";
 import {understandPartQuery} from "../supabase/functions/live-web-search/part-search.mjs";
 import {shoppingProducts,shoppingQuery} from "../supabase/functions/live-web-search/shopping-products.mjs";
 import {microdataProduct} from "../supabase/functions/live-web-search/merchant-product.mjs";
-import {searchPlan,searchTerm} from "../supabase/functions/live-web-search/search-guide.mjs";
+import {searchPlan,searchTerm,validateSearchDetails} from "../supabase/functions/live-web-search/search-guide.mjs";
 
 const golf={make:"Volkswagen",model:"Golf",year:2015,series:"Golf VII",engine:"Golf VII 2.0 TDI 150 PS (CRBC) – mit Wassersensor"};
 const offer={source:"parts.example",link:"https://parts.example/crbc-04l103044ae",imageUrl:"https://parts.example/04l103044ae.jpg",price:"1.590,00 €"};
@@ -33,6 +33,8 @@ test("camshaft typos keep the correct type and exclude accessory or wrong-engine
 });
 
 test("mechanical refinement uses the chosen camshaft position without blocking other real engine labels",()=>{
+ const engine="Golf VII 1.6 TDI 105 PS (5G1, 77 kW; Brems-PR prüfen)";
+ assert.deepEqual(validateSearchDetails({engine}),{engine});
  const plan=searchPlan(golf,"Nockenwelle","Nockenwelle",{},[{designation:"Different engine"}],[],{preflight:true});
  assert.equal(plan.status,"ready_to_search");
  assert.ok(plan.questions.some(q=>q.key==="camshaft_position"));

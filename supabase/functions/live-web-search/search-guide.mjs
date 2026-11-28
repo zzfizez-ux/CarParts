@@ -8,7 +8,7 @@ export function validateSearchDetails(input = {}) {
   const result = {};
   for (const [key,value] of Object.entries(input)) {
     if (typeof value!=="string" || value.length>limits[key] ||
-        !/^[\p{L}\p{N}\p{M} &'’.,+()#:/_–—-]*$/u.test(value) || /\b[A-HJ-NPR-Z0-9]{17}\b/i.test(value))
+        !/^[\p{L}\p{N}\p{M} &'’.,+()#;:/_–—-]*$/u.test(value) || /\b[A-HJ-NPR-Z0-9]{17}\b/i.test(value))
       throw new Error("Invalid search details");
     const text=value.normalize("NFKC").trim().replace(/\s+/g," ");
     if (!text) continue;

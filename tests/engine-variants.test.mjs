@@ -18,7 +18,7 @@ test("the engine index follows model, body series, facelift and production windo
   assert.deepEqual(await seriesEngines("BMW","3er","E92",2015),[]);
   assert.deepEqual(await seriesEngines("BMW","X5","E92",2011),[]);
   const mercedes=await seriesEngines("Mercedes-Benz","S-Klasse","W221",2010);
-  assert.ok(mercedes.some(label=>label.startsWith("S 600 ")));
+  assert.deepEqual(mercedes.filter(label=>label.startsWith("S 600 ")),["S 600 5,5 V12 517 PS (M275.953) – Langversion"]);
   assert.ok(!mercedes.some(label=>/^S 560\b/.test(label)));
   const first=await seriesEngines("Tesla","Model 3","Model 3 (2023)",2023);
   const next=await seriesEngines("Tesla","Model 3","Model 3 (2023)",2024);

@@ -151,7 +151,12 @@ export async function seriesEngines(make, model, code, year) {
     enginePhaseMatches(make,model,code,name,start)).flatMap(([, , , labels]) => labels);
   const fallback = seriesRows.find(row=>row.name===code && row.start && year>=row.start && (!row.end || year<=row.end));
   const prefix = make === 'Mercedes-Benz' && /^(S|E|C|A|B)-Klasse$/.test(model) ? model[0]+' ' : '';
-  return [...new Set((labels.length ? labels : fallback?.engines || []).map(label =>
+  let variants=labels.length ? labels : fallback?.engines || [];
+  if (make === 'Mercedes-Benz' && model === 'S-Klasse' && code === 'W221' && year>=2005 && year<=2013) {
+    // The open source mislabels this V12 as a V8. Use the Mercedes specification.
+    variants=[...variants.filter(label=>!/^(?:S\s*)?600\b/i.test(label)),"S 600 5,5 V12 517 PS (M275.953) – Langversion"];
+  }
+  return [...new Set(variants.map(label =>
     prefix && /^\d{3}(?:[a-z]|\s|$)/i.test(label) ? prefix+label : label
   ))].sort((a,b)=>a.localeCompare(b,'de',{numeric:true}));
 }
