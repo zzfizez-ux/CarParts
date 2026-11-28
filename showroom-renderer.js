@@ -4,9 +4,9 @@ attribute vec3 normal;
 attribute vec3 color;
 uniform mat4 model;
 uniform mat4 viewProjection;
-varying vec3 surfacePosition;
-varying vec3 surfaceNormal;
-varying vec3 surfaceColor;
+varying mediump vec3 surfacePosition;
+varying mediump vec3 surfaceNormal;
+varying mediump vec3 surfaceColor;
 void main() {
   vec4 worldPosition = model * vec4(position, 1.0);
   surfacePosition = worldPosition.xyz;
@@ -18,9 +18,9 @@ void main() {
 const fragmentSource = `
 precision mediump float;
 uniform vec3 camera;
-varying vec3 surfacePosition;
-varying vec3 surfaceNormal;
-varying vec3 surfaceColor;
+varying mediump vec3 surfacePosition;
+varying mediump vec3 surfaceNormal;
+varying mediump vec3 surfaceColor;
 void main() {
   vec3 n = normalize(surfaceNormal);
   vec3 eye = normalize(camera - surfacePosition);
@@ -78,15 +78,74 @@ function lookAt(camera) {
   ]);
 }
 
+function createSoftwareRenderer(canvas) {
+  const context = canvas.getContext("2d");
+  if (!context) return null;
+  let mesh;
+  return {
+    maxFps: 24,
+    setMesh(value) { mesh = value; },
+    draw(angle, elevation = 0.38, zoom = 1) {
+      if (!mesh) return;
+      const width = canvas.clientWidth, height = canvas.clientHeight;
+      if (!width || !height) return;
+      const ratio = Math.min(window.devicePixelRatio || 1, 1.5);
+      if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) {
+        canvas.width = Math.round(width * ratio);
+        canvas.height = Math.round(height * ratio);
+      }
+      context.setTransform(ratio, 0, 0, ratio, 0, 0);
+      context.clearRect(0, 0, width, height);
+      const distance = 7.1 * zoom * Math.max(1, 0.92 / (width / height));
+      const camera = [distance * 0.72 * Math.cos(elevation), distance * Math.sin(elevation) + 0.7, distance * 0.69 * Math.cos(elevation)];
+      const matrix = multiply(perspective(width / height), lookAt(camera));
+      const cosine = Math.cos(angle), sine = Math.sin(angle);
+      const light = unit([0.6, 1, 0.7]);
+      const fill = unit([-0.8, 0.35, -0.6]);
+      const triangles = [];
+      const projected = new Float32Array(mesh.positions.length);
+      for (let index = 0; index < mesh.positions.length; index += 3) {
+        const x = cosine * mesh.positions[index] + sine * mesh.positions[index + 2];
+        const y = mesh.positions[index + 1];
+        const z = -sine * mesh.positions[index] + cosine * mesh.positions[index + 2];
+        const w = matrix[3] * x + matrix[7] * y + matrix[11] * z + matrix[15];
+        projected[index] = ((matrix[0] * x + matrix[4] * y + matrix[8] * z + matrix[12]) / w + 1) * width / 2;
+        projected[index + 1] = (1 - (matrix[1] * x + matrix[5] * y + matrix[9] * z + matrix[13]) / w) * height / 2;
+        projected[index + 2] = (matrix[2] * x + matrix[6] * y + matrix[10] * z + matrix[14]) / w;
+      }
+      for (let index = 0; index < projected.length; index += 9) {
+        const area = (projected[index + 3] - projected[index]) * (projected[index + 7] - projected[index + 1]) - (projected[index + 6] - projected[index]) * (projected[index + 4] - projected[index + 1]);
+        if (Math.abs(area) < 0.1) continue;
+        const normal = [cosine * mesh.normals[index] + sine * mesh.normals[index + 2], mesh.normals[index + 1], -sine * mesh.normals[index] + cosine * mesh.normals[index + 2]];
+        // Draw both sides of the original mesh, including its glazed surfaces.
+        if (dot(normal, camera) < 0) for (let axis = 0; axis < 3; axis++) normal[axis] *= -1;
+        const brightness = 0.39 + 0.7 * Math.max(0, dot(normal, light)) + 0.22 * Math.max(0, dot(normal, fill));
+        const color = mesh.colors.slice(index, index + 3).map(value => Math.min(255, Math.round(value * brightness * 255)));
+        triangles.push({index, depth: projected[index + 2] + projected[index + 5] + projected[index + 8], color: `rgb(${color[0]},${color[1]},${color[2]})`});
+      }
+      triangles.sort((a, b) => b.depth - a.depth);
+      for (const {index, color} of triangles) {
+        context.beginPath();
+        context.moveTo(projected[index], projected[index + 1]);
+        context.lineTo(projected[index + 3], projected[index + 4]);
+        context.lineTo(projected[index + 6], projected[index + 7]);
+        context.closePath();
+        context.fillStyle = color;
+        context.fill();
+      }
+    }
+  };
+}
+
 export function createShowroomRenderer(canvas, onUnavailable) {
   const gl = canvas.getContext("webgl", {alpha: true, antialias: true, powerPreference: "low-power"});
-  if (!gl) return null;
+  if (!gl) return createSoftwareRenderer(canvas);
 
   function shader(type, source) {
     const result = gl.createShader(type);
     gl.shaderSource(result, source);
     gl.compileShader(result);
-    if (!gl.getShaderParameter(result, gl.COMPILE_STATUS)) throw new Error("3D shader could not load");
+    if (!gl.getShaderParameter(result, gl.COMPILE_STATUS)) throw new Error("3D shader could not load: " + gl.getShaderInfoLog(result));
     return result;
   }
 
@@ -96,7 +155,7 @@ export function createShowroomRenderer(canvas, onUnavailable) {
   gl.attachShader(program, vertex);
   gl.attachShader(program, fragment);
   gl.linkProgram(program);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error("3D renderer could not start");
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error("3D renderer could not start: " + gl.getProgramInfoLog(program));
   gl.deleteShader(vertex);
   gl.deleteShader(fragment);
   gl.useProgram(program);
@@ -117,6 +176,7 @@ export function createShowroomRenderer(canvas, onUnavailable) {
   });
 
   return {
+    maxFps: 40,
     setMesh(mesh) {
       [mesh.positions, mesh.normals, mesh.colors].forEach((values, index) => {
         const attribute = attributes[index];
@@ -139,7 +199,7 @@ export function createShowroomRenderer(canvas, onUnavailable) {
       }
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-      const distance = 8.2 * zoom * Math.max(1, 0.92 / (width / height));
+      const distance = 7.1 * zoom * Math.max(1, 0.92 / (width / height));
       const camera = [distance * 0.72 * Math.cos(elevation), distance * Math.sin(elevation) + 0.7, distance * 0.69 * Math.cos(elevation)];
       const cosine = Math.cos(angle), sine = Math.sin(angle);
       const model = new Float32Array([cosine, 0, -sine, 0, 0, 1, 0, 0, sine, 0, cosine, 0, 0, 0, 0, 1]);

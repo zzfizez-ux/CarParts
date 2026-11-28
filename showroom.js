@@ -1,5 +1,5 @@
 import {buildShowroomMesh} from "./showroom-meshes.js?v=51";
-import {createShowroomRenderer} from "./showroom-renderer.js?v=51";
+import {createShowroomRenderer} from "./showroom-renderer.js?v=51.1";
 
 const models = [
   {id: "x5", name: "BMW X5", body: "SUV · G05", uid: "f1adb5c9133f4938a9ee03076c2a1e5a", artist: "David_Holiday", source: "https://sketchfab.com/3d-models/bmw-x5-f1adb5c9133f4938a9ee03076c2a1e5a", detailName: "BMW X5"},
@@ -24,7 +24,7 @@ export function startShowroom(root) {
   let index = Math.floor(Math.random() * models.length);
   let angle = -0.25, elevation = 0.32, zoom = 1;
   let drag = null, nextChange = performance.now() + 22000, lastInteraction = 0;
-  let visible = true, lastFrame = 0, frame = 0, detailed = false;
+  let visible = true, lastFrame = 0, lastDraw = 0, frame = 0, detailed = false;
   const meshes = new Map();
 
   function unavailable() {
@@ -33,7 +33,7 @@ export function startShowroom(root) {
     status.textContent = "Öffne das detaillierte 3D-Modell, um das Auto zu drehen.";
   }
   let renderer;
-  try { renderer = createShowroomRenderer(canvas, unavailable); } catch { renderer = null; }
+  try { renderer = createShowroomRenderer(canvas, unavailable); } catch (error) { console.warn("PartKryx 3D view", error.message); renderer = null; }
   if (!renderer) unavailable();
 
   function updatePause() {
@@ -96,7 +96,10 @@ export function startShowroom(root) {
       if (!detailed) angle += elapsed * 0.00009;
       if (now > nextChange) selectModel(index + 1);
     }
-    if (!detailed) renderer?.draw(angle, elevation, zoom);
+    if (!detailed && now - lastDraw >= 1000 / (renderer?.maxFps || 24)) {
+      renderer?.draw(angle, elevation, zoom);
+      lastDraw = now;
+    }
     root.dataset.angle = angle.toFixed(3);
     frame = requestAnimationFrame(draw);
   }

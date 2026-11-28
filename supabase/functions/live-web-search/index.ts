@@ -195,7 +195,7 @@ async function research(vehicle:Vehicle, term:string, category:string, key:strin
 }
 
 async function resolveOffer(input:{name:string;merchant:string}){
-  const key=await hashKey(["merchant-offer-link-v3",input]);
+  const key=await hashKey(["merchant-offer-link-v4",input]);
   const cached=await savedResearch(key);if(cached)return cached;
   const fallback={status:"search",search_url:merchantSearchLink(input.name,input.merchant)};
   if(!Deno.env.get("SERPER_API_KEY"))return fallback;

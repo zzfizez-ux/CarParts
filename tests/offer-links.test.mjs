@@ -33,6 +33,14 @@ test("comparison buttons repair legacy links and keep actual merchant links dire
  assert.equal(links[0].getAttribute("href"),offerOpeningLink(offer.name,offer.merchant));assert.equal(links[0].textContent,"Händlerangebot öffnen ↗");assert.equal(links[1].getAttribute("href"),target);
  assert.ok(!container.innerHTML.includes("/shopping/product/"));
 });
+test("an exact article reference resolves short merchant titles while excluding bundles and other article numbers",()=>{
+ const oil={name:"Original VW Ölfilter Golf 7 Passat B8 Polo Tiguan Touran T6 1.6/2.0 TDI 03N115562B",merchant:"myparto.com"};
+ const row={title:"Original VOLKSWAGEN Ölfilter - 03N 115 562 B",url:"https://www.myparto.com/de/i7058/vw-oelfilter-03n115562b"};
+ assert.equal(merchantResult([row],oil),row.url);
+ assert.equal(merchantResult([{...row,title:"Original VOLKSWAGEN Ölfilter - 06L115562B",url:row.url.replace("03n115562b","06l115562b")}],oil),"");
+ assert.equal(merchantResult([{...row,title:row.title+", N90813202 + Schraube"}],oil),"");
+ assert.equal(merchantResult([{...row,title:"2x "+row.title}],oil),"");
+});
 const config={url:"https://test.supabase.co",publishableKey:"public-test"};
 function page(){return parseHTML('<html><body><h1 id="offerTitle"></h1><p id="offerMerchant"></p><p id="offerStatus"></p><a id="offerSearch" hidden></a></body></html>').document;}
 test("the opening page navigates to the resolved retailer and provides a working search when resolution fails",async()=>{
