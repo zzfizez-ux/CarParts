@@ -1,6 +1,7 @@
 import {buildComparison,comparisonRecommendations,sortComparison,cheaperIdentical,completeOffer} from "./offer-comparison.js?v=53";
 import {offerOpeningLink} from "./supabase/functions/live-web-search/product-link.mjs?v=51";
 const euros=value=>new Intl.NumberFormat("de-DE",{style:"currency",currency:"EUR"}).format(value);
+const catalogueFitment="Passform laut BMW-Teilekatalog bestätigt";
 function el(tag,className,content){const node=document.createElement(tag);if(className)node.className=className;if(content!==undefined)node.textContent=content;return node;}
 function link(label,url,className=""){const node=el("a",className,label);node.setAttribute("href",url);node.target="_blank";node.rel="noopener noreferrer";return node;}
 const destination=row=>row.offerLinkType==="lookup"?offerOpeningLink(row.name,row.merchant):row.url;
@@ -15,7 +16,7 @@ function card(row,rows,recommendations,onPhotoError){
  if(recommendations.featured?.url===row.url)badges.append(el("span","comparison-badge comparison-recommended-badge","Empfohlen"));
  if(recommendations.price?.url===row.url)badges.append(el("span","comparison-badge","Preis-Tipp"));if(badges.childElementCount)body.append(badges);
  body.append(el("p","comparison-merchant",row.merchant),el("h3","",row.name));
- const status=row.fitment==="catalogue_match"?"Passform laut BMW-Teilekatalog bestätigt":row.fitment==="reference_match"?"Teilenummer & Herstelleranwendung abgeglichen":row.fitment==="cross_reference_found"?"OE-Referenz dokumentiert · Ausführung abgleichen":row.fitment==="application_found"?"Herstelleranwendung · Ausführung abgleichen":"Angebot gefunden · Passform noch prüfen";
+ const status=row.fitment==="catalogue_match"?catalogueFitment:row.fitment==="reference_match"?"Teilenummer & Herstelleranwendung abgeglichen":row.fitment==="cross_reference_found"?"OE-Referenz dokumentiert · Ausführung abgleichen":row.fitment==="application_found"?"Herstelleranwendung · Ausführung abgleichen":"Angebot gefunden · Passform noch prüfen";
  body.append(el("p","comparison-fitment",status));
  if(row.unresolved.length)body.append(el("p","comparison-open","Noch offen: "+row.unresolved.map(item=>unresolvedNames[item]||item).join(", ")));
  if(row.description&&row.description!==row.name)body.append(el("p","comparison-description",row.description));
@@ -40,12 +41,32 @@ function featuredPanel(rows,recommendations,onPhotoError){
  body.append(el("p","comparison-featured-reason","Warum empfohlen: "+(row.fitment==="cross_reference_found"?"OE-Referenz mit dokumentierter Fahrzeuganwendung verknüpft":"Herstelleranwendung gefunden")+", keine bekannten offenen Abgleichpunkte und mindestens 4 / 5 aus mindestens 5 Produktbewertungen. Die Rangfolge berücksichtigt auch die Anzahl der Bewertungen."));
  body.append(link("Empfohlenes Angebot ansehen ↗",destination(row),"comparison-buy"));panel.append(visual,body);return panel;
 }
+function pricedCatalogueOffers(rows, hasPhotos) {
+ const section=el("section","comparison-incomplete comparison-confirmed-offers");
+ section.append(el("h4","",hasPhotos?"Weitere Angebote mit bestätigter Passform":"Angebote mit bestätigter Passform"));
+ const list=el("ul");
+ for (const row of sortComparison(rows,"price")) {
+  const item=el("li");
+  item.append(el("strong","",row.name),el("p","",euros(row.price)+" · "+row.merchant),
+   el("span","",catalogueFitment+" · Produktbild beim Händler prüfen"));
+  const actions=el("div","comparison-actions");
+  actions.append(link("Beim Händler bestellen ↗",row.url,"comparison-buy"));
+  if (row.sourceUrl) actions.append(link("Herstellerbeleg ↗",row.sourceUrl));
+  item.append(actions);list.append(item);
+ }
+ section.append(list);
+ return section;
+}
 export function renderOfferComparison(container,data={},options={}){
  const rows=buildComparison(data);container.replaceChildren();container.hidden=!rows.length;if(!rows.length)return {rows,offers:[]};
  const now=options.now??Date.now(),failed=new Set();let mode="recommended",merchant="",manufacturer="";
  const state={rows,offers:rows.filter(completeOffer)};
  const paint=()=>{
-  const offers=rows.filter(row=>completeOffer(row)&&!failed.has(row.url));state.offers=offers;const incomplete=rows.filter(row=>!offers.includes(row));
+  const offers=rows.filter(row=>completeOffer(row)&&!failed.has(row.url));state.offers=offers;
+  const incomplete=rows.filter(row=>!offers.includes(row));
+  const catalogueOffers=incomplete.filter(row=>row.kind==="product"&&row.fitment==="catalogue_match"&&row.price!==null&&
+   row.offerLinkType!=="lookup"&&!row.conflicts.length&&!row.unresolved.length);
+  const sources=incomplete.filter(row=>!catalogueOffers.includes(row));
   const recommendations=comparisonRecommendations(offers,now);state.recommendations=recommendations;
   const focus=document.activeElement?.getAttribute("aria-label");container.replaceChildren();
   const onPhotoError=row=>{if(!failed.has(row.url)){failed.add(row.url);paint();}};
@@ -62,10 +83,11 @@ export function renderOfferComparison(container,data={},options={}){
   const visible=sortComparison(offers,mode,now).filter(row=>(!merchant||row.merchant===merchant)&&(!manufacturer||row.manufacturer===manufacturer));
   const count=el("p","comparison-count",visible.length+" von "+offers.length+" Angeboten mit Preis und Foto");count.setAttribute("role","status");container.append(count);
   const grid=el("div","comparison-grid");grid.append(...visible.map(row=>card(row,offers,recommendations,onPhotoError)));container.append(grid);
-  if(!visible.length)grid.append(el("p","comparison-empty",offers.length?"Für diese Filterauswahl gibt es kein Angebot.":"Noch kein konkretes Angebot mit Preis und abrufbarem Produktfoto gefunden. Die verfügbaren Quellen stehen unten."));
-  if(incomplete.length){
-   const details=el("details","comparison-incomplete");details.append(el("summary","","Weitere Quellen ohne vollständiges Produktangebot ("+incomplete.length+")"));
-   const list=el("ul");for(const row of incomplete){const item=el("li");item.append(link(row.name+" · "+row.merchant,row.url),el("span","",failed.has(row.url)?"Produktfoto nicht abrufbar":row.kind==="source"?"Kategorie oder Quelle, noch kein einzelnes Angebot":row.price===null?"Kein konkreter EUR-Preis verfügbar":"Produktfoto fehlt"));list.append(item);}details.append(list);container.append(details);
+  if(!visible.length&&!catalogueOffers.length)grid.append(el("p","comparison-empty",offers.length?"Für diese Filterauswahl gibt es kein Angebot.":"Noch kein konkretes Angebot mit Preis und abrufbarem Produktfoto gefunden. Die verfügbaren Quellen stehen unten."));
+  if(catalogueOffers.length)container.append(pricedCatalogueOffers(catalogueOffers,offers.length>0));
+  if(sources.length){
+   const details=el("details","comparison-incomplete");details.append(el("summary","","Weitere Quellen ohne vollständiges Produktangebot ("+sources.length+")"));
+   const list=el("ul");for(const row of sources){const item=el("li");item.append(link(row.name+" · "+row.merchant,row.url),el("span","",failed.has(row.url)?"Produktfoto nicht abrufbar":row.kind==="source"?"Kategorie oder Quelle, noch kein einzelnes Angebot":row.price===null?"Kein konkreter EUR-Preis verfügbar":"Produktfoto fehlt"));list.append(item);}details.append(list);container.append(details);
   }
   const method=el("details","comparison-method");method.append(el("summary","","Wie Preise und Empfehlungen entstehen"),el("p","","Verglichen werden die gefundenen Angebote, kein vollständiger Marktüberblick. Artikelpreise können unterschiedliche Lieferumfänge haben; Versand und Stückzahl werden gesondert angezeigt. „Empfohlen“ stützt sich auf Herstellerzuordnung und belegte Produktbewertungen. Ein höherer Preis oder ein Markenname allein erzeugt keine Qualitätsempfehlung. Bewertungsrangfolge: Mittelwert mit Gewichtung nach Anzahl und einem Vergleichsprior von 3,5 / 5 bei 20 Bewertungen. Das ersetzt keinen unabhängigen Qualitätstest."));
   if(data.provider==="serper")method.append(el("p","","Zusätzliche Quellen und Produktangebote: Serper / Google Shopping. Preis und Vorschaubild bleiben dem jeweiligen Anbieter zugeordnet."));container.append(method);

@@ -1,8 +1,8 @@
 import {understandPartQuery} from "./supabase/functions/live-web-search/part-search.mjs?v=52";
-import {effectiveVehicle, filterApplications, searchTerm, validateSearchDetails} from "./supabase/functions/live-web-search/search-guide.mjs?v=53";
+import {effectiveVehicle, filterApplications, searchTerm, validateSearchDetails} from "./supabase/functions/live-web-search/search-guide.mjs?v=53.1";
 import {catalogueEngines, catalogueParts} from "./supabase/functions/live-web-search/catalogue.mjs?v=53";
 import {seriesKey, words} from "./supabase/functions/live-web-search/vehicle-fitment.mjs?v=53";
-import {catalogueVehicle,e92Camshaft} from "./supabase/functions/live-web-search/e92-camshafts.mjs?v=53";
+import {catalogueVehicle,e92Camshaft} from "./supabase/functions/live-web-search/e92-camshafts.mjs?v=53.1";
 
 // PartKryx public vehicle catalogue — safe publishable key, read-only RLS-protected tables.
 // Do not put secret/service_role keys in browser code.
@@ -66,7 +66,7 @@ async function findVerifiedParts(vehicle,term,details={},literal=false){
  const reviewed=e92Camshaft(vehicle,term,category,details);
  if(reviewed&&!reviewed.ready)return [];
  const selected=filterApplications(await catalogueParts(readTable,engines,catalogueVehicle(vehicle,term,category,details),
-  term,category,true),vehicle,term,details);
+  reviewed?.number||term,category,true),vehicle,term,details);
  if(!selected.length)return [];
  const ids=[...new Set(selected.map(p=>p.id))];
  const freshSince=new Date(Date.now()-7*24*60*60*1000).toISOString();

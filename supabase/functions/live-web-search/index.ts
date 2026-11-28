@@ -135,7 +135,7 @@ async function research(vehicle:Vehicle, term:string, category:string, key:strin
   const reviewedCamshaft=e92Camshaft(vehicle,term,category,details);
   const [reviewed, catalogue] = await Promise.allSettled([
     manufacturerReferences(vehicle,category),
-    catalogueParts(database,engines,catalogueVehicle(vehicle,term,category,details),term,category,true)
+    catalogueParts(database,engines,catalogueVehicle(vehicle,term,category,details),reviewedCamshaft?.number||term,category,true)
   ]);
   if (reviewed.status==="rejected" || catalogue.status==="rejected") {
     console.warn("PartKryx source lookup unavailable", reviewed.status, catalogue.status);
@@ -263,7 +263,7 @@ Deno.serve(async (request:Request)=>{
     if (plan.requires_catalogue_match && plan.status==="needs_details") {
       return json({status:"needs_fitment_details",search_plan:plan,understanding,products:[],results:[],references:[],provider:"none"});
     }
-    const version=plan.requires_catalogue_match?"bmw-camshaft-v1":isInternalEnginePart(term,category)?"engine-offers-v2":"complete-offers-v6";
+    const version=plan.requires_catalogue_match?"bmw-camshaft-v2":isInternalEnginePart(term,category)?"engine-offers-v2":"complete-offers-v6";
     const key = await hashKey([version,Boolean(Deno.env.get("SERPER_API_KEY")),vehicle,term,category,details,p.literal===true]);
     return json({...await research(vehicle,term,category,key,details),understanding});
   } catch (error) {

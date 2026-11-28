@@ -1,9 +1,9 @@
 import {understandPartQuery} from "./supabase/functions/live-web-search/part-search.mjs?v=52";
 import {bindPartSearchHints,renderQueryUnderstanding} from "./smart-search-ui.js?v=52";
-import {effectiveVehicle, searchPlan, validateSearchDetails} from "./supabase/functions/live-web-search/search-guide.mjs?v=53";
-import {renderOfferComparison} from "./offer-comparison-ui.js?v=53";
+import {effectiveVehicle, searchPlan, validateSearchDetails} from "./supabase/functions/live-web-search/search-guide.mjs?v=53.1";
+import {renderOfferComparison} from "./offer-comparison-ui.js?v=53.1";
 import {renderSearchGuide} from "./search-guide-ui.js?v=53";
-import "./supabase-catalog.js?v=53";
+import "./supabase-catalog.js?v=53.1";
 import {availableSeries, displayModel, loadSeries, selectedSeries, seriesEngines, updateSeriesYears, years} from "./vehicle-series.js?v=53";
 import {seriesEvidence} from "./supabase/functions/live-web-search/vehicle-fitment.mjs?v=53";
 
@@ -627,7 +627,8 @@ async function showSharedResearch(vehicle,term,requestId,catalogue){
   const catalogueProducts=products.filter(item=>catalogIds.has(item.part_id));
   const references=(data.references||[]).filter(row=>seriesMatches(vehicle,row.source_vehicle_variant));
   const links=(data.results||[]).filter(item=>/^https:\/\//i.test(item.url)&&seriesMatches(vehicle,[item.title,item.snippet].join(" ")));
-  if(data.search_plan)showSearchGuide(data.search_plan,term);
+  if(data.search_plan && (data.search_plan.status==="catalogue_match" ||
+   !rows.some(row=>row.assessment?.status==="catalogue_match")))showSearchGuide(data.search_plan,term);
   panel.replaceChildren();
   const comparison=renderOfferComparison($("offerComparison"),{catalogue:rows,products,sources:links,provider:data.provider});
   if(!comparison.offers.length&&!literalSearch&&understandPartQuery(term).recognized==="Getriebesteuergerät"){
@@ -676,7 +677,8 @@ async function renderSupabaseResults(term,requestId){
  }
  const engines=await db.getEngines(current.make,current.model,current.year,current.series).catch(()=>[]);
  if(requestId!==catalogRequest)return false;
- const preflight=searchPlan(current,term,literalSearch?"":db.researchCategory(term)||"",searchDetails,engines,[],{preflight:true});
+ const category=literalSearch?"":db.researchCategory(term)||"";
+ const preflight=searchPlan(current,term,category,searchDetails,engines,[],{preflight:true});
  if(preflight.status==="conflict"){
   showSearchGuide(preflight,term);grid.replaceChildren();setCatalogStatus("error");return false;
  }
@@ -690,14 +692,17 @@ async function renderSupabaseResults(term,requestId){
   grid.innerHTML='<div class="empty-results">Ergänze die bekannten Angaben oben, damit wir die richtige Ausführung suchen können.</div>';
   showSearchGuide(preflight,term,true);setCatalogStatus("research");return true;
  }
- showSearchGuide(searchPlan(current,term,literalSearch?"":db.researchCategory(term)||"",searchDetails,engines,[]),term);
+ showSearchGuide(preflight.requires_catalogue_match?preflight:searchPlan(current,term,category,searchDetails,engines,[]),term);
  let unavailable=false;
  const catalogue=db.findVerifiedParts(current,term,searchDetails,literalSearch).catch(()=>{unavailable=true;return [];});
  const shared=showSharedResearch(current,term,requestId,catalogue);
  const rows=await catalogue;
  if(requestId!==catalogRequest)return false;
  const shown=rows.length>0;
- if(shown)renderSupabaseCards(rows);
+ if(shown){
+  renderSupabaseCards(rows);
+  if(preflight.requires_catalogue_match)showSearchGuide(searchPlan(current,term,category,searchDetails,engines,rows),term);
+ }
  const sources=await shared;
  if(requestId!==catalogRequest)return false;
  if(shown&&sources.catalogueProducts?.length)renderSupabaseCards(rows,sources.catalogueProducts);

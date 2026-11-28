@@ -18,6 +18,17 @@ test("a failed product image removes its offer from the comparison and from reco
  container.querySelector(".comparison-card img").dispatchEvent(new document.defaultView.Event("error"));
  assert.equal(container.querySelectorAll(".comparison-card").length,0);assert.equal(state.offers.length,0);assert.equal(container.querySelector(".comparison-recommended-badge"),null);assert.ok(container.querySelector(".comparison-incomplete").textContent.includes("nicht abrufbar"));
 });
+test("a catalogue-matched direct offer retains its price and purchase link if the image fails",()=>{
+ const container=setup();
+ const url="https://dealer.example/bmw/11317567642";
+ renderOfferComparison(container,{products:[{...product,url,fitment_status:"catalogue_match",sku:"11317567642",price:952.54}]},{now});
+ container.querySelector(".comparison-card img").dispatchEvent(new document.defaultView.Event("error"));
+ const offer=container.querySelector(".comparison-confirmed-offers");
+ assert.equal(container.querySelectorAll(".comparison-card").length,0);
+ assert.match(offer.textContent,/952,54/);
+ assert.match(offer.textContent,/Passform laut BMW-Teilekatalog bestätigt/);
+ assert.equal(offer.querySelector(".comparison-buy").href,url);
+});
 test("local sorting and merchant filtering work without another search request",()=>{
  const container=setup();let requests=0;globalThis.fetch=()=>{requests++;throw new Error("must stay local");};
  renderOfferComparison(container,{products:[product,{...product,url:"https://levoil.de/cheap",name:"Günstiger",merchant:"Anderer Händler",price:7}],sources:[{url:"https://www.autodoc.de/category"}]},{now});

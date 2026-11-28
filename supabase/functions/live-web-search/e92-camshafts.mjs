@@ -1,4 +1,5 @@
-import {camshaftPosition,partNumber,seriesKey,words} from "./vehicle-fitment.mjs?v=53";
+import {camshaftPosition,hasPartNumber,partNumber,seriesKey,words} from "./vehicle-fitment.mjs?v=53";
+import {understandPartQuery} from "./part-search.mjs?v=52";
 
 const engines={
   N52N:{from:2006,to:2012,designation:"330i 3.0 Benzin (N52N)",intake:"11317563663",exhaust:"11317563665"},
@@ -12,20 +13,19 @@ function engineFamily(value) {
 }
 
 export function e92Camshaft(vehicle, term, category = "", details = {}) {
-  const part=words(category||term);
-  const typedNumber=partNumber(term);
-  const knownNumber=Object.values(engines).some(row=>[row.intake,row.exhaust].includes(typedNumber));
   if (words(vehicle.make)!=="bmw" || !["3er","3 series"].includes(words(vehicle.model)) ||
       seriesKey(vehicle.make,vehicle.model,vehicle.series)!=="e92" ||
-      !/\b330(?:i|xi)\b/.test(words(vehicle.engine)) ||
-      !(/^(nockenwelle(?:n|nmodul)?|einlassnockenwelle|auslassnockenwelle|camshaft)\b/.test(part) || knownNumber)) return null;
+      !/\b330(?:i|xi)\b/.test(words(vehicle.engine))) return null;
+  const part=words(category||understandPartQuery(term).category||term);
+  const typedNumber=Object.values(engines).flatMap(row=>[row.intake,row.exhaust]).find(number=>hasPartNumber(term,number));
+  if (!/^nockenwelle\b/.test(part) && !typedNumber) return null;
 
   const options=Object.entries(engines).filter(([,row])=>vehicle.year>=row.from&&vehicle.year<=row.to)
     .map(([value])=>({value,label:value==="N52N"?"N52 / N52N (N52B30)":"N53 (N53B30)"}));
   const original=engineFamily(vehicle.engine);
   const code=engineFamily(details.engine_code||vehicle.engine);
   const selected=options.some(option=>option.value===code) ? engines[code] : undefined;
-  const reference=partNumber(details.oe_number)||(knownNumber?typedNumber:"");
+  const reference=partNumber(details.oe_number)||typedNumber||"";
   const statedPosition=details.camshaft_position||camshaftPosition(term);
   const sideFromNumber=selected&&reference===selected.intake?"intake":selected&&reference===selected.exhaust?"exhaust":"";
   const position=statedPosition||sideFromNumber;
@@ -33,7 +33,7 @@ export function e92Camshaft(vehicle, term, category = "", details = {}) {
   let problem="";
   if (details.engine_code && original && original!==code) problem="engine_code";
   else if (code && !selected) problem="engine_code";
-  else if (selected && reference && reference!==number) problem="oe_number";
+  else if (selected && (reference && reference!==number || typedNumber && typedNumber!==number)) problem="oe_number";
   return {code:selected?code:"",designation:selected?.designation,position,number,reference,options,
     problem,ready:Boolean(number&&!problem)};
 }

@@ -1,5 +1,5 @@
 import {camshaftPosition,electricDrive,hasPartNumber,isInternalEnginePart,partNumber,selectedEngineCode,seriesEvidence,transmissionConflict,words} from "./vehicle-fitment.mjs?v=53";
-import {e92Camshaft} from "./e92-camshafts.mjs?v=53";
+import {e92Camshaft} from "./e92-camshafts.mjs?v=53.1";
 
 const limits = {engine:160, engine_code:16, transmission:80, oe_number:40, axle:10, side:10, equipment_code:3, camshaft_position:8};
 const enums = {axle:["front","rear"], side:["left","right"], camshaft_position:["intake","exhaust"]};
@@ -137,7 +137,7 @@ function verifiedCamshaftPlan(match,vehicle,term,details,applications,preflight)
     key:"engine_code",label:"Welcher Motor ist verbaut?",help:"Vergleiche den Motorcode mit deinen Fahrzeugunterlagen oder lass ihn von einer Werkstatt prüfen.",
     options:match.options,max_length:limits.engine_code,optional:false
   });
-  if (!match.position) questions.push({
+  if (!match.position || match.problem==="oe_number" && !camshaftPosition(term)) questions.push({
     key:"camshaft_position",label:"Einlass- oder Auslassnockenwelle?",help:"Für beide Einbaupositionen gibt es unterschiedliche BMW-Teilenummern.",
     options:camshaftOptions,max_length:limits.camshaft_position,optional:false
   });
@@ -155,7 +155,8 @@ function verifiedCamshaftPlan(match,vehicle,term,details,applications,preflight)
       : match.problem==="engine_code" ? "Der Motorcode passt nicht zur ausgewählten Motorisierung oder zum Baujahr. Prüfe die Fahrzeugauswahl und den Motorcode."
       : match.problem==="oe_number" ? "Die eingegebene Teilenummer gehört laut Katalog nicht zu dieser Kombination aus Motor und Einbauposition. Prüfe die Nummer oder ändere die Einbauposition."
       : !match.ready ? "Für den BMW E92 330i gibt es unterschiedliche Nockenwellen. Ergänze die Angaben für den BMW-Katalogabgleich."
-      : "Die BMW-Teilenummer wird für den ausgewählten Motor und die Einbauposition mit dem Katalog abgeglichen."
+      : preflight ? "Die BMW-Teilenummer wird für den ausgewählten Motor und die Einbauposition mit dem Katalog abgeglichen."
+      : "Für diese Angaben ist gerade kein bestätigter Katalogtreffer abrufbar. Prüfe Motorcode und Einbauposition oder versuche die Suche erneut."
   };
 }
 

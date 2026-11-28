@@ -51,4 +51,9 @@ test("an exact OE may establish the side but cannot override a motor, year or ex
  assert.equal(e92Camshaft(vehicle,category,category,{engine_code:"N53",camshaft_position:"intake",oe_number:"11317567642"}).problem,"oe_number");
  assert.equal(e92Camshaft({...vehicle,year:2006},category,category,{engine_code:"N53",camshaft_position:"exhaust"}).problem,"engine_code");
  assert.equal(e92Camshaft({...vehicle,engine:"330i (N53)"},category,category,{engine_code:"N52N",camshaft_position:"exhaust"}).problem,"engine_code");
+  assert.equal(e92Camshaft(vehicle,"11 31 7 567 642 Auslass","",{engine_code:"N53"}).number,"11317567642");
+  assert.equal(e92Camshaft(vehicle,"11 31 7 567 642 Einlass","",{engine_code:"N53",oe_number:"11317567641"}).problem,"oe_number");
+  assert.equal(e92Camshaft(vehicle,"nockenwele","",{engine_code:"N53",camshaft_position:"exhaust"}).ready,true);
+  const conflict=searchPlan(vehicle,category,category,{engine_code:"N53",camshaft_position:"exhaust",oe_number:"11317567641"});
+  assert.deepEqual(conflict.questions.map(q=>q.key),["camshaft_position","oe_number"]);
 });
