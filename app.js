@@ -1,11 +1,11 @@
 import {understandPartQuery} from "./supabase/functions/live-web-search/part-search.mjs?v=52";
 import {bindPartSearchHints,renderQueryUnderstanding} from "./smart-search-ui.js?v=52";
-import {effectiveVehicle, searchPlan, validateSearchDetails} from "./supabase/functions/live-web-search/search-guide.mjs?v=52.1";
-import {renderOfferComparison} from "./offer-comparison-ui.js?v=52";
-import {renderSearchGuide} from "./search-guide-ui.js?v=52";
-import "./supabase-catalog.js?v=52";
-import {availableSeries, displayModel, loadSeries, selectedSeries, seriesEngines, updateSeriesYears, years} from "./vehicle-series.js?v=52.1";
-import {seriesEvidence} from "./supabase/functions/live-web-search/vehicle-fitment.mjs?v=52";
+import {effectiveVehicle, searchPlan, validateSearchDetails} from "./supabase/functions/live-web-search/search-guide.mjs?v=53";
+import {renderOfferComparison} from "./offer-comparison-ui.js?v=53";
+import {renderSearchGuide} from "./search-guide-ui.js?v=53";
+import "./supabase-catalog.js?v=53";
+import {availableSeries, displayModel, loadSeries, selectedSeries, seriesEngines, updateSeriesYears, years} from "./vehicle-series.js?v=53";
+import {seriesEvidence} from "./supabase/functions/live-web-search/vehicle-fitment.mjs?v=53";
 
 const API="https://vpic.nhtsa.dot.gov/api/vehicles";
 const CATALOG_DEMO=false;
@@ -369,7 +369,7 @@ function showSearchGuide(plan,term,preflight=false){
  renderSearchGuide(container,plan,searchDetails,async next=>{
   searchDetails=validateSearchDetails(next);skipPreflight=false;
   await renderLiveResults(term);
- },{onSkip:preflight&&plan.status==="needs_details"?async()=>{skipPreflight=true;await renderLiveResults(term);}:undefined});
+ },{onSkip:preflight&&plan.status==="needs_details"&&!plan.requires_catalogue_match?async()=>{skipPreflight=true;await renderLiveResults(term);}:undefined});
 }
 
 function catalogOfferList(offers) {
@@ -622,7 +622,8 @@ async function showSharedResearch(vehicle,term,requestId,catalogue){
   }
   const catalogIds=new Set(rows.map(row=>row.id));
   if(requestId!==catalogRequest)return {};
-  const products=(data.products||[]).filter(item=>/^https:\/\//i.test(item.url)&&seriesMatches(vehicle,item.name));
+  const products=(data.products||[]).filter(item=>/^https:\/\//i.test(item.url)&&
+   (item.fitment_status==="catalogue_match"||seriesMatches(vehicle,item.name)));
   const catalogueProducts=products.filter(item=>catalogIds.has(item.part_id));
   const references=(data.references||[]).filter(row=>seriesMatches(vehicle,row.source_vehicle_variant));
   const links=(data.results||[]).filter(item=>/^https:\/\//i.test(item.url)&&seriesMatches(vehicle,[item.title,item.snippet].join(" ")));
@@ -681,6 +682,9 @@ async function renderSupabaseResults(term,requestId){
  }
  if(preflight.status==="unsupported"){
   showSearchGuide(preflight,term);grid.replaceChildren();setCatalogStatus("research");return true;
+ }
+ if(preflight.requires_catalogue_match&&preflight.status==="needs_details"){
+  grid.replaceChildren();showSearchGuide(preflight,term,true);setCatalogStatus("research");return true;
  }
  if(preflight.questions.some(question=>!question.optional)&&!skipPreflight){
   grid.innerHTML='<div class="empty-results">Ergänze die bekannten Angaben oben, damit wir die richtige Ausführung suchen können.</div>';

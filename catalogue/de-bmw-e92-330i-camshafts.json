@@ -1,0 +1,110 @@
+[
+  {
+    "make": "BMW",
+    "model": "3er",
+    "designation": "330i 3.0 Benzin (N52N)",
+    "engine_code": "N52N",
+    "fuel_type": "Benzin",
+    "series_keys": [
+      "e92"
+    ],
+    "year_from": 2006,
+    "year_to": 2012,
+    "manufacturer": "BMW",
+    "part_name": "Nockenwelle Einlass",
+    "manufacturer_part_number": "11317563663",
+    "category": "Nockenwelle",
+    "fitment_notes": "BMW 330i Coupé der Baureihe E92 mit werkseitigem Motor N52N. Einlassnockenwelle, Position 01 in der BMW-Teilezeichnung. Gilt für die angegebene Motorkennung und Einbauposition.",
+    "source_url": "https://www.realoem.com/bmw/enUS/showparts?diagId=11_3747&id=WB51-EUR---E92-BMW-330i",
+    "source_type": "manufacturer_application",
+    "reviewed": true,
+    "oe_numbers": [
+      {
+        "number": "11317563663",
+        "manufacturer": "BMW",
+        "source_url": "https://www.realoem.com/bmw/enUS/showparts?diagId=11_3747&id=WB51-EUR---E92-BMW-330i"
+      }
+    ]
+  },
+  {
+    "make": "BMW",
+    "model": "3er",
+    "designation": "330i 3.0 Benzin (N52N)",
+    "engine_code": "N52N",
+    "fuel_type": "Benzin",
+    "series_keys": [
+      "e92"
+    ],
+    "year_from": 2006,
+    "year_to": 2012,
+    "manufacturer": "BMW",
+    "part_name": "Nockenwelle Auslass",
+    "manufacturer_part_number": "11317563665",
+    "category": "Nockenwelle",
+    "fitment_notes": "BMW 330i Coupé der Baureihe E92 mit werkseitigem Motor N52N. Auslassnockenwelle, Position 01 in der BMW-Teilezeichnung. Gilt für die angegebene Motorkennung und Einbauposition.",
+    "source_url": "https://www.realoem.com/bmw/enUS/showparts?diagId=11_3750&id=WB51-EUR---E92-BMW-330i",
+    "source_type": "manufacturer_application",
+    "reviewed": true,
+    "oe_numbers": [
+      {
+        "number": "11317563665",
+        "manufacturer": "BMW",
+        "source_url": "https://www.realoem.com/bmw/enUS/showparts?diagId=11_3750&id=WB51-EUR---E92-BMW-330i"
+      }
+    ]
+  },
+  {
+    "make": "BMW",
+    "model": "3er",
+    "designation": "330i 3.0 Benzin (N53)",
+    "engine_code": "N53",
+    "fuel_type": "Benzin",
+    "series_keys": [
+      "e92"
+    ],
+    "year_from": 2007,
+    "year_to": 2013,
+    "manufacturer": "BMW",
+    "part_name": "Nockenwelle Einlass",
+    "manufacturer_part_number": "11317567641",
+    "category": "Nockenwelle",
+    "fitment_notes": "BMW 330i Coupé der Baureihe E92 mit werkseitigem Motor N53. Einlassnockenwelle, Position 01 in der BMW-Teilezeichnung. Gilt für die angegebene Motorkennung und Einbauposition.",
+    "source_url": "https://www.estore-central.com/bmw-parts-catalog/E92-330i-N53/Coupe/Engine/Valve-Timing-Gear-Camshaft-Inlet/",
+    "source_type": "manufacturer_application",
+    "reviewed": true,
+    "oe_numbers": [
+      {
+        "number": "11317567641",
+        "manufacturer": "BMW",
+        "source_url": "https://www.estore-central.com/bmw-parts-catalog/E92-330i-N53/Coupe/Engine/Valve-Timing-Gear-Camshaft-Inlet/"
+      }
+    ]
+  },
+  {
+    "make": "BMW",
+    "model": "3er",
+    "designation": "330i 3.0 Benzin (N53)",
+    "engine_code": "N53",
+    "fuel_type": "Benzin",
+    "series_keys": [
+      "e92"
+    ],
+    "year_from": 2007,
+    "year_to": 2013,
+    "manufacturer": "BMW",
+    "part_name": "Nockenwelle Auslass",
+    "manufacturer_part_number": "11317567642",
+    "category": "Nockenwelle",
+    "fitment_notes": "BMW 330i Coupé der Baureihe E92 mit werkseitigem Motor N53. Auslassnockenwelle, Position 01 in der BMW-Teilezeichnung. Gilt für die angegebene Motorkennung und Einbauposition.",
+    "source_url": "https://www.estore-central.com/bmw-parts-catalog/E92-330i-N53/Coupe/Engine/Valve-Timing-Gear-Camshaft-Outlet/",
+    "source_type": "manufacturer_application",
+    "reviewed": true,
+    "oe_numbers": [
+      {
+        "number": "11317567642",
+        "manufacturer": "BMW",
+        "source_url": "https://www.estore-central.com/bmw-parts-catalog/E92-330i-N53/Coupe/Engine/Valve-Timing-Gear-Camshaft-Outlet/"
+      }
+    ]
+  }
+]

@@ -1,4 +1,4 @@
-import {buildComparison,comparisonRecommendations,sortComparison,cheaperIdentical,completeOffer} from "./offer-comparison.js?v=51";
+import {buildComparison,comparisonRecommendations,sortComparison,cheaperIdentical,completeOffer} from "./offer-comparison.js?v=53";
 import {offerOpeningLink} from "./supabase/functions/live-web-search/product-link.mjs?v=51";
 const euros=value=>new Intl.NumberFormat("de-DE",{style:"currency",currency:"EUR"}).format(value);
 function el(tag,className,content){const node=document.createElement(tag);if(className)node.className=className;if(content!==undefined)node.textContent=content;return node;}
@@ -15,7 +15,7 @@ function card(row,rows,recommendations,onPhotoError){
  if(recommendations.featured?.url===row.url)badges.append(el("span","comparison-badge comparison-recommended-badge","Empfohlen"));
  if(recommendations.price?.url===row.url)badges.append(el("span","comparison-badge","Preis-Tipp"));if(badges.childElementCount)body.append(badges);
  body.append(el("p","comparison-merchant",row.merchant),el("h3","",row.name));
- const status=row.fitment==="reference_match"?"Teilenummer & Herstelleranwendung abgeglichen":row.fitment==="cross_reference_found"?"OE-Referenz dokumentiert · Ausführung abgleichen":row.fitment==="application_found"?"Herstelleranwendung · Ausführung abgleichen":"Angebot gefunden · Passform noch prüfen";
+ const status=row.fitment==="catalogue_match"?"Passform laut BMW-Teilekatalog bestätigt":row.fitment==="reference_match"?"Teilenummer & Herstelleranwendung abgeglichen":row.fitment==="cross_reference_found"?"OE-Referenz dokumentiert · Ausführung abgleichen":row.fitment==="application_found"?"Herstelleranwendung · Ausführung abgleichen":"Angebot gefunden · Passform noch prüfen";
  body.append(el("p","comparison-fitment",status));
  if(row.unresolved.length)body.append(el("p","comparison-open","Noch offen: "+row.unresolved.map(item=>unresolvedNames[item]||item).join(", ")));
  if(row.description&&row.description!==row.name)body.append(el("p","comparison-description",row.description));

@@ -1,8 +1,8 @@
 import {requestedProduct} from "./product-kind.mjs";
 import {money, offerFacts} from "./offer-facts.mjs";
 import {parseHTML} from "npm:linkedom@0.18.12";
-import {microdataProduct} from "./merchant-product.mjs";
-import {hasPartNumber,isInternalEnginePart,matchesPartText,matchesPosition,matchesSelectedEngine,mechanicalEngineConflict,partNumber,selectedEngineCode,seriesEvidence,variantConflict,words} from "./vehicle-fitment.mjs";
+import {estoreProduct,microdataProduct} from "./merchant-product.mjs";
+import {camshaftPosition,hasPartNumber,isInternalEnginePart,matchesPartText,matchesPosition,matchesSelectedEngine,mechanicalEngineConflict,partNumber,selectedEngineCode,seriesEvidence,variantConflict,words} from "./vehicle-fitment.mjs";
 
 const frankfurt = "shop.autoersatzteile-frankfurt.de";
 const kunzmann = "www.kunzmann.de";
@@ -15,7 +15,8 @@ const stores: Record<string,string> = {
   "www.filter-technik.de":"Filter-Technik",
   "www.x1-autoteile.de":"X1 Autoteile", "autoteile-bielefeld.com":"Autoteile Bielefeld",
   "www.pkwteile.de":"PKWteile", "www.mister-auto.de":"Mister-Auto", "www.daparto.de":"Daparto",
-  "www.cs-parts.de":"CS-Parts"
+  "www.cs-parts.de":"CS-Parts", "www.baum-bmwshop24.de":"Baum BMWshop24",
+  "www.hubauer-shop.de":"HUBAUER-Shop", "www.estore-central.com":"eStore Central"
 };
 const articlePages: Record<string,string[]> = {
   HU7020Z:[
@@ -25,7 +26,11 @@ const articlePages: Record<string,string[]> = {
   HU6004X:["https://levoil.de/produkt/mann-filter-oelfilter-hu-6004-x-passend-fuer-bmw-1er-f20-3er-e90-f30-5er-f10-x1-x3-x5-diesel-n47-n57/"],
   HU60141Z:["https://levoil.de/produkt/mann-filter-oelfilter-hu-6014-1-z-passend-fuer-bmw-3er-g20-f30-5er-g30-x3-g01-1er-f20-b47-b48-b57-b58/"],
   W71294:["https://www.atp-autoteile.de/de/product/986309-mann-filter-oelfilter"],
-  PU8014:["https://www.autodoc.de/mann-filter/11928707"]
+  PU8014:["https://www.autodoc.de/mann-filter/11928707"],
+  "11317563663":["https://www.baum-bmwshop24.de/p/bmw-einlassnockenwelle-11317563663","https://www.hubauer-shop.de/de/einlassnockenwelle-11317563663.html","https://www.estore-central.com/part/11317563663/"],
+  "11317563665":["https://www.baum-bmwshop24.de/p/bmw-auslassnockenwelle-11317563665","https://www.estore-central.com/part/11317563665/"],
+  "11317567641":["https://www.hubauer-shop.de/de/einlassnockenwelle-11317567641.html","https://www.estore-central.com/part/11317567641/"],
+  "11317567642":["https://www.baum-bmwshop24.de/p/bmw-auslassnockenwelle-11317567642","https://www.hubauer-shop.de/de/auslassnockenwelle-11317567642.html","https://www.estore-central.com/part/11317567642/"]
 };
 const s63Discs = [
   "https://"+frankfurt+"/BREMBO-Bremsscheibe-VORNE-MERCEDES-BENZ-S-KLASSE-W222-A217-C217-AMG",
@@ -36,6 +41,7 @@ export type Vehicle = {make:string; model:string; series:string; engine:string; 
 export type Article = {
   part_id:number; manufacturer:string; manufacturer_part_number:string; condition:string;
   source_url:string; urls:string[];
+  camshaft_position?:string;
 };
 type Page = {url:string; article?:Article; reviewed222?:boolean; context?:string; expectedSku?:string};
 type SourceFailure = {merchant:string; reason:string};
@@ -137,7 +143,7 @@ async function product(source:Page, vehicle:Vehicle, term:string, category:strin
   }
   const productNodes=nodes.filter(node=>node && [node["@type"]].flat().some(t=>t==="Product"||t==="https://schema.org/Product"));
   if (!productNodes.length) {
-    const structured=microdataProduct(doc);
+    const structured=microdataProduct(doc) || (url.hostname==="www.estore-central.com"?estoreProduct(doc):undefined);
     if (structured) productNodes.push(structured);
   }
   const item=source.article
@@ -168,7 +174,8 @@ async function product(source:Page, vehicle:Vehicle, term:string, category:strin
   const article = source.article;
   const mechanical=isInternalEnginePart(term,category);
   const engineListed=mechanical&&matchesSelectedEngine(vehicle,[identity,description].join(" "));
-  if (evidence==="conflict" || (!article && !matchesPosition(term,name,source.expectedSku?description:""))) return null;
+  if ((!article?.camshaft_position&&evidence==="conflict") ||
+      (!article && !matchesPosition(term,name,source.expectedSku?description:""))) return null;
   if (mechanical && !article && (mechanicalEngineConflict(vehicle,identity)||variantConflict(vehicle,identity))) return null;
   if (article) {
     if (!hasPartNumber(identity,article.manufacturer_part_number)) return null;
@@ -176,6 +183,11 @@ async function product(source:Page, vehicle:Vehicle, term:string, category:strin
     const brand = words(article.manufacturer);
     const listedBrand = words(typeof item?.brand==="string" ? item.brand : item?.brand?.name);
     if (!(words(name).includes(brand) || listedBrand===brand)) return null;
+    if (article.camshaft_position && (!item || camshaftPosition(name)!==article.camshaft_position ||
+        !hasPartNumber([item.name,item.mpn,item.sku].join(" "),article.manufacturer_part_number) ||
+        !/\b(nockenwelle|[a-z]+nockenwelle|camshaft)\b/.test(words(name)) ||
+        /\b(passend fur|geeignet fur|ersatz fur|compatible with|exzenterwelle|eccentric shaft)\b/.test(words(name)) ||
+        (listedBrand!==brand && !new RegExp("^(?:original )?"+brand+"\\b").test(words(name))))) return null;
   } else if (source.reviewed222) {
     if (!/\b(w222|v222)\b/.test(words(identity))) return null;
   } else if (source.expectedSku) {

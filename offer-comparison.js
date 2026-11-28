@@ -64,7 +64,7 @@ export function buildComparison({catalogue=[],products=[],sources=[]}={}){
 }
 export function recommendationEligible(row,now=Date.now()){
  const age=now-Date.parse(row.observedAt);
- return row.kind==="product"&&row.price!==null&&!!row.image&&["application_found","reference_match","cross_reference_found"].includes(row.fitment)&&
+ return row.kind==="product"&&row.price!==null&&!!row.image&&["application_found","reference_match","cross_reference_found","catalogue_match"].includes(row.fitment)&&
   !row.conflicts.length&&!row.unresolved.length&&Number.isFinite(age)&&age>=-5*60*1000&&age<=DAY&&
   !/outofstock|soldout|discontinued|preorder|backorder|nicht.*lieferbar|ausverkauft/i.test(row.availability.replace(/[\s_-]/g,""))&&
   ["new","unknown"].includes(row.itemCondition);

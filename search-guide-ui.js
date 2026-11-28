@@ -4,7 +4,7 @@ export function renderSearchGuide(container,plan,details,onApply,{onSkip}={}) {
   container.hidden=!plan;
   if (!plan) return;
   const heading=document.createElement("h3");
-  heading.textContent=plan.status==="reference_match" ? "Abgleich mit Herstellerdaten" : plan.status==="application_found" ? "Gefundene Herstelleranwendungen" : plan.status==="needs_source" ? "Recherche zu deinem Fahrzeug" : plan.status==="unsupported" ? "Bauteil für Verbrennungsmotor" : "Welche Ausführung brauchst du?";
+  heading.textContent=plan.status==="catalogue_match" ? "Passform laut BMW-Teilekatalog bestätigt" : plan.status==="reference_match" ? "Abgleich mit Herstellerdaten" : plan.status==="application_found" ? "Gefundene Herstelleranwendungen" : plan.status==="needs_source" ? "Recherche zu deinem Fahrzeug" : plan.status==="unsupported" ? "Bauteil für Verbrennungsmotor" : "Welche Ausführung brauchst du?";
   const intro=document.createElement("p");
   intro.textContent=plan.message||"Ergänze bekannte Angaben für genauere Treffer. Unbekannte Angaben bitte frei lassen.";
   container.append(heading,intro);
@@ -17,6 +17,7 @@ export function renderSearchGuide(container,plan,details,onApply,{onSkip}={}) {
   form.className="search-guide-form";
   const advanced=document.createElement("details");advanced.className="search-guide-advanced";
   const summary=document.createElement("summary");summary.textContent="Weitere Angaben ergänzen (optional)";advanced.append(summary);
+  const visible=question=>question.prominent||!question.optional&&!["oe_number","equipment_code"].includes(question.key);
   for (const question of plan.questions) {
     const label=document.createElement("label"),title=document.createElement("span"),help=document.createElement("small");
     title.textContent=question.label;help.textContent=question.help;
@@ -33,12 +34,12 @@ export function renderSearchGuide(container,plan,details,onApply,{onSkip}={}) {
     const id="search-guide-"+question.key;
     field.id=id;label.htmlFor=id;help.id=id+"-help";field.setAttribute("aria-describedby",help.id);
     label.append(title,field,help);
-    if(question.optional || ["oe_number","equipment_code"].includes(question.key))advanced.append(label);else form.append(label);
+    if(visible(question))form.append(label);else advanced.append(label);
   }
   if(advanced.children.length>1)form.append(advanced);
   const notice=document.createElement("p");notice.setAttribute("role","status");
   const submit=document.createElement("button");submit.type="submit";submit.className="primary-btn";submit.textContent="Angaben prüfen und erneut suchen";
-  if(!plan.questions.some(question=>!question.optional && !["oe_number","equipment_code"].includes(question.key))){
+  if(!plan.questions.some(visible)){
     submit.textContent="Zusatzangaben anwenden";advanced.append(notice,submit);
   }else form.append(notice,submit);
   form.onsubmit=async event=>{

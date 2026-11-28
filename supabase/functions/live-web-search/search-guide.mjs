@@ -1,6 +1,7 @@
-import {electricDrive,hasPartNumber,isInternalEnginePart,partNumber,selectedEngineCode,seriesEvidence,transmissionConflict,words} from "./vehicle-fitment.mjs?v=52";
+import {camshaftPosition,electricDrive,hasPartNumber,isInternalEnginePart,partNumber,selectedEngineCode,seriesEvidence,transmissionConflict,words} from "./vehicle-fitment.mjs?v=53";
+import {e92Camshaft} from "./e92-camshafts.mjs?v=53";
 
-const limits = {engine:160, transmission:80, oe_number:40, axle:10, side:10, equipment_code:3, camshaft_position:8};
+const limits = {engine:160, engine_code:16, transmission:80, oe_number:40, axle:10, side:10, equipment_code:3, camshaft_position:8};
 const enums = {axle:["front","rear"], side:["left","right"], camshaft_position:["intake","exhaust"]};
 export function validateSearchDetails(input = {}) {
   if (!input || typeof input!=="object" || Array.isArray(input) || Object.keys(input).some(key=>!(key in limits)))
@@ -14,9 +15,10 @@ export function validateSearchDetails(input = {}) {
     if (!text) continue;
     if (enums[key] && !enums[key].includes(text)) throw new Error("Invalid search details");
     if (key==="equipment_code" && !/^[A-Z0-9]{3}$/i.test(text)) throw new Error("Invalid equipment code");
+    if (key==="engine_code" && !/^[A-Z0-9][A-Z0-9 .-]{1,15}$/i.test(text)) throw new Error("Ungültiger Motorcode");
     if (key==="oe_number" && (!/^[A-Z0-9 ._/-]+$/i.test(text) || partNumber(text).length<4 || !/\d/.test(text)))
       throw new Error("Invalid part number");
-    result[key] = key==="equipment_code" ? text.toUpperCase() : text;
+    result[key] = key==="equipment_code" || key==="engine_code" ? text.toUpperCase() : text;
   }
   return result;
 }
@@ -41,8 +43,8 @@ export function requestConflicts(term,details={}) {
   const sides={left:/\b(links|left)\b/.test(text),right:/\b(rechts|right)\b/.test(text)};
   if ((axes.front&&axes.rear) || (details.axle==="front"&&axes.rear) || (details.axle==="rear"&&axes.front)) conflicts.push("axle");
   if ((sides.left&&sides.right) || (details.side==="left"&&sides.right) || (details.side==="right"&&sides.left)) conflicts.push("side");
-  if (details.camshaft_position==="intake" && /\b(auslass|exhaust)\b/.test(text) ||
-      details.camshaft_position==="exhaust" && /\b(einlass|intake|inlet)\b/.test(text)) conflicts.push("camshaft_position");
+  const shaft=camshaftPosition(text);
+  if (details.camshaft_position && shaft && details.camshaft_position!==shaft) conflicts.push("camshaft_position");
   return conflicts;
 }
 
@@ -63,6 +65,8 @@ export function filterProducts(products,applications,term,details={},excluded=[]
   if(requestConflicts(term,details).length)return [];
   return products.filter(product=>{
     if(requestConflicts(searchTerm(term,details)+" "+product.name).length)return false;
+    const shaft=camshaftPosition(term),offeredShaft=camshaftPosition(product.name);
+    if (shaft && offeredShaft && shaft!==offeredShaft) return false;
     const identity=[product.name,product.sku,product.description,product.url].filter(Boolean).join(" ");
     if (transmissionConflict(identity, details.transmission)) return false;
     const matched=applications.filter(row=>(row.id===product.part_id && (product.evidence==="manufacturer"||product.evidence==="shopping")) ||
@@ -77,7 +81,7 @@ export function searchTerm(term,details={}) {
   const extras=[];
   if (details.axle && !inferred.axle) extras.push(details.axle==="front"?"vorne":"hinten");
   if (details.side && !inferred.side) extras.push(details.side==="left"?"links":"rechts");
-  if (details.camshaft_position && !/\b(einlass|auslass|intake|inlet|exhaust)\b/.test(words(term))) {
+  if (details.camshaft_position && !camshaftPosition(term)) {
     extras.push(details.camshaft_position==="intake"?"Einlass":"Auslass");
   }
   return [term,...extras].join(" ");
@@ -106,11 +110,17 @@ export function assessApplication(row,vehicle,term,details={}) {
   try { if(new URL(row.fitment?.source_url||row.source_url).protocol!=="https:") unresolved.push("source"); }
   catch { unresolved.push("source"); }
   if (codes.length && !selected.equipment_code) unresolved.push("equipment_code");
-  // A reference and a reviewed engine application improve evidence; they never create a blanket guarantee.
+  const reviewed=e92Camshaft(vehicle,term,row.category,details);
+  const exactCamshaft=reviewed?.ready && words(row.manufacturer)==="bmw" &&
+    row.engine_code===reviewed.code && partNumber(row.manufacturer_part_number)===reviewed.number &&
+    camshaftPosition(row.part_name)===reviewed.position;
+  if (reviewed && !exactCamshaft) conflicts.push("camshaft_position");
+  const catalogueMatch=exactCamshaft && !conflicts.length && !unresolved.length;
   return {
-    status:conflicts.length ? "conflict" : referenceMatch && !unresolved.length ? "reference_match" : "application_found",
+    status:conflicts.length ? "conflict" : catalogueMatch ? "catalogue_match" : referenceMatch && !unresolved.length ? "reference_match" : "application_found",
     conflicts,unresolved,equipment_codes:codes,reference_match:referenceMatch,
-    label:referenceMatch && !conflicts.length && !unresolved.length ? "Teilenummer und Herstelleranwendung stimmen überein"
+    label:catalogueMatch ? "Passform laut BMW-Teilekatalog bestätigt" :
+      referenceMatch && !conflicts.length && !unresolved.length ? "Teilenummer und Herstelleranwendung stimmen überein"
       : "Herstelleranwendung gefunden · Ausführung abgleichen"
   };
 }
@@ -120,23 +130,54 @@ export function filterApplications(rows,vehicle,term,details={}) {
     .filter(row=>!row.assessment.conflicts.some(key=>key!=="engine_unconfirmed"));
 }
 
+const camshaftOptions=[{value:"intake",label:"Einlass"},{value:"exhaust",label:"Auslass"}];
+function verifiedCamshaftPlan(match,vehicle,term,details,applications,preflight) {
+  const questions=[];
+  if (!match.code || match.problem==="engine_code") questions.push({
+    key:"engine_code",label:"Welcher Motor ist verbaut?",help:"Vergleiche den Motorcode mit deinen Fahrzeugunterlagen oder lass ihn von einer Werkstatt prüfen.",
+    options:match.options,max_length:limits.engine_code,optional:false
+  });
+  if (!match.position) questions.push({
+    key:"camshaft_position",label:"Einlass- oder Auslassnockenwelle?",help:"Für beide Einbaupositionen gibt es unterschiedliche BMW-Teilenummern.",
+    options:camshaftOptions,max_length:limits.camshaft_position,optional:false
+  });
+  if (!match.ready && (!match.reference || match.problem==="oe_number")) questions.push({
+    key:"oe_number",label:"Teilenummer vom vorhandenen Teil, falls bekannt",
+    help:"Eine passende BMW-Teilenummer kann Einlass oder Auslass zuordnen. Der Motorcode bleibt für den Fahrzeugabgleich erforderlich.",
+    max_length:limits.oe_number,optional:match.problem!=="oe_number",prominent:match.problem==="oe_number"
+  });
+  const confirmed=match.ready ? filterApplications(applications,vehicle,term,details)
+    .filter(row=>row.assessment.status==="catalogue_match") : [];
+  const status=confirmed.length?"catalogue_match":!match.ready?"needs_details":preflight?"ready_to_search":"needs_source";
+  const position=camshaftOptions.find(option=>option.value===match.position)?.label;
+  return {status,questions,matched_parts:confirmed.map(row=>row.id),requires_catalogue_match:true,
+    message:confirmed.length ? "BMW 330i E92 · "+match.code+" · "+position+" · BMW-Teilenummer "+match.number+". Die Zuordnung gilt für deine gewählten Fahrzeugdaten und den angegebenen Motor."
+      : match.problem==="engine_code" ? "Der Motorcode passt nicht zur ausgewählten Motorisierung oder zum Baujahr. Prüfe die Fahrzeugauswahl und den Motorcode."
+      : match.problem==="oe_number" ? "Die eingegebene Teilenummer gehört laut Katalog nicht zu dieser Kombination aus Motor und Einbauposition. Prüfe die Nummer oder ändere die Einbauposition."
+      : !match.ready ? "Für den BMW E92 330i gibt es unterschiedliche Nockenwellen. Ergänze die Angaben für den BMW-Katalogabgleich."
+      : "Die BMW-Teilenummer wird für den ausgewählten Motor und die Einbauposition mit dem Katalog abgeglichen."
+  };
+}
+
 export function searchPlan(vehicle,term,category,details={},engines=[],applications=[],{preflight=false}={}) {
   if(requestConflicts(term,details).length)return {status:"conflict",questions:[],matched_parts:[],message:"Einbaupositionen widersprechen sich. Bitte Suchbegriff und Zusatzangaben korrigieren."};
+  const reviewed=e92Camshaft(vehicle,term,category,details);
+  if (reviewed) return verifiedCamshaftPlan(reviewed,vehicle,term,details,applications,preflight);
   const selected=selectedDetails(term,details),type=words(category||term),questions=[];
   const mechanical=isInternalEnginePart(term,category);
   const engine=String(details.engine||vehicle.engine||"");
   if (mechanical && electricDrive({...vehicle,engine})) return {status:"unsupported",questions:[],matched_parts:[],
     message:"Dieses Teil gehört zu einem Verbrennungsmotor. Wähle ein Bauteil für deinen Elektroantrieb."};
-  const ask=(key,label,help,options=[],optional=["oe_number","equipment_code","transmission","camshaft_position"].includes(key))=>
-    questions.push({key,label,help,options,max_length:limits[key],optional});
+  const ask=(key,label,help,options=[],optional=["oe_number","equipment_code","transmission","camshaft_position"].includes(key),prominent=false)=>
+    questions.push({key,label,help,options,max_length:limits[key],optional,prominent});
   if (!engine) {
     ask("engine","Genaue Motorisierung / Elektro-Variante","Motorcode und Leistung stehen z. B. in Fahrzeugunterlagen. Wähle nur die tatsächlich vorhandene Variante.",
       [...new Set(engines.map(row=>row.designation))].map(value=>({value,label:value})));
   } else if (mechanical && !selectedEngineCode({...vehicle,engine})) {
-    ask("engine","Motorcode, falls bekannt","Ein Motorcode aus den Fahrzeugunterlagen grenzt die passenden Motorenteile ein.",[],true);
+    ask("engine","Motorcode, falls bekannt","Ein Motorcode aus den Fahrzeugunterlagen grenzt die passenden Motorenteile ein.",[],true,true);
   }
-  if (/^nockenwelle\b/.test(type) && (details.camshaft_position||!/\b(einlass|auslass|intake|inlet|exhaust)\b/.test(words(term)))) {
-    ask("camshaft_position","Einlass oder Auslass?","Wähle die Einbaulage, falls du sie kennst.",[{value:"intake",label:"Einlass"},{value:"exhaust",label:"Auslass"}]);
+  if (/^nockenwelle\b/.test(type) && (details.camshaft_position||!camshaftPosition(term))) {
+    ask("camshaft_position","Einlass oder Auslass?","Wähle die Einbaulage, falls du sie kennst.",camshaftOptions,true,true);
   }
   if (/brems|brake|stossdampfer|querlenker|radlager|antriebswelle|achse/.test(type) && !selected.axle)
     ask("axle","Vorder- oder Hinterachse?","Die Einbauposition unterscheidet die Ausführungen.",[{value:"front",label:"Vorne"},{value:"rear",label:"Hinten"}]);

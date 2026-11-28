@@ -24,3 +24,14 @@ export function microdataProduct(doc) {
     brand:property(product.querySelector('[itemprop="brand"]'),"name")
   };
 }
+
+export function estoreProduct(doc) {
+  const details=doc.querySelector(".part-details");
+  const name=details?.querySelector(".part-name")?.textContent.trim();
+  const number=details?.querySelector(".code-title .code")?.textContent.trim();
+  const brand=details?.querySelector(".code-title")?.textContent.trim();
+  const price=details?.querySelector(".part-price .eur")?.textContent.trim().replace(/\s/g,"");
+  if (!name || !/^\d{11}$/.test(number||"") || !brand?.startsWith("BMW Part Number:") ||
+      !/^\d{1,3}(?:,\d{3})*\.\d{2}€$/.test(price||"")) return undefined;
+  return {name:"BMW "+name,mpn:number,brand:"BMW",offers:{price:price.replace(/[,€]/g,""),priceCurrency:"EUR"}};
+}

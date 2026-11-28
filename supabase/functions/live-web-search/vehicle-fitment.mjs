@@ -15,7 +15,8 @@ const catalogueSeries = {
   "audi/a6": {"C7 Limousine":["A6 (2011)","A6 (2014)"]},
   "audi/q5": {"8R":["Q5 (2008)","Q5 (2012)","Q5 (2016)","8RB"]},
   "alpina/d3": {"F30":[],"F31":[]},
-  "bmw/3er": {"F30":["3 Series Sedan (2011)","3 Series Sedan (2015)"], "F31":["3 Series Touring (2012)","3 Series Touring (2015)"]},
+  "bmw/3er": {"E92":["E92 LCI","E92N","3 Series Coupe (2006)","3 Series Coupe (2010)"], "F30":["3 Series Sedan (2011)","3 Series Sedan (2015)"], "F31":["3 Series Touring (2012)","3 Series Touring (2015)"]},
+  "bmw/3 series": {"E92":["E92 LCI","E92N","3 Series Coupe (2006)","3 Series Coupe (2010)"]},
   "bmw/1er": {"F20":["1 Series (2011)","1 Series (2015)","1 Series (2017)"], "F21":["1 Series 3 doors (2012)","1 Series 3 doors (2015)","1 Series 3 doors (2017)"]},
   "bmw/x3": {"F25":["X3 (2010)","X3 (2014)"]},
   "bmw/x5": {"E70":["X5 (2007)","X5 (2010)"]},
@@ -157,7 +158,7 @@ export function electricDrive(vehicle) {
 
 function engineCodes(vehicle, text, fromSelection = false) {
   const brand=words(vehicle.make);
-  if (brand==="bmw") return words(text).match(/\b[bnms]\d{2}(?:[abd]\d{2}[a-z0-9]{0,5})?\b/g)||[];
+  if (brand==="bmw") return words(text).match(/\b[bnms]\d{2}(?:n|[abd]\d{2}[a-z0-9]{0,5})?\b/g)||[];
   if (brand.startsWith("mercedes")) return (words(text).match(/\b(?:om|m) ?\d{3}\b/g)||[]).map(code=>code.replace(" ",""));
   // Use only explicit codes in the selection. A title alone can contain unrelated short codes.
   if (!fromSelection) return [];
@@ -229,13 +230,22 @@ const categories = {
   "scheibenwischer":["scheibenwischer","windshield wipers","wiper blades"]
 };
 
+const intakePattern=/\b(einlass(?:nockenwelle|seite)?|intake|inlet)\b/;
+const exhaustPattern=/\b(auslass(?:nockenwelle|seite)?|exhaust|outlet)\b/;
+
+export function camshaftPosition(value) {
+  const text=words(value);
+  const intake=intakePattern.test(text),exhaust=exhaustPattern.test(text);
+  return intake===exhaust?"":intake?"intake":"exhaust";
+}
+
 export function matchesPosition(term, ...labels) {
   const wanted = words(term);
   const found = words(labels.join(" ")).replace(/\bein und auslass(nockenwelle)?\b/g,"einlass und auslass$1");
   for (const synonyms of [
     /\b(vorn|vorne|vorder|vorderachse|front)\b/, /\b(hinten|hinter|hinterachse|rear)\b/,
     /\b(links|left)\b/, /\b(rechts|right)\b/, /\b(oben|upper)\b/, /\b(unten|lower)\b/,
-    /\b(einlass(?:nockenwelle|seite)?|intake|inlet)\b/, /\b(auslass(?:nockenwelle|seite)?|exhaust)\b/
+    intakePattern,exhaustPattern
   ]) {
     if (synonyms.test(wanted) && !synonyms.test(found)) return false;
   }
