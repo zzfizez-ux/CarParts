@@ -1,4 +1,4 @@
-import {engineInSeries, engineMatch, matchesPart, seriesKey} from "./vehicle-fitment.mjs?v=51";
+import {engineInSeries, engineMatch, matchesPart, seriesKey} from "./vehicle-fitment.mjs?v=52";
 
 export async function catalogueEngines(read, vehicle) {
   const rows = await read("car_engines", {

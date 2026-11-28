@@ -1,7 +1,8 @@
 import {requestedProduct} from "./product-kind.mjs";
 import {money, offerFacts} from "./offer-facts.mjs";
 import {parseHTML} from "npm:linkedom@0.18.12";
-import {hasPartNumber, matchesPartText, matchesPosition, partNumber, seriesEvidence, words} from "./vehicle-fitment.mjs";
+import {microdataProduct} from "./merchant-product.mjs";
+import {hasPartNumber,isInternalEnginePart,matchesPartText,matchesPosition,matchesSelectedEngine,mechanicalEngineConflict,partNumber,selectedEngineCode,seriesEvidence,variantConflict,words} from "./vehicle-fitment.mjs";
 
 const frankfurt = "shop.autoersatzteile-frankfurt.de";
 const kunzmann = "www.kunzmann.de";
@@ -13,7 +14,8 @@ const stores: Record<string,string> = {
   "www.motointegrator.de":"Motointegrator", "www.autoteiledirekt.de":"Autoteile Direkt",
   "www.filter-technik.de":"Filter-Technik",
   "www.x1-autoteile.de":"X1 Autoteile", "autoteile-bielefeld.com":"Autoteile Bielefeld",
-  "www.pkwteile.de":"PKWteile", "www.mister-auto.de":"Mister-Auto", "www.daparto.de":"Daparto"
+  "www.pkwteile.de":"PKWteile", "www.mister-auto.de":"Mister-Auto", "www.daparto.de":"Daparto",
+  "www.cs-parts.de":"CS-Parts"
 };
 const articlePages: Record<string,string[]> = {
   HU7020Z:[
@@ -35,11 +37,11 @@ export type Article = {
   part_id:number; manufacturer:string; manufacturer_part_number:string; condition:string;
   source_url:string; urls:string[];
 };
-type Page = {url:string; article?:Article; reviewed222?:boolean; context?:string};
+type Page = {url:string; article?:Article; reviewed222?:boolean; context?:string; expectedSku?:string};
 type SourceFailure = {merchant:string; reason:string};
 type Product = {
   name:string; price:number|null; currency:string; image:string; url:string; merchant:string;
-  description:string; manufacturer:string; facts:ReturnType<typeof offerFacts>; metadata_status:string; part_id?:number; sku:string; condition:string; source_url:string; evidence:string; observed_at:string
+  description:string; manufacturer:string; facts:ReturnType<typeof offerFacts>; metadata_status:string; part_id?:number; sku:string; condition:string; source_url:string; evidence:string; engine_listed:boolean; observed_at:string
 };
 
 function httpsUrl(raw:string, base?:string) {
@@ -112,6 +114,14 @@ function metadata(doc:ReturnType<typeof parseHTML>["document"], key:string) {
   return value?.getAttribute("content") || "";
 }
 
+function reviewedMechanicalPages(vehicle:Vehicle, term:string, category:string):Page[] {
+  const needsCamshaft=matchesPartText("Nockenwelle Nockenwellenmodul Einlass Auslass",term,category);
+  if (!needsCamshaft || selectedEngineCode(vehicle)!=="crbc" || vehicle.year<2012 || vehicle.year>2017 ||
+      !["volkswagen","audi","seat","škoda","skoda"].includes(vehicle.make.toLowerCase())) return [];
+  // The retailer lists CRBC and the two shafts. Check those details on every fetch.
+  return [{url:"https://www.cs-parts.de/Nockenwellenmodul-04L103044AE",expectedSku:"04L103044AE"}];
+}
+
 async function product(source:Page, vehicle:Vehicle, term:string, category:string, loaded?:Awaited<ReturnType<typeof shopPage>>):Promise<Product|null> {
   const {doc,url} = loaded||await shopPage(source.url);
   const nodes = [];
@@ -126,6 +136,10 @@ async function product(source:Page, vehicle:Vehicle, term:string, category:strin
     } catch { /* Other metadata on the page may still contain the product. */ }
   }
   const productNodes=nodes.filter(node=>node && [node["@type"]].flat().some(t=>t==="Product"||t==="https://schema.org/Product"));
+  if (!productNodes.length) {
+    const structured=microdataProduct(doc);
+    if (structured) productNodes.push(structured);
+  }
   const item=source.article
     ? productNodes.find(node=>hasPartNumber([node.name,node.mpn,node.sku].join(" "),source.article!.manufacturer_part_number))
     : productNodes.length===1 ? productNodes[0] : productNodes.find(node=>httpsUrl(node.url)?.href===url.href);
@@ -146,9 +160,16 @@ async function product(source:Page, vehicle:Vehicle, term:string, category:strin
   if(!requestedProduct(name,term,category))return null;
   const sku = String(item?.mpn || item?.sku || metadata(doc,"mpn") || metadata(doc,"sku") || "");
   const identity = [name,sku,decodeURI(url.pathname)].join(" ");
+  const detail=url.hostname==="www.cs-parts.de" ? doc.querySelector('[itemprop="mainEntity"] #tab-description .desc')?.cloneNode(true) : null;
+  for (const lineBreak of detail?.querySelectorAll("br") || []) lineBreak.replaceWith(" ");
+  const description=String(item?.description || detail?.textContent || metadata(doc,"description") || name)
+    .replace(/<[^>]*>/g," ").replace(/\s+/g," ").trim().slice(0,1400);
   const evidence = seriesEvidence(vehicle,identity);
   const article = source.article;
-  if (evidence==="conflict" || (!article && !matchesPosition(term,name))) return null;
+  const mechanical=isInternalEnginePart(term,category);
+  const engineListed=mechanical&&matchesSelectedEngine(vehicle,[identity,description].join(" "));
+  if (evidence==="conflict" || (!article && !matchesPosition(term,name,source.expectedSku?description:""))) return null;
+  if (mechanical && !article && (mechanicalEngineConflict(vehicle,identity)||variantConflict(vehicle,identity))) return null;
   if (article) {
     if (!hasPartNumber(identity,article.manufacturer_part_number)) return null;
     // A retailer may use a different SKU. The manufacturer and article number must still agree.
@@ -157,22 +178,27 @@ async function product(source:Page, vehicle:Vehicle, term:string, category:strin
     if (!(words(name).includes(brand) || listedBrand===brand)) return null;
   } else if (source.reviewed222) {
     if (!/\b(w222|v222)\b/.test(words(identity))) return null;
+  } else if (source.expectedSku) {
+    if (!hasPartNumber([name,sku].join(" "),source.expectedSku) || !engineListed || !matchesPartText(name+" "+description,term,category)) return null;
   } else {
-    if ((evidence!=="match" && !(evidence==="unknown"&&seriesEvidence(vehicle,source.context||"")==="match")) || !matchesPartText(name,term,category)) return null;
+    if (mechanical && !engineListed) return null;
+    if ((evidence!=="match" && !engineListed && seriesEvidence(vehicle,source.context||"")!=="match") ||
+        !matchesPartText(name,term,category)) return null;
     // These remain unconfirmed merchant candidates, including safety-relevant parts.
   }
 
   const condition = article?.condition || (source.reviewed222
     ? "Händlerzuordnung für die Vorderachse der Baureihe 222. Bremssystem und OE-Nummer am Fahrzeug abgleichen."
-    : "Baureihe laut Händlerangebot. Motor, Ausstattung und OE-Nummer am Fahrzeug abgleichen.");
+    : engineListed ? "Der Händler führt deinen Motorcode auf. Einbaulage und Ausführung vor der Bestellung beim Händler abgleichen."
+    : "Fahrzeuganwendung beim Händler prüfen. Motor, Ausstattung und OE-Nummer am Fahrzeug abgleichen.");
   return {
-    description:String(item?.description || metadata(doc,"description") || name).replace(/<[^>]*>/g," ").replace(/\s+/g," ").trim().slice(0,1400),
+    description,
     name:name.slice(0,200), price, currency:price===null?"":currency, image:photo?.href||"",
     manufacturer:(article?.manufacturer || (typeof item?.brand==="string"?item.brand:item?.brand?.name) || "").slice(0,120),
     facts:offerFacts(item,offer),metadata_status:price!==null&&photo?"complete":price!==null?"price_only":photo?"image_only":"identity_only", url:url.href, merchant:stores[url.hostname],
     part_id:article?.part_id,
     sku:(article?.manufacturer_part_number || sku).slice(0,90), condition,
-    source_url:article?.source_url||"", evidence:article ? "manufacturer" : "merchant",
+    source_url:article?.source_url||"", evidence:article ? "manufacturer" : "merchant", engine_listed:engineListed,
     observed_at:new Date().toISOString()
   };
 }
@@ -202,7 +228,8 @@ async function findPages(input:string, article:Article|undefined, vehicle:Vehicl
     const text = decodeURI(target.pathname)+" "+link.text;
     if(!requestedProduct(link.text||text,term,category))continue;
     const relevant = article ? hasPartNumber(text,article.manufacturer_part_number)
-      : seriesEvidence(vehicle,text+" "+context)==="match" && matchesPartText(text,term,category);
+      : (seriesEvidence(vehicle,text+" "+context)==="match" ||
+        isInternalEnginePart(term,category)&&matchesSelectedEngine(vehicle,text)) && matchesPartText(text,term,category);
     if (relevant) pages.push({url:target.href,article,context});
     if (pages.length===2) break;
   }
@@ -231,7 +258,8 @@ function recordFailure(failures:SourceFailure[], url:string, error:unknown) {
 }
 
 export async function searchOffers(vehicle:Vehicle, term:string, category:string, articles:Article[]) {
-  const pages:Page[] = is222Search(vehicle,term,category) ? s63Discs.map(url=>({url,reviewed222:true})) : [];
+  const pages:Page[] = is222Search(vehicle,term,category) ? s63Discs.map(url=>({url,reviewed222:true}))
+    : reviewedMechanicalPages(vehicle,term,category);
   const failures:SourceFailure[] = [];
   for (const article of articles.slice(0,3)) {
     for (const url of [...article.urls, ...(articlePages[partNumber(article.manufacturer_part_number)]||[])]) {

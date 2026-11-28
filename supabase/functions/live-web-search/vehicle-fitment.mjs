@@ -1,4 +1,4 @@
-import {partAliases} from "./part-search.mjs?v=51";
+import {partAliases} from "./part-search.mjs?v=52";
 export function words(value) {
   return String(value ?? "").normalize("NFKD").toLowerCase().replace(/\p{M}/gu, "")
     .replace(/ß/g, "ss").replace(/[^a-z0-9]+/g, " ").trim();
@@ -147,6 +147,51 @@ export function variantConflict(vehicle, text) {
   return selected.length > 0 && offered.length > 0 && !selected.some(value => offered.includes(value));
 }
 
+export function isInternalEnginePart(term, category = "") {
+  return /^(nockenwelle(?:n)?|nockenwellenmodul|kurbelwelle(?:n)?|kurbelwellenlager|zylinderkopf|zylinderkopfdichtung|kolben|kolbenringe|pleuel|pleuellager|hydrostossel|schlepphebel|einlassventil|auslassventil|nockenwellenversteller|nockenwellenlager|camshaft|crankshaft)\b/.test(words(category||term));
+}
+
+export function electricDrive(vehicle) {
+  return words(vehicle.make)==="tesla" || /(?:^|\s[–—-]\s)elektro$/i.test(String(vehicle.engine||"").trim());
+}
+
+function engineCodes(vehicle, text, fromSelection = false) {
+  const brand=words(vehicle.make);
+  if (brand==="bmw") return words(text).match(/\b[bnms]\d{2}(?:[abd]\d{2}[a-z0-9]{0,5})?\b/g)||[];
+  if (brand.startsWith("mercedes")) return (words(text).match(/\b(?:om|m) ?\d{3}\b/g)||[]).map(code=>code.replace(" ",""));
+  // Use only explicit codes in the selection. A title alone can contain unrelated short codes.
+  if (!fromSelection) return [];
+  const input=String(text||"").trim();
+  const vag=/^(volkswagen|audi|seat|skoda|cupra)$/.test(brand);
+  return [...input.matchAll(/\b(?:motorcode|mkb)\s*[:=]?\s*([a-z][a-z0-9]{2,7})\b|\(([a-z][a-z0-9]{2,7})\)|^([a-z][a-z0-9]{2,7})$/ig)]
+    .map(match=>(match[1]||match[2]||match[3]).toLowerCase())
+    .filter(code=>(/\d/.test(code)||vag&&code.length<=4) &&
+      !/^(tdi|tsi|tfsi|dsg|fsi|gti|gtd|awd|fwd|rwd|\d+at|\d+mt)$/.test(code));
+}
+
+export function selectedEngineCode(vehicle) {
+  return engineCodes(vehicle,vehicle.engine,true)[0] || "";
+}
+
+export function matchesSelectedEngine(vehicle, text) {
+  const code = selectedEngineCode(vehicle);
+  if (!code) return false;
+  if (/^(om|m)\d{3}$/.test(code) || words(vehicle.make)==="bmw") {
+    return engineCodes(vehicle,text).includes(code);
+  }
+  return phraseIn(words(text),code);
+}
+
+export function mechanicalEngineConflict(vehicle, text) {
+  const code=selectedEngineCode(vehicle);
+  const offered=engineCodes(vehicle,text);
+  if (code && offered.length && !offered.some(value=>value===code || value.slice(0,3)===code.slice(0,3))) return true;
+  const engineFamily=value=>[...words(value).matchAll(/\b(\d \d)\s*l?\s+(tdi|tsi|tfsi|tdci|dci|crdi|ecoboost)\b/g)]
+    .map(match=>match[1]+" "+match[2]);
+  const selected=engineFamily(vehicle.engine),found=engineFamily(text);
+  return selected.length>0 && found.length>0 && !selected.some(value=>found.includes(value));
+}
+
 export function transmissionConflict(text, requested = "") {
   const codes = value => [...String(value).toUpperCase().matchAll(/\b(?:ZF\s*)?((?:GA)?[6-9]\s*(?:HP|DCT)\s*\d{1,3}[A-Z]?|D[QL]\s*\d{3}|722[ .]\d{1,3})\b/g)]
     .map(match => match[1].replace(/[ .]/g, ""));
@@ -186,10 +231,11 @@ const categories = {
 
 export function matchesPosition(term, ...labels) {
   const wanted = words(term);
-  const found = words(labels.join(" "));
+  const found = words(labels.join(" ")).replace(/\bein und auslass(nockenwelle)?\b/g,"einlass und auslass$1");
   for (const synonyms of [
     /\b(vorn|vorne|vorder|vorderachse|front)\b/, /\b(hinten|hinter|hinterachse|rear)\b/,
-    /\b(links|left)\b/, /\b(rechts|right)\b/, /\b(oben|upper)\b/, /\b(unten|lower)\b/
+    /\b(links|left)\b/, /\b(rechts|right)\b/, /\b(oben|upper)\b/, /\b(unten|lower)\b/,
+    /\b(einlass(?:nockenwelle|seite)?|intake|inlet)\b/, /\b(auslass(?:nockenwelle|seite)?|exhaust)\b/
   ]) {
     if (synonyms.test(wanted) && !synonyms.test(found)) return false;
   }
@@ -197,9 +243,9 @@ export function matchesPosition(term, ...labels) {
 }
 
 export function matchesPartText(text, term, category = "") {
-  const description = words(text);
+  const description = words(text).replace(/\b(einlass|auslass)(nockenwellen?)\b/g,"$1 $2");
   const aliases = [...(categories[words(category)] || categories[words(term)] || []),...partAliases(category),...partAliases(term)];
-  const tokens=words(term).split(" ").filter(token=>!(/^(vorne|vorn|vorderachse|front|hinten|hinterachse|rear|links|left|rechts|right|oben|unten)$/.test(token)));
+  const tokens=words(term).split(" ").filter(token=>!(/^(vorne|vorn|vorderachse|front|hinten|hinterachse|rear|links|left|rechts|right|oben|unten|einlass|auslass|intake|inlet|exhaust)$/.test(token)));
   const unordered=tokens.length>0 && tokens.every(token=>phraseIn(description,token));
   return matchesPosition(term, text) && (
     unordered ||

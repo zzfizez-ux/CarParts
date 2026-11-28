@@ -1,7 +1,7 @@
-import {understandPartQuery} from "./supabase/functions/live-web-search/part-search.mjs?v=51";
-import {effectiveVehicle, filterApplications, searchTerm, validateSearchDetails} from "./supabase/functions/live-web-search/search-guide.mjs?v=51";
-import {catalogueEngines, catalogueParts} from "./supabase/functions/live-web-search/catalogue.mjs?v=51";
-import {seriesKey, words} from "./supabase/functions/live-web-search/vehicle-fitment.mjs?v=51";
+import {understandPartQuery} from "./supabase/functions/live-web-search/part-search.mjs?v=52";
+import {effectiveVehicle, filterApplications, searchTerm, validateSearchDetails} from "./supabase/functions/live-web-search/search-guide.mjs?v=52";
+import {catalogueEngines, catalogueParts} from "./supabase/functions/live-web-search/catalogue.mjs?v=52";
+import {seriesKey, words} from "./supabase/functions/live-web-search/vehicle-fitment.mjs?v=52";
 
 // PartKryx public vehicle catalogue — safe publishable key, read-only RLS-protected tables.
 // Do not put secret/service_role keys in browser code.

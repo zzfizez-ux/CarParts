@@ -4,7 +4,7 @@ export function renderSearchGuide(container,plan,details,onApply,{onSkip}={}) {
   container.hidden=!plan;
   if (!plan) return;
   const heading=document.createElement("h3");
-  heading.textContent=plan.status==="reference_match" ? "Abgleich mit Herstellerdaten" : plan.status==="application_found" ? "Gefundene Herstelleranwendungen" : plan.status==="needs_source" ? "Recherche zu deinem Fahrzeug" : "Welche Ausführung brauchst du?";
+  heading.textContent=plan.status==="reference_match" ? "Abgleich mit Herstellerdaten" : plan.status==="application_found" ? "Gefundene Herstelleranwendungen" : plan.status==="needs_source" ? "Recherche zu deinem Fahrzeug" : plan.status==="unsupported" ? "Bauteil für Verbrennungsmotor" : "Welche Ausführung brauchst du?";
   const intro=document.createElement("p");
   intro.textContent=plan.message||"Ergänze bekannte Angaben für genauere Treffer. Unbekannte Angaben bitte frei lassen.";
   container.append(heading,intro);

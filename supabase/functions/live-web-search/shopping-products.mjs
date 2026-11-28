@@ -1,6 +1,6 @@
 import {merchantLink,merchantSearchLink} from "./product-link.mjs";
 import {money} from "./offer-facts.mjs";
-import {hasPartNumber,matchesPartText,seriesEvidence,variantConflict,words} from "./vehicle-fitment.mjs";
+import {hasPartNumber,isInternalEnginePart,matchesPartText,matchesSelectedEngine,mechanicalEngineConflict,selectedEngineCode,seriesEvidence,variantConflict,words} from "./vehicle-fitment.mjs";
 import {safeSourceUrl} from "./search-providers.mjs";
 import {requestedProduct} from "./product-kind.mjs";
 
@@ -8,7 +8,13 @@ export function shoppingQuery(vehicle,term,applications=[],details={}){
  const reference=details.oe_number||applications.find(part=>part.oe?.length)?.oe[0];
  if(reference)return [term,reference,vehicle.make,vehicle.model,details.transmission].filter(Boolean).join(" ");
  const series=String(vehicle.series||vehicle.model||"");
- const engine=String(vehicle.engine||"").split(/\s+[–—]\s+|\s+-\s+/)[0].replace(series,"").trim().split(/\s+/).slice(0,2).join(" ");
+ const label=String(vehicle.engine||"").split(/\s+[–—]\s+|\s+-\s+/)[0].replace(series,"").trim();
+ const mechanical=isInternalEnginePart(term);
+ const engine=mechanical?selectedEngineCode(vehicle)||label:label.split(/\s+/).slice(0,2).join(" ");
+ if(mechanical){
+  const model=words(series).startsWith(words(vehicle.model))?"":vehicle.model;
+  return [term,vehicle.make,model,series,engine,String(vehicle.year||"")].filter(Boolean).join(" ");
+ }
  return [term,vehicle.make,series,engine,details.transmission].filter(Boolean).join(" ");
 }
 export function shoppingPrice(raw){
@@ -17,8 +23,9 @@ export function shoppingPrice(raw){
  if(!/^[\d.,\s\u00a0]+$/.test(value))return null;
  const amount=money(value);return amount!==null&&amount>0?amount:null;
 }
-export function shoppingProducts(rows,vehicle,term,category,applications=[],details={},checked=new Date()){
+export function shoppingProducts(rows,vehicle,term,category,applications=[],details={},checked=new Date(),engineReferences=[]){
  const products=new Map();
+ const mechanical=isInternalEnginePart(term,category);
  for(const row of Array.isArray(rows)?rows.slice(0,40):[]){
   if(/\bebay\b/i.test(String(row.source||"")+" "+String(row.title||"")))continue;
   const original=safeSourceUrl(row.link);
@@ -33,15 +40,19 @@ export function shoppingProducts(rows,vehicle,term,category,applications=[],deta
   const article=applications.find(part=>hasPartNumber(identity,part.manufacturer_part_number)&&
     words(name).startsWith(words(part.manufacturer)+" "));
   if (!article && variantConflict(vehicle, identity)) continue;
+  if (mechanical&&!article&&mechanicalEngineConflict(vehicle,identity)) continue;
+  const engineEvidence=mechanical&&(matchesSelectedEngine(vehicle,identity) ||
+    engineReferences.some(reference=>hasPartNumber(identity,reference)));
+  const byReference=!!details.oe_number;
+  if (mechanical&&!article&&!engineEvidence&&!byReference) continue;
   const knownOE=applications.flatMap(part=>part.oe||[]);
   const listedOE=identity.match(/\b\d[A-Z0-9]{2}[ ._-]?\d{3}[ ._-]?\d{3}[A-Z]{0,3}\b/gi)||[];
   if(/volkswagen|audi|seat|skoda/.test(words(vehicle.make))&&knownOE.length&&listedOE.length&&!knownOE.some(number=>hasPartNumber(identity,number)))continue;
   const originalBrand=/^(?:original vw|vw original|volkswagen original|original volkswagen)\b/.test(words(name));
   const referenceArticle=!article&&originalBrand?applications.find(part=>(part.oe||[]).some(number=>hasPartNumber(identity,number))):undefined;
   const referenceNumber=referenceArticle?.oe.find(number=>hasPartNumber(identity,number));
-  const byReference=!!details.oe_number;
   const model=words(vehicle.model),text=words(identity);
-  if(!article&&evidence!=="match"&&!byReference&&!(" "+text+" ").includes(" "+model+" "))continue;
+  if(!article&&evidence!=="match"&&!byReference&&!engineEvidence&&!(" "+text+" ").includes(" "+model+" "))continue;
   const rating=typeof row.rating==="number"&&row.rating>=1&&row.rating<=5&&Number.isInteger(row.ratingCount)&&row.ratingCount>0
     ? {value:row.rating,best:5,worst:1,count:row.ratingCount}:null;
   const item={name,description:typeof row.snippet==="string"?row.snippet.slice(0,1400):name,

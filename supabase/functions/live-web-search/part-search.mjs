@@ -85,6 +85,21 @@ Partikelfilter|Dieselpartikelfilter;DPF;Rußpartikelfilter;diesel particulate fi
 Auspuff|Abgasanlage;Endschalldämpfer;exhaust
 Einspritzdüsen|Einspritzdüse;Injektor;Injektoren;fuel injector
 Drosselklappe|Drosselklappenstutzen;throttle body
+Nockenwelle|Nockenwellen;Knockenwelle;Nokkenwelle;Nocken Welle;Nockenwellenmodul;Nockenwellen Satz;Nockenwellensatz;camshaft;camshafts;camshaft module;camshaft kit
+Nockenwellenversteller|Nockenwellen Versteller;Nockenwellenrad;Nockenwellensteller;camshaft adjuster;cam phaser
+Nockenwellenlager|Nockenwellen Lager;camshaft bearing
+Kurbelwelle|Kurbelwellen;Kurbel Welle;crankshaft;crankshafts
+Kurbelwellenlager|Kurbelwellen Lager;Kurbelwellenhauptlager;crankshaft bearing;main bearing
+Kolben|Motorkolben;Kolbensatz;engine piston;piston;engine pistons
+Kolbenringe|Kolbenring;Kolbenringsatz;Kolben Ringe;piston rings;piston ring
+Pleuel|Pleuelstange;Pleuelstangen;Pleuelsatz;connecting rod;conrod
+Pleuellager|Pleuellagersatz;Pleuel Lager;connecting rod bearing;rod bearings
+Zylinderkopf|Zylinderköpfe;Zylinder Kopf;cylinder head
+Zylinderkopfdichtung|Zylinderkopf Dichtung;Kopfdichtung;cylinder head gasket;head gasket
+Einlassventil|Einlassventile;Einlass Ventil;intake valve;inlet valve
+Auslassventil|Auslassventile;Auslass Ventil;exhaust valve
+Hydrostößel|Hydrostössel;Hydraulikstößel;Ventilstößel;hydraulic lifter;tappet
+Schlepphebel|Rollenschlepphebel;Kipphebel;rocker arm;finger follower
 Kurbelwellensensor|Kurbelwellen Sensor;crankshaft sensor
 Nockenwellensensor|Nockenwellen Sensor;camshaft sensor
 Motortemperatursensor|Kühlmitteltemperatursensor;Temperatursensor Kühlmittel;coolant temperature sensor
@@ -113,6 +128,7 @@ const explanations={
  Kupplungsaktuator:"Betätigt die Kupplung in dafür vorgesehenen automatisierten Getrieben.",
  Kupplungsgeberzylinder:"Hydraulischer Geber am Kupplungspedal.",Kupplungsnehmerzylinder:"Hydraulische Betätigung der Kupplung am Getriebe.",
  Motorsteuergerät:"Elektronische Steuerung des Motors.","ABS-Steuergerät":"Elektronische Steuerung des Antiblockiersystems.",
+ Nockenwelle:"Bauteil des Ventiltriebs. Je nach Motor gibt es eine Einlass- und eine Auslassnockenwelle oder ein gemeinsames Modul.",
  Bremsbeläge:"Reibbeläge der Scheibenbremse.",Bremsscheiben:"Bremsscheiben am Rad.",Bremssättel:"Bauteile, welche die Bremsbeläge an die Scheibe drücken.",
  Luftfilter:"Filter der Ansaugluft des Motors.",Innenraumfilter:"Filter für die Luft im Fahrzeuginnenraum, auch Pollenfilter genannt.",Kraftstofffilter:"Filter für Benzin oder Diesel.",Ölfilter:"Filter des Motorschmieröls.",
  Batterie:"Starter-/12-Volt-Batterie.",Hochvoltbatterie:"Antriebsbatterie eines dafür ausgelegten Elektro- oder Hybridfahrzeugs."
@@ -122,10 +138,11 @@ const groups=[
  {aliases:["steuergerät","steuerbox","steuerteil","control unit"],names:["Motorsteuergerät","Getriebesteuergerät","ABS-Steuergerät"],question:"Welches System soll das Steuergerät steuern?"},
  {aliases:["bremsen","bremse"],names:["Bremsbeläge","Bremsscheiben","Bremssättel"],question:"Welches Teil der Bremse suchst du?"},
  {aliases:["filter"],names:["Ölfilter","Luftfilter","Innenraumfilter","Kraftstofffilter"],question:"Welchen Filter meinst du?"},
+ {aliases:["motorventil","motor ventile","ventiltrieb ventil","ventile"],names:["Einlassventil","Auslassventil"],question:"Suchst du ein Einlassventil oder ein Auslassventil?"},
  {aliases:["kupplung zylinder","kupplungszylinder"],names:["Kupplungsgeberzylinder","Kupplungsnehmerzylinder"],question:"Suchst du den Geber am Pedal oder den Nehmer am Getriebe?"}
 ].map(group=>({...group,aliases:[...new Set(group.aliases.flatMap(value=>[normal(value),normal(ascii(value))]))]}));
 const fillers=new Set("ich was etwas suche such suchen brauche brauch benotige bitte einen eine ein der die das fur furs fuers mein meine meinen meinem am vom zum ersatzteil ersatzteile kaufen".split(" "));
-const positions=new Map(Object.entries({vorne:"vorne",vorn:"vorne",vorderachse:"vorne",front:"vorne",hinten:"hinten",hinterachse:"hinten",rear:"hinten",links:"links",left:"links",rechts:"rechts",right:"rechts",oben:"oben",unten:"unten"}));
+const positions=new Map(Object.entries({vorne:"vorne",vorn:"vorne",vorderachse:"vorne",front:"vorne",hinten:"hinten",hinterachse:"hinten",rear:"hinten",links:"links",left:"links",rechts:"rechts",right:"rechts",oben:"oben",unten:"unten",einlass:"Einlass",intake:"Einlass",inlet:"Einlass",auslass:"Auslass",exhaust:"Auslass"}));
 const vocabulary=[...new Set([...entries.flatMap(entry=>entry.aliases),...groups.flatMap(group=>group.aliases)].flatMap(alias=>alias.split(" ")).filter(token=>/^[a-z]{4,}$/.test(token)))];
 const knownWords=new Set([...vocabulary,...fillers,...positions.keys()]);
 function distance(a,b,max=2){
@@ -176,7 +193,11 @@ function repairCompounds(tokens){
  }
  return result;
 }
-function tokensFor(input){return [...input.matchAll(/[\p{L}\p{N}]+(?:[._/\-][\p{L}\p{N}]+)*/gu)].flatMap(match=>/\d/.test(match[0])?[match[0]]:match[0].split(/[._/\-]/)).map(raw=>({raw,value:normal(raw)})).filter(token=>!fillers.has(token.value));}
+function tokensFor(input){
+ const separated=input.replace(/\b(einlass|auslass)(nockenwellen?)\b/gi,"$1 $2");
+ return [...separated.matchAll(/[\p{L}\p{N}]+(?:[._/\-][\p{L}\p{N}]+)*/gu)].flatMap(match=>/\d/.test(match[0])?[match[0]]:match[0].split(/[._/\-]/))
+  .map(raw=>({raw,value:normal(raw)})).filter(token=>!fillers.has(token.value));
+}
 function matching(tokens,aliases){
  const matches=[];
  for(let start=0;start<tokens.length;start++)for(let end=start+1;end<=Math.min(tokens.length,start+5);end++){

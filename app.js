@@ -1,11 +1,11 @@
-import {understandPartQuery} from "./supabase/functions/live-web-search/part-search.mjs?v=51";
-import {bindPartSearchHints,renderQueryUnderstanding} from "./smart-search-ui.js?v=51";
-import {effectiveVehicle, searchPlan, validateSearchDetails} from "./supabase/functions/live-web-search/search-guide.mjs?v=51";
-import {renderOfferComparison} from "./offer-comparison-ui.js?v=51";
-import {renderSearchGuide} from "./search-guide-ui.js?v=51";
-import "./supabase-catalog.js?v=51";
-import {availableSeries, displayModel, loadSeries, selectedSeries, seriesEngines, updateSeriesYears, years} from "./vehicle-series.js?v=38";
-import {seriesEvidence} from "./supabase/functions/live-web-search/vehicle-fitment.mjs?v=51";
+import {understandPartQuery} from "./supabase/functions/live-web-search/part-search.mjs?v=52";
+import {bindPartSearchHints,renderQueryUnderstanding} from "./smart-search-ui.js?v=52";
+import {effectiveVehicle, searchPlan, validateSearchDetails} from "./supabase/functions/live-web-search/search-guide.mjs?v=52";
+import {renderOfferComparison} from "./offer-comparison-ui.js?v=52";
+import {renderSearchGuide} from "./search-guide-ui.js?v=52";
+import "./supabase-catalog.js?v=52";
+import {availableSeries, displayModel, loadSeries, selectedSeries, seriesEngines, updateSeriesYears, years} from "./vehicle-series.js?v=52";
+import {seriesEvidence} from "./supabase/functions/live-web-search/vehicle-fitment.mjs?v=52";
 
 const API="https://vpic.nhtsa.dot.gov/api/vehicles";
 const CATALOG_DEMO=false;
@@ -77,65 +77,63 @@ async function loadModels(){
  }
  return fallback;
 }
-const COMMON_ENGINES=["1.0 Benzin","1.2 Benzin","1.4 Benzin","1.5 Benzin","1.6 Benzin","1.8 Benzin","2.0 Benzin","2.5 Benzin","3.0 Benzin","4.0 Benzin","1.4 Diesel","1.5 Diesel","1.6 Diesel","1.9 Diesel","2.0 Diesel","2.2 Diesel","3.0 Diesel","Mild-Hybrid","Vollhybrid","Plug-in-Hybrid","Elektro","Andere Motorisierung (selbst eingeben)"];
-const ENGINE_BY_BRAND={
- "Volkswagen":["1.0 TSI","1.2 TSI","1.4 TSI","1.5 TSI","2.0 TSI","1.6 TDI","1.9 TDI","2.0 TDI","1.4 eHybrid","1.5 eHybrid","Elektro"],
- "Audi":["1.0 TFSI","1.4 TFSI","1.5 TFSI","2.0 TFSI","3.0 TFSI","1.6 TDI","2.0 TDI","3.0 TDI","e-tron Elektro","TFSI e Plug-in-Hybrid"],
- "BMW":["116i","118i","120i","125i","128ti","M135i","316i","318i","320i","330i","340i","116d","118d","120d","316d","318d","320d","325d","330d","335d","340d","Plug-in-Hybrid","Elektro"],
- "Mercedes-Benz":["160","180","200","220","250","300","350","400","450","AMG","180 d","200 d","220 d","250 d","300 d","350 d","Plug-in-Hybrid","Elektro"],
- "Škoda":["1.0 MPI","1.0 TSI","1.2 TSI","1.4 TSI","1.5 TSI","2.0 TSI","1.6 TDI","1.9 TDI","2.0 TDI","Plug-in-Hybrid","Elektro"],
- "Seat":["1.0 MPI","1.0 TSI","1.2 TSI","1.4 TSI","1.5 TSI","2.0 TSI","1.6 TDI","1.9 TDI","2.0 TDI"],
- "Cupra":["1.5 TSI","2.0 TSI","1.4 eHybrid","1.5 eHybrid","Elektro"],
- "Opel":["1.0 Turbo","1.2 Turbo","1.4 Turbo","1.6 Benzin","2.0 Turbo","1.3 CDTI","1.5 Diesel","1.6 CDTI","1.7 CDTI","2.0 CDTI","Plug-in-Hybrid","Elektro"],
- "Ford":["1.0 EcoBoost","1.5 EcoBoost","1.6 EcoBoost","2.0 EcoBoost","1.5 TDCi","1.6 TDCi","2.0 TDCi","2.0 EcoBlue","Hybrid","Plug-in-Hybrid","Elektro"],
- "Toyota":["1.0 VVT-i","1.3 VVT-i","1.5 VVT-i","1.6 VVT-i","1.8 Hybrid","2.0 Hybrid","2.5 Hybrid","2.0 Benzin","2.5 Benzin","Elektro"],
- "Renault":["0.9 TCe","1.0 TCe","1.2 TCe","1.3 TCe","1.6 Benzin","1.5 dCi","1.6 dCi","2.0 dCi","E-Tech Hybrid","Elektro"],
- "Peugeot":["1.2 PureTech","1.6 PureTech","1.4 HDi","1.5 BlueHDi","1.6 HDi","2.0 HDi","Hybrid","Plug-in-Hybrid","Elektro"],
- "Hyundai":["1.0 T-GDI","1.4 T-GDI","1.5 T-GDI","1.6 GDI","1.6 T-GDI","1.6 CRDi","2.0 CRDi","Hybrid","Plug-in-Hybrid","Elektro"],
- "Kia":["1.0 T-GDI","1.4 T-GDI","1.5 T-GDI","1.6 GDI","1.6 T-GDI","1.6 CRDi","2.0 CRDi","Hybrid","Plug-in-Hybrid","Elektro"],
- "Fiat":["0.9 TwinAir","1.0 FireFly","1.2 Benzin","1.4 Benzin","1.3 Multijet","1.6 Multijet","2.0 Multijet","Elektro"],
- "Tesla":["Elektro Standard Range","Elektro Long Range","Elektro Performance"],
- "Porsche":["2.0 Turbo","2.5 Turbo","3.0 V6","4.0 V8","Hybrid","Plug-in-Hybrid","Elektro"]
-};
+const MANUAL_ENGINE="Andere Motorisierung (selbst eingeben)";
 let engineRequest=0;
 function loadEngines(preferred){
- const el=$("engine"),custom=$("engineCustom"),make=$("make").value,
- model=$("model").value,year=$("year").value;
- if(!el)return [];
+ const el=$("engine"),custom=$("engineCustom"),hint=$("engineHint");
+ const make=$("make").value,model=$("model").value,year=$("year").value;
  const series=hasSeries?selectedSeries():"";
+ const ready=Boolean(make&&model&&year&&series);
  const request=++engineRequest;
- const listed=hasSeries && seriesEngines(make,model,$("series").value,year);
- const basic=listed?.length?[...new Set([...listed,"Andere Motorisierung (selbst eingeben)"])]:[...new Set([...(ENGINE_BY_BRAND[make]||[]),...COMMON_ENGINES])];
- const requested=typeof preferred==="string"?preferred:chosenEngine();
- function paint(specific=[],desired=""){
-  const variants=specific.map(r=>r.designation);
-  const safe=s=>esc(s);
-  el.innerHTML='<option value="">Motor auswählen / Select engine</option>'+
-   (variants.length?'<optgroup label="Herstellerangaben – genaue Ausstattung prüfen">'+
-    variants.map(x=>'<option value="'+safe(x)+'">'+safe(x)+'</option>').join("")+'</optgroup>':"")+
-   '<optgroup label="'+(listed?.length?"Motorisierungen der Baureihe":"Allgemeine Motorvarianten")+' – Ausstattung prüfen">'+
-    basic.map(x=>'<option value="'+safe(x)+'">'+safe(x)+'</option>').join("")+'</optgroup>';
-  if(variants.includes(desired)||basic.includes(desired)){
-   el.value=desired;
-   if(custom&&custom.value===desired)custom.value="";
-  }else if(desired){
-   el.value="Andere Motorisierung (selbst eingeben)";
-   if(custom&&!custom.value)custom.value=desired;
-  }else el.value="";
-  el.disabled=false;
+ const desired=typeof preferred==="string"?preferred:chosenEngine();
+ const manual=el.value===MANUAL_ENGINE;
+ function paint(catalogue,listed,wanted,manualChoice,pending){
+  const placeholder=!ready?"Zuerst Baureihe und Baujahr wählen / Select series and year first":
+   pending?"Motorisierungen werden geladen / Loading engines…":"Motor auswählen / Select engine";
+  const groups=[new Option(placeholder,"")];
+  for(const [label,entries] of [["Fahrzeugkatalog · Baureihe und Baujahr",catalogue],
+   ["Baureihendaten · Bauzeit und Markt prüfen",listed]]){
+   if(!entries.length)continue;
+   const group=document.createElement("optgroup");
+   group.label=label;
+   group.append(...entries.map(entry=>new Option(entry,entry)));
+   groups.push(group);
+  }
+  if(ready||wanted||manualChoice)groups.push(new Option(MANUAL_ENGINE,MANUAL_ENGINE));
+  el.replaceChildren(...groups);
+  if(wanted&&(catalogue.includes(wanted)||listed.includes(wanted))){
+   el.value=wanted;
+   custom.value="";
+  }else if(wanted||manualChoice){
+   el.value=MANUAL_ENGINE;
+   custom.value=wanted;
+  }else custom.value="";
+  el.disabled=!ready&&!wanted&&!manualChoice;
+  custom.hidden=el.value!==MANUAL_ENGINE;
+  hint.textContent=!ready?"Wähle zuerst das Fahrzeug, die Baureihe und das Baujahr.":
+   pending?"Motorisierungen für deine Auswahl werden geladen.":
+   catalogue.length||listed.length?"Motorcode oder Leistung mit deinen Fahrzeugdaten abgleichen.":
+   "Für diese Auswahl fehlen Motordaten. Gib die Motorbezeichnung oder den Motorcode ein.";
  }
- paint([],requested);
- if(make&&model&&year&&series&&window.CarPartsDB?.getEngines){
-  window.CarPartsDB.getEngines(make,model,year,series).then(rows=>{
-   if(request!==engineRequest||$("make").value!==make||
-      $("model").value!==model||$("year").value!==year||selectedSeries()!==series)return;
-   const current=chosenEngine()||requested;
-   paint(rows,current);
-  }).catch(()=>{}); // Keep the working local engine list offline.
- }
- return basic;
+ paint([],[],desired,manual,ready);
+ if(!ready)return;
+ Promise.allSettled([
+  seriesEngines(make,model,series,year),
+  window.CarPartsDB?.getEngines(make,model,year,series)
+ ]).then(([source,verified])=>{
+  if(request!==engineRequest||$("make").value!==make||$("model").value!==model||
+    $("year").value!==year||selectedSeries()!==series)return;
+  const catalogue=verified.status==="fulfilled"?[...new Set((verified.value||[]).map(row=>row.designation))]:[];
+  const listed=source.status==="fulfilled"?source.value.filter(label=>!catalogue.includes(label)):[];
+  const current=chosenEngine();
+  paint(catalogue,listed,current,el.value===MANUAL_ENGINE,false);
+  if(current!==chosenEngine())vehicleChanged();
+ });
 }
-function chosenEngine(){return $("engineCustom")?.value.trim()||($("engine").value==="Andere Motorisierung (selbst eingeben)"?"":$("engine").value)}
+function chosenEngine(){
+ const engine=$("engine").value;
+ return engine===MANUAL_ENGINE?$("engineCustom").value.trim():engine;
+}
 // NHTSA VIN parsing is handled in the separately tested vin-check.js module.
 async function applyVinVehicleProfile(p,force=false){
  if(!p?.make)return false;
@@ -681,6 +679,9 @@ async function renderSupabaseResults(term,requestId){
  if(preflight.status==="conflict"){
   showSearchGuide(preflight,term);grid.replaceChildren();setCatalogStatus("error");return false;
  }
+ if(preflight.status==="unsupported"){
+  showSearchGuide(preflight,term);grid.replaceChildren();setCatalogStatus("research");return true;
+ }
  if(preflight.questions.some(question=>!question.optional)&&!skipPreflight){
   grid.innerHTML='<div class="empty-results">Ergänze die bekannten Angaben oben, damit wir die richtige Ausführung suchen können.</div>';
   showSearchGuide(preflight,term,true);setCatalogStatus("research");return true;
@@ -860,8 +861,15 @@ if(hasSeries){
   updateSeriesYears(year);clearEngine();loadEngines();vehicleChanged();
  };
  $("customSeries").oninput=vehicleChanged;
+ $("customSeries").onchange=()=>{loadEngines();vehicleChanged();};
 }
-$("engine").onchange=()=>{$("engineCustom").value="";vehicleChanged()};$("engineCustom").oninput=vehicleChanged;$("variant").oninput=vehicleChanged;
+$("engine").onchange=()=>{
+ const custom=$("engineCustom");
+ custom.value="";
+ custom.hidden=$("engine").value!==MANUAL_ENGINE;
+ if(!custom.hidden)custom.focus();
+ vehicleChanged();
+};$("engineCustom").oninput=vehicleChanged;$("variant").oninput=vehicleChanged;
 function markVinUnchecked(){
  vinCheckSequence++;vinResult={status:"unchecked",vin:window.CarPartsVIN.check($("vin").value).vin,decoded:null,local:null,reason:""};
  vehicleChanged();

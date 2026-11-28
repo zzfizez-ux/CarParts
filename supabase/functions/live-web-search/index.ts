@@ -2,7 +2,7 @@
 import {catalogueEngines, catalogueParts} from "./catalogue.mjs";
 import {offersFromWeb, searchOffers} from "./offers.ts";
 import type {Article, Vehicle} from "./offers.ts";
-import {hasPartNumber, matchesPartText, seriesEvidence, words} from "./vehicle-fitment.mjs";
+import {hasPartNumber,isInternalEnginePart,matchesPartText,matchesSelectedEngine,mechanicalEngineConflict,selectedEngineCode,seriesEvidence,words} from "./vehicle-fitment.mjs";
 import {siteRequest} from "../_shared/site-config.mjs";
 import {JsonBodyError, readJson} from "../_shared/read-json.mjs";
 import {conflictsWithApplications, effectiveVehicle, filterApplications, filterProducts, matchesRequestedReference, searchPlan, searchTerm, validateSearchDetails} from "./search-guide.mjs";
@@ -13,6 +13,7 @@ import {shoppingProducts,shoppingQuery,combineProducts} from "./shopping-product
 import {offerObservations} from "./offer-observations.mjs";
 import {offerInput,merchantSearchLink} from "./product-link.mjs";
 import {merchantQuery,merchantResult} from "./offer-resolver.mjs";
+import {requestedProduct} from "./product-kind.mjs";
 
 const publishableKeys = () => Object.values(JSON.parse(Deno.env.get("SUPABASE_PUBLISHABLE_KEYS") || "{}"));
 const serviceKey = () => JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}").default ||
@@ -93,18 +94,22 @@ async function webResearch(key:string, vehicle:Vehicle, term:string, category:st
   if (web.status!=="live") return web;
   try {
     const links = new Map();
+    const mechanical=isInternalEnginePart(term,category);
     for (const row of web.results) {
       const link = typeof row?.url==="string" && researchSourceUrl(row.url);
       if (!link || typeof row.title!=="string" || links.has(link.href)) continue;
-      const snippet = typeof row.content==="string" ? row.content.slice(0,140) : "";
+      const snippet = typeof row.content==="string" ? row.content.slice(0,mechanical?350:140) : "";
       const description = [row.title,snippet,link.pathname].join(" ");
       if(conflictsWithApplications(description,excluded))continue;
       const evidence = seriesEvidence(vehicle,description);
       const knownReference=applications.some(part=>hasPartNumber(description,part.manufacturer_part_number));
+      if (mechanical && (!requestedProduct(row.title,term,category)||mechanicalEngineConflict(vehicle,description))) continue;
+      const engineListed=mechanical&&matchesSelectedEngine(vehicle,description);
+      if (mechanical && selectedEngineCode(vehicle) && !knownReference && !engineListed && !details.oe_number) continue;
       const modelWord = words(vehicle.model);
       const text = words(description);
       if (!matchesRequestedReference(description,details.oe_number,applications) || (!knownReference && !matchesPartText(description,term,category)) || evidence==="conflict" ||
-          (evidence!=="match" && !knownReference && !(" "+text+" ").includes(" "+modelWord+" "))) continue;
+          (evidence!=="match" && !knownReference && !engineListed && !(" "+text+" ").includes(" "+modelWord+" "))) continue;
       links.set(link.href,{title:row.title.slice(0,140),snippet,url:link.href,merchant:link.hostname});
       if (links.size===8) break;
     }
@@ -160,7 +165,8 @@ async function research(vehicle:Vehicle, term:string, category:string, key:strin
    const claim=await database("rpc/reserve_parts_web_lookup",{},{key_hash:shoppingKey});
    shopping=claim==="reserved"?await lookupShopping(shoppingQuery(vehicle,term,foundParts,details),Deno.env.get("SERPER_API_KEY")):{status:claim,provider:"serper",results:[]};
   }
-  const market=filterProducts(shoppingProducts(shopping.results,vehicle,term,category,foundParts,details),foundParts,term,details,excluded);
+  const engineReferences=direct.products.filter(product=>product.engine_listed && product.metadata_status==="complete").map(product=>product.sku).filter(Boolean);
+  const market=filterProducts(shoppingProducts(shopping.results,vehicle,term,category,foundParts,details,new Date(),engineReferences),foundParts,term,details,excluded);
   const hasComplete=[...direct.products,...market].some(product=>product.price!==null && product.image);
   const web = hasComplete ? {status:"skipped",provider:"",results:[]} : await webResearch(key,vehicle,term,category,details,foundParts,excluded);
   const fallback = merchantClaim==="reserved" && !hasComplete && web.results.length
@@ -243,7 +249,10 @@ Deno.serve(async (request:Request)=>{
     if(understanding.status==="ambiguous")return json({status:"needs_clarification",understanding,products:[],results:[],references:[],provider:"none"});
     term=understanding.query;
     const category=p.literal ? "" : understanding.category || (understanding.status==="identifier"?normalize(p.category||""):"");
-    const key = await hashKey(["complete-offers-v6",Boolean(Deno.env.get("SERPER_API_KEY")),vehicle,term,category,details,p.literal===true]);
+    const plan=searchPlan(vehicle,term,category,details);
+    if (plan.status==="unsupported") return json({status:"empty",search_plan:plan,understanding,products:[],results:[],references:[],provider:"none"});
+    const version=isInternalEnginePart(term,category)?"engine-offers-v2":"complete-offers-v6";
+    const key = await hashKey([version,Boolean(Deno.env.get("SERPER_API_KEY")),vehicle,term,category,details,p.literal===true]);
     return json({...await research(vehicle,term,category,key,details),understanding});
   } catch (error) {
     if (error instanceof JsonBodyError) return json({error:error.message},error.status);

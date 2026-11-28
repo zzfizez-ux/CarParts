@@ -1,4 +1,4 @@
-import {catalogueSeriesNames, seriesKey as keyForSeries} from "./supabase/functions/live-web-search/vehicle-fitment.mjs?v=38";
+import {catalogueSeriesNames, seriesKey as keyForSeries, words} from "./supabase/functions/live-web-search/vehicle-fitment.mjs?v=52";
 
 const $=id=>document.getElementById(id);
 
@@ -39,12 +39,13 @@ const localSeries = {
     "Golf": "Golf I:1974-1983,Golf II:1983-1992,Golf III:1991-1997,Golf IV:1997-2003,Golf V:2003-2008,Golf VI:2008-2012,Golf VII:2012-2020,Golf VIII:2019-"
   }
 };
-const sourceIndex = window.CarPartsModelIndex;
+const sourceIndex = window.CarPartsModelIndex || {};
 const bundledGroups = new Set(['cupra', 'dacia', 'jaguar', 'jeep', 'land-rover', 'lexus', 'mini', 'saab', 'smart', 'tesla']);
 const seriesCache = new Map();
+const engineCache = new Map();
 const sourceVersion = 'ad1d97654d7ac50b393bfeafad3b8b21f5f15657';
 export function displayModel(make, name) {
-  if (make === 'Mercedes-Benz') return name.replace(/^MERCEDES BENZ /i,'').replace(/-Class\b/g,'-Klasse').replace(/ and predecessors$/,'');
+  if (make === 'Mercedes-Benz') return name.replace(/^MERCEDES BENZ /i,'').replace(/-Class\b/gi,'-Klasse').replace(/ and predecessors$/i,'');
   if (make === 'BMW') return name.replace(/^(\d) Series\b/,'$1er');
   return name;
 }
@@ -56,8 +57,80 @@ export function knownSeries(make, model) {
     return {name, start, end};
   }) : [];
 }
-// W140 sales designations changed in 1993. Restrict suggestions by production year.
-export function seriesEngines(make, model, code, year) {
+// Map curated chassis codes to the source's body and facelift records.
+const bmwPhases = {
+  E21: ['3 Series Coupe',1975], E30: ['3 Series',1982,1986,1988], E36: ['3 Series',1991,1992,1993],
+  E46: ['3 Series',1998,1999,2000,2001,2002,2003], E90: ['3 Series Sedan',2005,2008],
+  E91: ['3 Series Touring',2005,2008], E92: ['3 Series Coupe',2006,2010],
+  E93: ['3 Series Cabriolet',2007,2010], F30: ['3 Series Sedan',2012,2016],
+  F31: ['3 Series Touring',2012,2016], G20: ['3 Series Sedan',2018,2022,2024],
+  G21: ['3 Series Touring',2019,2022,2024], E12: ['5 Series Sedan',1972],
+  E28: ['5 Series Sedan',1981], E34: ['5 Series',1988,1992], E39: ['5 Series',1995,1997,2000],
+  E60: ['5 Series Sedan',2003,2007], E61: ['5 Series Touring',2004,2007],
+  F10: ['5 Series Sedan',2009,2013], F11: ['5 Series Touring',2010,2013],
+  G30: ['5 Series Sedan',2016,2020], G31: ['5 Series Touring',2017,2020],
+  G60: ['5 Series Sedan',2023], G61: ['5 Series Touring',2024],
+  E23: ['7 Series',1977], E32: ['7 Series',1986], E38: ['7 Series',1994,1998],
+  E65: ['7 Series',2001,2005], F01: ['7 Series',2008,2012], G11: ['7 Series',2016,2019], G70: ['7 Series',2022,2026],
+  E53: ['X5',2000,2003], E70: ['X5',2007,2010], F15: ['X5',2014], G05: ['X5',2018,2023]
+};
+const mercedesPhases = {
+  W116:[1972], W126:[1979], W140:[1991,1994], V140:[1991,1994], W220:[1998,2002], W221:[2005,2009],
+  W222:[2013,2017], W223:[2020,2026], W124:[1993], W210:[1995,1999], W211:[2002,2006],
+  W212:[2009,2013], W213:[2016,2020], W214:[2023], W202:[1993,1997], W203:[2000,2004],
+  W204:[2007,2011], W205:[2014,2018], W206:[2021,2026], W168:[1997,2001], W169:[2004,2008],
+  W176:[2012,2015], W177:[2018,2022], W245:[2005,2008], W246:[2011,2014], W247:[2018,2022],
+  R107:[1971], R129:[1989,1995,1998], R230:[2001,2006,2008], R231:[2012,2016],
+  R170:[1996,2000], R171:[2004,2008], R172:[2011]
+};
+const golfPhases = {
+  'Golf I':[1974], 'Golf II':[1983], 'Golf III':[1991,1992], 'Golf IV':[1997], 'Golf V':[2003],
+  'Golf VI':[2008], 'Golf VII':[2012,2017], 'Golf VIII':[2019,2024]
+};
+
+function loadEngineRows(make, model) {
+  const group = sourceIndex[make]?.group;
+  if (!group) return Promise.resolve([]);
+  const shard = [...group].reduce((sum, character) => sum + character.charCodeAt(0), 0) % 16;
+  if (!engineCache.has(shard)) {
+    const pending = fetch('data/engine-variants/'+shard+'.json?v=52', {signal:AbortSignal.timeout(6500)}).then(response => {
+      if (!response.ok) throw Error('Engine data unavailable');
+      return response.json();
+    }).catch(error => { engineCache.delete(shard); throw error; });
+    engineCache.set(shard, pending);
+  }
+  return engineCache.get(shard).then(index => {
+    const brand = Object.keys(index).find(name => words(name) === words(make));
+    const models = Object.entries(index[brand] || {});
+    const requestedModel = words(model);
+    const byName = ([name]) => {
+      const display = make === 'Mercedes-Benz' && /^(SL|SLK)$/.test(model)
+        ? displayModel(make,name).replace(/-Klasse$/i,'') : displayModel(make,name);
+      return words(display) === requestedModel;
+    };
+    return models.filter(byName).flatMap(([,rows]) => rows);
+  });
+}
+
+function enginePhaseMatches(make, model, code, name, start) {
+  if (keyForSeries(make,model,code) === keyForSeries(make,model,name)) return true;
+  const label = words(name);
+  if (make === 'BMW' && Object.hasOwn(bmwPhases,code)) {
+    const [prefix,...years] = bmwPhases[code];
+    return years.includes(start) && label.startsWith(words(prefix)+' ');
+  }
+  if (make === 'Mercedes-Benz' && Object.hasOwn(mercedesPhases,code)) {
+    const stem = /^(SL|SLK)$/.test(model) ? model+'-Klasse' : model;
+    const plainName = displayModel(make,name).replace(/ and predecessors(?= \()/i,'').replace(/ \(\d{4}\)$/,'');
+    return words(stem) === words(plainName) && mercedesPhases[code].includes(start);
+  }
+  return make === 'Volkswagen' && model === 'Golf' && Object.hasOwn(golfPhases,code) &&
+    /^golf [35] doors \d{4}$/.test(label) && golfPhases[code].includes(start);
+}
+
+export async function seriesEngines(make, model, code, year) {
+  if (!make || !model || !code || !Number(year)) return [];
+  // Mercedes changed the W140 sales designations in 1993.
   if (make === 'Mercedes-Benz' && model === 'S-Klasse' && code === 'W140') {
     const designations = [
       ['300 SE',1991,1993],['400 SE',1991,1993],['500 SE',1991,1993],['600 SE',1991,1993],
@@ -65,9 +138,22 @@ export function seriesEngines(make, model, code, year) {
       ['S 420',1993,1998],['S 500',1993,1998],['S 600',1993,1998],
       ['S 350 Turbodiesel',1993,1996],['S 300 Turbodiesel',1996,1998]
     ];
-    return designations.filter(([,from,to])=>!year || (year>=from && year<=to)).map(([name])=>name);
+    return designations.filter(([,from,to])=>year>=from && year<=to).map(([name])=>name);
   }
-  return seriesRows.find(row=>row.name===code)?.engines;
+  if (make === 'Tesla' && model === 'Model 3' && code === 'Model 3 (2023)' && year>=2023) {
+    // German-market facelift dates documented by ADAC and Tesla.
+    const drives = ['Hinterradantrieb', 'Maximale Reichweite Allradantrieb'];
+    if (year>=2024) drives.push('Maximale Reichweite Hinterradantrieb','Performance Allradantrieb');
+    return drives.map(label=>label+' – Elektro');
+  }
+  const source = await loadEngineRows(make,model).catch(()=>[]);
+  const labels = source.filter(([name,start,end]) => year>=start && (!end || year<=end) &&
+    enginePhaseMatches(make,model,code,name,start)).flatMap(([, , , labels]) => labels);
+  const fallback = seriesRows.find(row=>row.name===code && row.start && year>=row.start && (!row.end || year<=row.end));
+  const prefix = make === 'Mercedes-Benz' && /^(S|E|C|A|B)-Klasse$/.test(model) ? model[0]+' ' : '';
+  return [...new Set((labels.length ? labels : fallback?.engines || []).map(label =>
+    prefix && /^\d{3}(?:[a-z]|\s|$)/i.test(label) ? prefix+label : label
+  ))].sort((a,b)=>a.localeCompare(b,'de',{numeric:true}));
 }
 function loadBrandSeries(make) {
   const entry = sourceIndex[make];
@@ -136,15 +222,19 @@ export async function loadSeries(preferred = '', preferredYear = '') {
   updateSeriesYears(preferredYear);
   if (!lookup) return;
   try {
-    const makes = await loadBrandSeries(make);
+    const indexed = await loadEngineRows(make,model).catch(()=>[]);
     if (request !== seriesRequest) return;
-    const brand = makes.find(item => item.name.toLowerCase() === make.toLowerCase());
-    const models = (brand?.models || []).filter(item => displayModel(make,item.name).toLowerCase() === model.toLowerCase());
-    const generations = models.flatMap(item => item.generations || []);
-    const rows = generations.filter(row => row.name).map(row => ({
-      name:row.name, start:row.yearStart, end:row.yearEnd,
-      engines:(row.engines || []).map(engine => engine.label).filter(Boolean)
-    }));
+    let rows = indexed.map(([name,start,end,engines]) => ({name,start,end,engines}));
+    if (!rows.length) {
+      const makes = await loadBrandSeries(make);
+      if (request !== seriesRequest) return;
+      const brand = makes.find(item => item.name.toLowerCase() === make.toLowerCase());
+      const models = (brand?.models || []).filter(item => displayModel(make,item.name).toLowerCase() === model.toLowerCase());
+      rows = models.flatMap(item => item.generations || []).filter(row => row.name).map(row => ({
+        name:row.name, start:row.yearStart, end:row.yearEnd,
+        engines:(row.engines || []).map(engine => engine.label).filter(Boolean)
+      }));
+    }
     const known = new Set(rows.map(row=>keyForSeries(make,model,row.name)));
     seriesRows = [...new Map(rows.map(row=>[row.name,row])).values(),
       ...supplemental.filter(row=>!known.has(keyForSeries(make,model,row.name)))];

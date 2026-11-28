@@ -1,7 +1,7 @@
-import {hasPartNumber, partNumber, seriesEvidence, transmissionConflict, words} from "./vehicle-fitment.mjs?v=51";
+import {electricDrive,hasPartNumber,isInternalEnginePart,partNumber,selectedEngineCode,seriesEvidence,transmissionConflict,words} from "./vehicle-fitment.mjs?v=52";
 
-const limits = {engine:160, transmission:80, oe_number:40, axle:10, side:10, equipment_code:3};
-const enums = {axle:["front","rear"], side:["left","right"]};
+const limits = {engine:160, transmission:80, oe_number:40, axle:10, side:10, equipment_code:3, camshaft_position:8};
+const enums = {axle:["front","rear"], side:["left","right"], camshaft_position:["intake","exhaust"]};
 export function validateSearchDetails(input = {}) {
   if (!input || typeof input!=="object" || Array.isArray(input) || Object.keys(input).some(key=>!(key in limits)))
     throw new Error("Invalid search details");
@@ -41,6 +41,8 @@ export function requestConflicts(term,details={}) {
   const sides={left:/\b(links|left)\b/.test(text),right:/\b(rechts|right)\b/.test(text)};
   if ((axes.front&&axes.rear) || (details.axle==="front"&&axes.rear) || (details.axle==="rear"&&axes.front)) conflicts.push("axle");
   if ((sides.left&&sides.right) || (details.side==="left"&&sides.right) || (details.side==="right"&&sides.left)) conflicts.push("side");
+  if (details.camshaft_position==="intake" && /\b(auslass|exhaust)\b/.test(text) ||
+      details.camshaft_position==="exhaust" && /\b(einlass|intake|inlet)\b/.test(text)) conflicts.push("camshaft_position");
   return conflicts;
 }
 
@@ -75,6 +77,9 @@ export function searchTerm(term,details={}) {
   const extras=[];
   if (details.axle && !inferred.axle) extras.push(details.axle==="front"?"vorne":"hinten");
   if (details.side && !inferred.side) extras.push(details.side==="left"?"links":"rechts");
+  if (details.camshaft_position && !/\b(einlass|auslass|intake|inlet|exhaust)\b/.test(words(term))) {
+    extras.push(details.camshaft_position==="intake"?"Einlass":"Auslass");
+  }
   return [term,...extras].join(" ");
 }
 
@@ -118,11 +123,20 @@ export function filterApplications(rows,vehicle,term,details={}) {
 export function searchPlan(vehicle,term,category,details={},engines=[],applications=[],{preflight=false}={}) {
   if(requestConflicts(term,details).length)return {status:"conflict",questions:[],matched_parts:[],message:"Einbaupositionen widersprechen sich. Bitte Suchbegriff und Zusatzangaben korrigieren."};
   const selected=selectedDetails(term,details),type=words(category||term),questions=[];
-  const ask=(key,label,help,options=[])=>questions.push({key,label,help,options,max_length:limits[key],optional:["oe_number","equipment_code","transmission"].includes(key)});
+  const mechanical=isInternalEnginePart(term,category);
   const engine=String(details.engine||vehicle.engine||"");
-  if (!engine || (engines.length && !engines.some(row=>words(row.designation)===words(engine)))) {
+  if (mechanical && electricDrive({...vehicle,engine})) return {status:"unsupported",questions:[],matched_parts:[],
+    message:"Dieses Teil gehört zu einem Verbrennungsmotor. Wähle ein Bauteil für deinen Elektroantrieb."};
+  const ask=(key,label,help,options=[],optional=["oe_number","equipment_code","transmission","camshaft_position"].includes(key))=>
+    questions.push({key,label,help,options,max_length:limits[key],optional});
+  if (!engine) {
     ask("engine","Genaue Motorisierung / Elektro-Variante","Motorcode und Leistung stehen z. B. in Fahrzeugunterlagen. Wähle nur die tatsächlich vorhandene Variante.",
       [...new Set(engines.map(row=>row.designation))].map(value=>({value,label:value})));
+  } else if (mechanical && !selectedEngineCode({...vehicle,engine})) {
+    ask("engine","Motorcode, falls bekannt","Ein Motorcode aus den Fahrzeugunterlagen grenzt die passenden Motorenteile ein.",[],true);
+  }
+  if (/^nockenwelle\b/.test(type) && (details.camshaft_position||!/\b(einlass|auslass|intake|inlet|exhaust)\b/.test(words(term)))) {
+    ask("camshaft_position","Einlass oder Auslass?","Wähle die Einbaulage, falls du sie kennst.",[{value:"intake",label:"Einlass"},{value:"exhaust",label:"Auslass"}]);
   }
   if (/brems|brake|stossdampfer|querlenker|radlager|antriebswelle|achse/.test(type) && !selected.axle)
     ask("axle","Vorder- oder Hinterachse?","Die Einbauposition unterscheidet die Ausführungen.",[{value:"front",label:"Vorne"},{value:"rear",label:"Hinten"}]);

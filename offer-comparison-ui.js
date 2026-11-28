@@ -30,7 +30,7 @@ function card(row,rows,recommendations,onPhotoError){
  const when=Date.parse(row.observedAt);if(Number.isFinite(when))body.append(el("p","comparison-detail","Preisstand: "+new Date(when).toLocaleString("de-DE")));
  if(row.factsAt)body.append(el("p","comparison-detail","Weitere Angaben: Stand "+new Date(row.factsAt).toLocaleString("de-DE")));
  const cheaper=cheaperIdentical(row,rows);if(cheaper)body.append(link("Gleiches Teil und gleicher Lieferumfang bei "+cheaper.merchant+": "+euros(cheaper.price),cheaper.url,"comparison-alternative"));
- const actions=el("div","comparison-actions");actions.append(link(row.offerLinkType==="lookup"?"Händlerangebot öffnen ↗":"Zum Händler ↗",destination(row),"comparison-buy"));if(row.sourceUrl)actions.append(link("Herstellerbeleg ↗",row.sourceUrl));body.append(actions);article.append(body);return article;
+ const actions=el("div","comparison-actions");actions.append(link(row.offerLinkType==="lookup"?"Händlerangebot öffnen ↗":"Beim Händler bestellen ↗",destination(row),"comparison-buy"));if(row.sourceUrl)actions.append(link("Herstellerbeleg ↗",row.sourceUrl));body.append(actions);article.append(body);return article;
 }
 function featuredPanel(rows,recommendations,onPhotoError){
  const panel=el("section","comparison-featured");panel.setAttribute("aria-label","Qualitätsempfehlung");const row=recommendations.featured;
