@@ -4,7 +4,7 @@ Die Website läuft auf GitHub Pages. Der Fahrzeugkatalog, die Herstelleranwendun
 
 [PartKryx öffnen](https://zzfizez-ux.github.io/CarParts/)
 
-Die Startseite zeigt vier originale stilisierte 3D-Fahrzeuge mit Drehung per Maus, Touch oder Pfeiltasten, Zoom, Pause und automatischem Modellwechsel. Die detaillierte Ansicht lädt das jeweils verlinkte Sketchfab-Modell mit Quellen- und Lizenzangabe. Das externe W221-Modell stellt die S-Klasse-Baureihe dar; der Modellautor bestätigt keine einzelne S-600-Ausstattung. Bei reduzierter Bewegung startet der automatische Wechsel pausiert. Die bisherige GitHub-Adresse und interne Schnittstellen bleiben für bestehende Links und gespeicherte Fahrzeuge erreichbar.
+Die Startseite zeigt vier eigene stilisierte 3D-Fahrzeuge mit Drehung per Maus, Touch oder Pfeiltasten, Zoom, Pause und automatischem Modellwechsel. Die Ansicht verwendet lokale Geometrie und funktioniert mit WebGL oder mit einer perspektivischen Software-Darstellung. Bei reduzierter Bewegung startet der automatische Wechsel pausiert. Die bisherige GitHub-Adresse und interne Schnittstellen bleiben für bestehende Links und gespeicherte Fahrzeuge erreichbar.
 
 ## Geführte Teilesuche ohne eBay
 

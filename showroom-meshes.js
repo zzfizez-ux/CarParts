@@ -1,9 +1,9 @@
 // Original stylised showroom studies. Vertex colours are sRGB; Y is up, +X is the nose.
 const designs = {
-  x5: {length:4.92,width:2.0,belt:1.03,roof:1.82,rear:-1.38,front:0.82,paint:[0.48,0.57,0.64],suv:true,bmw:true},
-  cls63: {length:4.94,width:1.91,belt:0.94,roof:1.43,rear:-1.35,front:0.72,paint:[0.78,0.8,0.82],coupe:true},
-  s600: {length:5.18,width:1.94,belt:1.02,roof:1.53,rear:-1.33,front:0.82,paint:[0.12,0.16,0.21],luxury:true},
-  m3: {length:4.79,width:1.94,belt:0.93,roof:1.44,rear:-1.13,front:0.72,paint:[0.09,0.43,0.35],bmw:true,sport:true}
+  x5: {length:4.92,width:2.0,belt:1.03,roof:1.82,rear:-2.05,front:0.82,paint:[0.48,0.57,0.64],suv:true,bmw:true},
+  cls63: {length:4.94,width:1.91,belt:0.94,roof:1.43,rear:-1.45,front:0.95,paint:[0.78,0.8,0.82],coupe:true},
+  s600: {length:5.18,width:1.94,belt:1.02,roof:1.53,rear:-1.65,front:1.05,paint:[0.12,0.16,0.21],luxury:true},
+  m3: {length:4.79,width:1.94,belt:0.93,roof:1.44,rear:-1.45,front:0.95,paint:[0.09,0.43,0.35],bmw:true,sport:true}
 };
 const glass=[0.06,0.13,0.19],rubber=[0.055,0.063,0.073],chrome=[0.65,0.71,0.76],dark=[0.04,0.055,0.075];
 
@@ -29,7 +29,7 @@ export function buildShowroomMesh(id) {
       const next=(side+1)%rings[index].length;
       quad(rings[index][side],rings[index+1][side],rings[index+1][next],rings[index][next],color);
     }
-    for(const [ring,reverse] of [[rings[0],true],[rings.at(-1),false]]){
+    for(const [ring,reverse] of [[rings[0],false],[rings.at(-1),true]]){
       const centre=[ring[0][0],ring.reduce((sum,p)=>sum+p[1],0)/ring.length,0];
       for(let i=0;i<ring.length;i++){
         const next=(i+1)%ring.length;

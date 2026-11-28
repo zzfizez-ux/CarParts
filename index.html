@@ -3,13 +3,13 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'; frame-src https://sketchfab.com; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.8/dist/umd/supabase.js https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1/; worker-src 'self' blob:; connect-src 'self' https://umhzxsryqhwzxrmkbmwp.supabase.co https://cdn.jsdelivr.net https://vpic.nhtsa.dot.gov; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' https: data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'; frame-src 'none'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.8/dist/umd/supabase.js https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1/; worker-src 'self' blob:; connect-src 'self' https://umhzxsryqhwzxrmkbmwp.supabase.co https://cdn.jsdelivr.net https://vpic.nhtsa.dot.gov; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' https: data: blob:">
 <meta name="description" content="PartKryx — search compatible vehicle parts with vehicle data, VIN/OCR assistance and transparent fitment confidence.">
 <title>PartKryx — Find the right part. First time.</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css?v=51">
-<link rel="stylesheet" href="showroom.css?v=51">
+<link rel="stylesheet" href="showroom.css?v=51.2">
 <link rel="stylesheet" href="account.css?v=28">
 </head>
 <body>
@@ -39,8 +39,7 @@
     <button type="button" data-car-next aria-label="Nächstes Auto">›</button>
   </div></div>
   <div class="showroom-stage">
-    <canvas tabindex="0" aria-label="3D-Auto drehen" aria-describedby="showroomHelp">Die 3D-Ansicht benötigt WebGL. Öffne alternativ das detaillierte Modell.</canvas>
-    <div class="showroom-embed" data-car-embed hidden></div>
+    <canvas tabindex="0" aria-label="3D-Auto drehen" aria-describedby="showroomHelp">Dein Browser unterstützt diese interaktive Zeichenfläche nicht.</canvas>
     <div class="showroom-view-tools">
       <button type="button" data-car-zoom-in aria-label="Auto vergrößern">+</button>
       <button type="button" data-car-zoom-out aria-label="Auto verkleinern">−</button>
@@ -56,8 +55,6 @@
       <button type="button" data-car-index="2" aria-label="Mercedes-Benz S 600 W221 anzeigen" aria-pressed="false"></button>
       <button type="button" data-car-index="3" aria-label="BMW M3 Competition anzeigen" aria-pressed="false"></button>
     </div>
-    <button class="showroom-detail" type="button" data-car-detail>Detailliertes 3D-Modell</button>
-    <p class="showroom-credit" data-car-credit hidden></p>
   </div>
 </section>
 <div class="selected-vehicle-summary"><div class="vehicle-top"><span data-i18n="yourVehicle">DEIN FAHRZEUG</span><b><span id="vehicleStatus">NICHT AUSGEWÄHLT</span></b></div>
@@ -115,6 +112,6 @@
 </dialog>
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.8/dist/umd/supabase.js" integrity="sha384-l7yJnh/cWKcqeTC5adHUdc5b+J4Kb2QTGRSkCQehn1YT5xEFlrgwnXOYuvrtI1F6" crossorigin="anonymous"></script>
 <script defer src="account.js?v=31"></script>
-<script type="module" src="showroom.js?v=51.1"></script>
+<script type="module" src="showroom.js?v=51.2"></script>
 </body></html>
 
