@@ -1,0 +1,149 @@
+:root {
+  --accent: #bd3625;
+  --accent-bright: #ff6d55;
+  --workspace: #f7f8fa;
+  --ring: #227cce;
+}
+body.dark { --workspace: #10171e; --accent: #ff795f; --ring: #88c5ff; }
+:where(button, a, select, input, summary):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
+.nav { min-height: 66px; }
+.hero {
+  min-height: 0;
+  padding-block: clamp(22px, 4vw, 56px);
+  gap: clamp(22px, 5vw, 72px);
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, .85fr);
+  align-items: center;
+}
+.hero h1 { font-size: clamp(38px, 5.3vw, 76px); line-height: .99; letter-spacing: -.065em; }
+.hero h1 em { color: var(--accent); font-style: normal; }
+.hero .hero-text { max-width: 35ch; margin-top: 18px; line-height: 1.55; }
+.hero .hero-actions { margin-top: 22px; }
+.hero .hero-visual { min-width: 0; }
+.hero .showroom { border-radius: 18px; }
+.hero .showroom-stage { min-height: 150px; max-height: 230px; }
+.hero .showroom-top { padding-top: 12px; }
+.hero .showroom-bottom { padding-bottom: 13px; }
+.hero .showroom-info h2 { font-size: clamp(16px, 2vw, 22px); }
+.hero .showroom-status { margin-top: 4px; }
+#finder, #parts, #how { scroll-margin-top: 85px; }
+.finder-section {
+  padding-block: clamp(25px, 4vw, 50px);
+  background: var(--workspace);
+  border-block: 1px solid var(--line);
+}
+.finder-section .section-heading {
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 18px;
+}
+.finder-section .section-heading h2 { font-size: clamp(28px, 3vw, 42px); }
+.finder-section .section-heading p { margin-top: 4px; }
+.finder-grid { display: block; }
+.finder-card.vehicle-form {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 14px;
+  padding: clamp(16px, 3vw, 32px);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  box-shadow: none;
+}
+.vehicle-form > * { grid-column: 1 / -1; margin: 0; min-width: 0; }
+.vehicle-form > .form-row:nth-of-type(2) { grid-column: span 5; }
+.vehicle-form > .form-row:nth-of-type(3) { grid-column: span 3; }
+.vehicle-form > .form-row:nth-of-type(4) { grid-column: span 4; }
+.vehicle-form .form-row { gap: 12px; }
+.vehicle-form :is(select,input) { min-height: 44px; }
+.vehicle-form .registry-evidence { display: none; }
+.vehicle-extras {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.vehicle-extras > summary {
+  padding: 11px 14px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 700;
+}
+.vehicle-extras-body { display: grid; gap: 10px; padding: 0 14px 14px; }
+.vehicle-extras .upload-card {
+  margin: 0; padding: 12px 16px; min-height: 0; text-align: left; border-radius: 10px;
+}
+.vehicle-extras .upload-card .upload-icon { display: none; }
+.vehicle-extras .upload-card h3 { font-size: 16px; }
+.vehicle-extras .upload-card p { margin: 5px 0 9px; }
+.vehicle-form .search-input { margin-top: 6px; }
+.vehicle-form .parts-category-browser { padding: 10px 0 0; border: 0; background: transparent; }
+.vehicle-form .parts-category-head small { display: none; }
+.vehicle-form .catalogue-browse-button { justify-self: start; margin: 0; }
+.vehicle-form .vehicle-confirm { margin: 0; padding: 12px; }
+.results-section { padding-top: 34px; }
+.comparison-heading { margin-bottom: 14px; }
+.comparison-card .comparison-visual { min-height: 0; height: 190px; }
+.comparison-card .comparison-visual img { max-height: 162px; }
+.comparison-card .comparison-body { padding: 18px; }
+.comparison-card .comparison-body h3 { font-size: 17px; }
+.comparison-offer-details { margin-top: 0; }
+.comparison-offer-details .comparison-facts { margin: 8px 0 0; }
+.comparison-actions { flex-wrap: wrap; align-items: center; }
+.garage-save {
+  background: var(--surface); color: var(--ink); border: 1px solid var(--line);
+  padding: 9px 13px; border-radius: 9px; font-weight: 700;
+}
+.garage-save[aria-pressed="true"] { border-color: var(--green); }
+.has-garage-dialog { overflow: hidden; }
+#modalBackdrop.garage-dialog { justify-content: flex-end; align-items: stretch; padding: 0; }
+.garage-dialog .modal {
+  width: min(100%, 620px); max-width: none; max-height: 100dvh; height: 100%;
+  border-radius: 20px 0 0 20px; overflow: auto; padding: 24px; overscroll-behavior: contain;
+  background: var(--card); color: var(--ink);
+}
+.garage-panel h2 { padding-right: 32px; font-size: 28px; }
+.garage-muted { color: var(--soft-text); font-size: 13px; }
+.garage-empty { margin-top: 18px; }
+.garage-group { border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin-top: 16px; }
+.garage-group-head { display: flex; gap: 8px; justify-content: space-between; align-items: start; margin-bottom: 10px; }
+.garage-group-head h3 { font-size: 16px; }
+.garage-group-head button { padding: 8px 10px; white-space: nowrap; }
+.garage-part {
+  display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; align-items: start;
+  gap: 10px; padding-block: 11px; border-top: 1px solid var(--line);
+}
+.garage-part-photo { width: 56px; height: 56px; border-radius: 8px; background: var(--surface); overflow: hidden; }
+.garage-part-photo:has(img) { background: #fff; }
+.garage-part-photo img { width: 100%; height: 100%; object-fit: contain; }
+.garage-part-info { display: grid; gap: 3px; overflow-wrap: anywhere; }
+.garage-part-controls { display: grid; gap: 6px; justify-items: end; }
+.garage-part-controls select, .garage-remove {
+  border: 1px solid var(--line); border-radius: 7px; padding: 5px 8px; background: var(--surface); color: var(--ink);
+}
+.garage-product-link { justify-self: start; text-decoration: underline; font-weight: 700; }
+.garage-subtotal { padding-top: 10px; border-top: 1px solid var(--line); font-weight: 700; }
+.toast { z-index: 100; }
+@media (max-width: 1040px) {
+  .vehicle-form > .form-row:nth-of-type(2) { grid-column: span 7; }
+  .vehicle-form > .form-row:nth-of-type(3) { grid-column: span 5; }
+  .vehicle-form > .form-row:nth-of-type(4) { grid-column: 1 / -1; }
+}
+@media (max-width: 650px) {
+  .hero { display: block; }
+  .hero .hero-copy { padding-block: 4px 18px; }
+  .hero .showroom-stage { max-height: 160px; }
+  .hero .showroom-status, .hero .showroom-tabs { display: none; }
+  .finder-section .section-heading { display: flex; }
+  .finder-card.vehicle-form { display: block; }
+  .vehicle-form > * + * { margin-top: 12px; }
+  .vehicle-form .form-row { grid-template-columns: minmax(0, 1fr); }
+  .nav-tools { flex-wrap: wrap; }
+  .garage-dialog .modal { border-radius: 0; padding: 17px; }
+  .garage-part { grid-template-columns: 38px minmax(0, 1fr) auto; }
+  .garage-part-photo { width: 38px; height: 38px; }
+}
+.comparison-featured-empty {
+  min-height: 0; display: block; padding: 10px 14px;
+  border-radius: 10px; margin-bottom: 12px;
+}

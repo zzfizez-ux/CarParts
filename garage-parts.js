@@ -1,0 +1,35 @@
+import {comparisonUrl} from "./offer-comparison.js?v=53";
+
+export function garageVehicle(vehicle) {
+ if (!vehicle?.make || !vehicle.model || !Number.isInteger(Number(vehicle.year)) || Number(vehicle.year)<1886) return null;
+ return {
+  make:String(vehicle.make),model:String(vehicle.model),series:String(vehicle.series||""),year:Number(vehicle.year),
+  engine:String(vehicle.engine||""),variant:String(vehicle.variant||"")
+ };
+}
+export const garageVehicleKey=vehicle=>JSON.stringify(garageVehicle(vehicle));
+export const garagePrice=value=>new Intl.NumberFormat("de-DE",{style:"currency",currency:"EUR"}).format(value);
+
+export function garageItem(row,vehicle,now=new Date().toISOString()) {
+ const car=garageVehicle(vehicle),url=comparisonUrl(row?.url);
+ if (!car?.series || !row?.name || !url) return null;
+ const text=(value,max)=>typeof value==="string"?value.slice(0,max):"";
+ const sku=text(row.sku,90),merchant=text(row.merchant,120);
+ const price=typeof row.price==="number"&&Number.isFinite(row.price)&&row.price>0?row.price:null;
+ return {
+  id:JSON.stringify([garageVehicleKey(car),url,sku]),vehicle:car,url,sku,merchant,price,
+  name:text(row.name,200),image:comparisonUrl(row.image),fitment:text(row.fitment,40),
+  observedAt:Number.isFinite(Date.parse(row.observedAt))?row.observedAt:"",
+  savedAt:now,kind:row.kind==="reference"?"reference":"product",
+  lookup:row.lookup===true,quantity:Math.min(99,Math.max(1,Math.trunc(Number(row.quantity))||1))
+ };
+}
+
+export function readGarageParts(raw) {
+ try {
+  const entries=JSON.parse(raw);
+  if (!Array.isArray(entries)) return [];
+  return [...new Map(entries.slice(0,200).map(row=>garageItem(row,row?.vehicle,row?.savedAt))
+   .filter(Boolean).map(row=>[row.id,row])).values()];
+ } catch { return []; }
+}

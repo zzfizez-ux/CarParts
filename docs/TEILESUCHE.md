@@ -107,3 +107,11 @@ Quellen zum strukturierten Format und zur Datenherkunft: https://serper.dev/ · 
 - `tests/guided-search-handler.test.mjs`: kompletter Suchhandler mit kontrollierten Händler- und Serper-Antworten.
 
 Anbieterquellen: https://serper.dev/ · https://serper.dev/playground · https://supabase.com/docs/guides/functions/secrets
+
+## Quellen und Garage
+
+Für belegte Filter ergänzt KfzParts24 den bestehenden Direktvergleich bei fünf konkreten Herstellerartikeln. Die Produktnummer, der EUR-Preis und das Produktfoto müssen aus der jeweiligen Händlerseite hervorgehen. Die Webseite nutzt dafür den bestehenden Abruf mit seinen Limits. Die Herstelleranwendung kommt aus dem überprüften Teilekatalog.
+
+Weitere öffentlich einsehbare Kataloge für einzelne Anwendungen sind der [MANN-FILTER Online-Katalog](https://www.mann-filter.com/de-de/katalog.html) und der [Bosch Ersatzteilkatalog](https://www.boschaftermarket.com/de/de/ersatzteile/katalog/ersatzteilkatalog/). Ein Händlerfeed mit Freigabe für Preise, Bilder und Produktlinks kann zusätzliche Angebote liefern. Sinnvolle Felder sind Hersteller, Artikelnummer, EAN, Preis und Währung, Abrufzeit, Verfügbarkeit, Versandkosten, Bild-URL und Produkt-URL. Die Fahrzeuganwendung braucht einen eigenen Beleg.
+
+Besucher können Herstellerreferenzen und konkrete Angebote fahrzeugbezogen lokal in der Garage speichern. Angebote können Mengen und den beobachteten Artikelpreis enthalten. Die Zwischensumme berücksichtigt bekannte Artikelpreise ohne Versand. Ein gespeicherter Preis ist eine Momentaufnahme. Bestellung und Zahlung erfolgen beim jeweiligen Händler.
