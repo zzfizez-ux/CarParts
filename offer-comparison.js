@@ -19,7 +19,7 @@ function productRow(item,order){
  return {url,kind:"product",order,name:text(item.name,200)||"Händlerangebot",description:text(item.description),
   merchant:text(item.merchant,120)||new URL(url).hostname,manufacturer:text(item.manufacturer,120),sku:text(item.sku,90),
   price,image:comparisonUrl(item.image),offerLinkType:google?"lookup":text(item.offer_link_type,20),priceSource:text(item.price_source,120),imageSource:text(item.image_source,120),observedAt:text(item.observed_at,40),factsAt:"",sourceUrl:comparisonUrl(item.source_url),
-  fitment:item.fitment_status||"unconfirmed",unresolved:Array.isArray(item.fitment_unresolved)?item.fitment_unresolved:[],
+  fitment:item.fitment_status||"unconfirmed",generalCandidate:item.general_candidate===true,unresolved:Array.isArray(item.fitment_unresolved)?item.fitment_unresolved:[],
   conflicts:Array.isArray(item.fitment_conflicts)?item.fitment_conflicts:[],condition:text(item.condition),
   availability:text(facts.availability,60),itemCondition:text(facts.item_condition,30)||"unknown",
   quantity:Number.isInteger(facts.pack_quantity)&&facts.pack_quantity>0?facts.pack_quantity:null,

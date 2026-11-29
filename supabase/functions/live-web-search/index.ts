@@ -13,7 +13,7 @@ import {shoppingProducts,shoppingQuery,combineProducts} from "./shopping-product
 import {offerObservations} from "./offer-observations.mjs";
 import {offerInput,merchantSearchLink} from "./product-link.mjs";
 import {merchantQuery,merchantResult} from "./offer-resolver.mjs";
-import {requestedProduct} from "./product-kind.mjs";
+import {batterySearch,batterySpecifications,requestedProduct} from "./product-kind.mjs";
 import {catalogueVehicle,e92Camshaft} from "./e92-camshafts.mjs";
 
 const publishableKeys = () => Object.values(JSON.parse(Deno.env.get("SUPABASE_PUBLISHABLE_KEYS") || "{}"));
@@ -90,7 +90,7 @@ async function webResearch(key:string, vehicle:Vehicle, term:string, category:st
   const reference=details.oe_number || applications[0]?.manufacturer_part_number;
   const phrase=reference
     ? [term,reference,applications[0]?.manufacturer,vehicle.make,vehicle.model].filter(Boolean).join(" ")
-    : partsQuery(vehicle,term);
+    : batterySearch(term,category)?shoppingQuery(vehicle,term,applications,details):partsQuery(vehicle,term);
   const web = await lookupSerper([phrase,details.transmission,"Ersatzteil kaufen -site:ebay.de -site:ebay.com"].filter(Boolean).join(" "),Deno.env.get("SERPER_API_KEY"));
   if (web.status!=="live") return web;
   try {
@@ -104,6 +104,7 @@ async function webResearch(key:string, vehicle:Vehicle, term:string, category:st
       if(conflictsWithApplications(description,excluded))continue;
       const evidence = seriesEvidence(vehicle,description);
       const knownReference=applications.some(part=>hasPartNumber(description,part.manufacturer_part_number));
+      if (batterySearch(term,category) && !batterySpecifications(description,details,term)) continue;
       if (mechanical && (!requestedProduct(row.title,term,category)||mechanicalEngineConflict(vehicle,description))) continue;
       const engineListed=mechanical&&matchesSelectedEngine(vehicle,description);
       if (mechanical && selectedEngineCode(vehicle) && !knownReference && !engineListed && !details.oe_number) continue;
@@ -176,7 +177,7 @@ async function research(vehicle:Vehicle, term:string, category:string, key:strin
     product.evidence==="manufacturer"&&foundParts.some(part=>part.id===product.part_id && part.assessment.status==="catalogue_match");
   const market=filterProducts(shoppingProducts(shopping.results,vehicle,term,category,foundParts,details,new Date(),engineReferences),
     foundParts,term,details,excluded).filter(isMatched);
-  const hasComplete=[...direct.products,...market].some(product=>product.price!==null && product.image);
+  const hasComplete=[...direct.products,...market].some(product=>product.price!==null && product.image && !product.general_candidate);
   const web = hasComplete ? {status:"skipped",provider:"",results:[]} : await webResearch(key,vehicle,term,category,details,foundParts,excluded);
   const fallback = merchantClaim==="reserved" && !hasComplete && web.results.length
     ? await offersFromWeb(web.results,vehicle,term,category,articles) : {products:[],failures:[]};
@@ -263,9 +264,7 @@ Deno.serve(async (request:Request)=>{
     if (plan.requires_catalogue_match && plan.status==="needs_details") {
       return json({status:"needs_fitment_details",search_plan:plan,understanding,products:[],results:[],references:[],provider:"none"});
     }
-    const version=plan.requires_catalogue_match?"bmw-camshaft-v3":
-      /^(olfilter|innenraumfilter)$/.test(words(category))?"filter-merchant-v3":words(vehicle.make)==="ford"?"ford-catalogue-v2":
-      isInternalEnginePart(term,category)?"engine-offers-v2":"complete-offers-v6";
+    const version=plan.requires_catalogue_match?"bmw-camshaft-v3":"market-search-v7";
     const key = await hashKey([version,Boolean(Deno.env.get("SERPER_API_KEY")),vehicle,term,category,details,p.literal===true]);
     return json({...await research(vehicle,term,category,key,details),understanding});
   } catch (error) {

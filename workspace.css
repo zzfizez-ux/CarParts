@@ -147,3 +147,6 @@ body.dark { --workspace: #10171e; --accent: #ff795f; --ring: #88c5ff; }
   min-height: 0; display: block; padding: 10px 14px;
   border-radius: 10px; margin-bottom: 12px;
 }
+
+.comparison-general { margin-block: 24px; }
+.comparison-general > p { margin: 4px 0 12px; color: var(--soft-text); }

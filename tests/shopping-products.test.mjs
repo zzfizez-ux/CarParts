@@ -53,3 +53,31 @@ test("an advertised original VW part can link an exact documented OE reference w
  assert.equal(item.part_id,undefined);assert.equal(item.reference_part_id,24);assert.equal(item.manufacturer,"Volkswagen (laut Angebot)");assert.equal(item.sku,"03N 115 562 B");
  assert.deepEqual(shoppingProducts([{...raw,title:"06D115562OE VW Ölfilter Golf"}],car,"Ölfilter","Ölfilter",applications),[]);
 });
+
+test("generic car batteries are discoverable without a model in the title and cannot gain fitment evidence",()=>{
+ const car={make:"Ford",model:"Focus",series:"Focus III",year:2015,engine:"1.0 EcoBoost"};
+ const starter={...raw,title:"VARTA Silver Dynamic AGM Starterbatterie 12V 70Ah"};
+ const wrong=[
+  {...raw,title:"Batterie 12V 70Ah Ford Focus 4"},
+  {...raw,title:"AGM Batterie 12V 70Ah Opel Astra"},
+  {...raw,title:"12V Batterieladegerät für Starterbatterie Ford Focus III"},
+  {...raw,title:"Hochvoltbatterie 48V für Ford Focus III"}
+ ];
+ const hits=shoppingProducts([...wrong,starter],car,"Batterie","Batterie");
+ assert.deepEqual(hits.map(row=>row.name),[starter.title]);
+ assert.equal(hits[0].general_candidate,true);
+ assert.equal(hits[0].part_id,undefined);
+ assert.deepEqual(shoppingProducts([starter],car,"Batterie","Batterie",[],{battery_technology:"efb",battery_capacity:"70"}),[]);
+ assert.equal(shoppingProducts([starter],car,"Batterie","Batterie",[],{battery_technology:"agm",battery_capacity:"70"}).length,1);
+ assert.equal(shoppingProducts([starter],{...car,make:"Tesla",model:"Model 3",series:"Model 3"},"Batterie","Batterie").length,0);
+ const plan=searchPlan({...car,engine:""},"Batterie","Batterie");
+ assert.ok(plan.questions.every(question=>question.optional));
+ assert.ok(plan.questions.some(question=>question.key==="battery_technology"));
+});
+
+test("market discovery also accepts generic products for other plain component searches",()=>{
+ const candidate={...raw,title:"BOSCH Scheibenwischer Aerotwin A864S"};
+ const hits=shoppingProducts([candidate],vehicle,"Scheibenwischer","Scheibenwischer");
+ assert.equal(hits[0].general_candidate,true);
+ assert.deepEqual(shoppingProducts([candidate],vehicle,"Scheibenwischer","Scheibenwischer",[],{oe_number:"12345678"}),[]);
+});

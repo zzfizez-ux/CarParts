@@ -1,13 +1,22 @@
 import {merchantLink,merchantSearchLink} from "./product-link.mjs";
 import {money} from "./offer-facts.mjs";
-import {hasPartNumber,isInternalEnginePart,matchesPartText,matchesSelectedEngine,mechanicalEngineConflict,selectedEngineCode,seriesEvidence,variantConflict,words} from "./vehicle-fitment.mjs";
+import {electricDrive,hasPartNumber,isInternalEnginePart,matchesPartText,matchesSelectedEngine,mechanicalEngineConflict,selectedEngineCode,seriesEvidence,variantConflict,words} from "./vehicle-fitment.mjs";
 import {safeSourceUrl} from "./search-providers.mjs";
-import {requestedProduct} from "./product-kind.mjs";
+import {matchesRequestedReference} from "./search-guide.mjs";
+import {batteryCriteria,batterySearch,batterySpecifications,requestedProduct} from "./product-kind.mjs";
 
 export function shoppingQuery(vehicle,term,applications=[],details={}){
  const reference=details.oe_number||applications.find(part=>part.oe?.length)?.oe[0];
  if(reference)return [term,reference,vehicle.make,vehicle.model,details.transmission].filter(Boolean).join(" ");
  const series=String(vehicle.series||vehicle.model||"");
+ if (batterySearch(term)) {
+  const model=words(series).startsWith(words(vehicle.model))?"":vehicle.model;
+  const {technology,capacity,voltage}=batteryCriteria(term,details);
+  const auxiliary=electricDrive(vehicle) || voltage && voltage!=="12";
+  const part=auxiliary?"Niedervolt Zusatzbatterie":"Starterbatterie Autobatterie";
+  return [part,voltage?voltage+"V":auxiliary?"":"12V",vehicle.make,model,series,vehicle.year,
+   technology?.toUpperCase(),capacity&&capacity+"Ah"].filter(Boolean).join(" ");
+ }
  const label=String(vehicle.engine||"").split(/\s+[–—]\s+|\s+-\s+/)[0].replace(series,"").trim();
  const mechanical=isInternalEnginePart(term);
  const engine=mechanical?selectedEngineCode(vehicle)||label:label.split(/\s+/).slice(0,2).join(" ");
@@ -24,8 +33,9 @@ export function shoppingPrice(raw){
  const amount=money(value);return amount!==null&&amount>0?amount:null;
 }
 export function shoppingProducts(rows,vehicle,term,category,applications=[],details={},checked=new Date(),engineReferences=[]){
- const products=new Map();
- const mechanical=isInternalEnginePart(term,category);
+ const products=new Map(), general=new Map();
+ const mechanical=isInternalEnginePart(term,category),battery=batterySearch(term,category);
+ const allowGeneral=!mechanical&&!details.oe_number&&(battery||!/\d/.test(term))&&!/steuergerat|mechatronik|hochvolt/.test(words(term))&&!applications.length;
  for(const row of Array.isArray(rows)?rows.slice(0,40):[]){
   if(/\bebay\b/i.test(String(row.source||"")+" "+String(row.title||"")))continue;
   const original=safeSourceUrl(row.link);
@@ -34,8 +44,8 @@ export function shoppingProducts(rows,vehicle,term,category,applications=[],deta
   const direct=merchantLink(row.link),merchant=typeof row.source==="string"&&row.source.trim()?row.source.trim().slice(0,120):direct?new URL(direct).hostname:"";
   const destination=direct||merchantSearchLink(name,merchant);
   const url=destination?new URL(destination):null,image=safeSourceUrl(row.imageUrl),price=shoppingPrice(row.price);
-  if(!url||!image||price===null||!name||!requestedProduct(name,term,category)||!matchesPartText(name,term,category))continue;
-  const identity=[name,decodeURI(url.pathname)].join(" ");
+  if(!url||!image||price===null||!name||!requestedProduct(name,term,category)||(!battery&&!matchesPartText(name,term,category))||(battery&&!batterySpecifications(name,details,term)))continue;
+  const identity=[name,url.pathname.replaceAll("-"," ")].join(" ");
   const evidence=seriesEvidence(vehicle,identity);if(evidence==="conflict")continue;
   const article=applications.find(part=>hasPartNumber(identity,part.manufacturer_part_number)&&
     words(name).startsWith(words(part.manufacturer)+" "));
@@ -44,6 +54,7 @@ export function shoppingProducts(rows,vehicle,term,category,applications=[],deta
   const engineEvidence=mechanical&&(matchesSelectedEngine(vehicle,identity) ||
     engineReferences.some(reference=>hasPartNumber(identity,reference)));
   const byReference=!!details.oe_number;
+  if(!matchesRequestedReference(identity,details.oe_number,applications))continue;
   if (mechanical&&!article&&!engineEvidence&&!byReference) continue;
   const knownOE=applications.flatMap(part=>part.oe||[]);
   const listedOE=identity.match(/\b\d[A-Z0-9]{2}[ ._-]?\d{3}[ ._-]?\d{3}[A-Z]{0,3}\b/gi)||[];
@@ -52,20 +63,26 @@ export function shoppingProducts(rows,vehicle,term,category,applications=[],deta
   const referenceArticle=!article&&originalBrand?applications.find(part=>(part.oe||[]).some(number=>hasPartNumber(identity,number))):undefined;
   const referenceNumber=referenceArticle?.oe.find(number=>hasPartNumber(identity,number));
   const model=words(vehicle.model),text=words(identity);
-  if(!article&&evidence!=="match"&&!byReference&&!engineEvidence&&!(" "+text+" ").includes(" "+model+" "))continue;
+  const hasModel=!!model && (" "+text+" ").includes(" "+model+" ");
+  const generalCandidate=!article&&!referenceArticle&&evidence!=="match"&&!byReference&&!engineEvidence&&!hasModel;
+  if (generalCandidate) {
+   const otherVehicle=text.match(/\b(audi|bmw|citroen|ford|honda|hyundai|kia|mazda|mercedes|nissan|opel|peugeot|renault|seat|skoda|tesla|toyota|volkswagen|volvo|vw)\b/)?.[1];
+   if(!allowGeneral || otherVehicle || battery&&electricDrive(vehicle))continue;
+  }
   const rating=typeof row.rating==="number"&&row.rating>=1&&row.rating<=5&&Number.isInteger(row.ratingCount)&&row.ratingCount>0
     ? {value:row.rating,best:5,worst:1,count:row.ratingCount}:null;
-  const item={name,description:typeof row.snippet==="string"?row.snippet.slice(0,1400):name,
+  const item={name,general_candidate:generalCandidate,description:typeof row.snippet==="string"?row.snippet.slice(0,1400):name,
    price,currency:"EUR",image:image.href,url:url.href,merchant,manufacturer:article?.manufacturer||(referenceArticle?"Volkswagen (laut Angebot)":""),sku:article?.manufacturer_part_number||referenceNumber||"",
    offer_link_type:direct?"merchant":"lookup",part_id:article?.id,reference_part_id:referenceArticle?.id,source_url:article?.fitment?.source_url||article?.source_url||referenceArticle?.fitment?.source_url||referenceArticle?.source_url||"",evidence:"shopping",price_source:"Google Shopping via Serper",image_source:"Google Shopping",
-   condition:article?.fitment?.notes||referenceArticle?.fitment?.notes||"Händlerangebot gefunden. Motor, Getriebe, Baujahr und genaue Ausführung mit dem Anbieter abgleichen.",
+   condition:article?.fitment?.notes||referenceArticle?.fitment?.notes||(battery?"Batterietyp, Spannung, Ah, Maße und Polanordnung mit der Fahrzeugvorgabe abgleichen.":"Händlerangebot gefunden. Motor, Getriebe, Baujahr und genaue Ausführung mit dem Anbieter abgleichen."),
    facts:{rating,rating_source:"Google Shopping",pack_quantity:/^\d{1,3}\s*x\b/i.test(name)?Number(name.match(/^(\d{1,3})/)[1]):null,item_condition:/\b(gebraucht|used)\b/i.test(name)?"used":/\b(uberholt|refurbished)\b/.test(words(name))?"refurbished":"unknown",availability:"",shipping_price:null,shipping_currency:null,
     delivery_note:typeof row.delivery==="string"?row.delivery.slice(0,160):""},
    observed_at:checked.toISOString(),metadata_status:"complete"};
-  if(!products.has(item.url))products.set(item.url,item);
+  const group=generalCandidate?general:products;
+  if(!group.has(item.url))group.set(item.url,item);
   if(products.size>=20)break;
  }
- return [...products.values()];
+ return [...products.values(),...[...general.values()].slice(0,Math.max(0,8-products.size))];
 }
 
 export function combineProducts(products){

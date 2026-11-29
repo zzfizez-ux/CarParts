@@ -1,8 +1,9 @@
-import {camshaftPosition,electricDrive,hasPartNumber,isInternalEnginePart,partNumber,selectedEngineCode,seriesEvidence,transmissionConflict,words} from "./vehicle-fitment.mjs?v=55";
+import {batterySearch,batterySpecifications,requestedProduct} from "./product-kind.mjs?v=57";
+import {camshaftPosition,electricDrive,hasPartNumber,isInternalEnginePart,partNumber,selectedEngineCode,seriesEvidence,transmissionConflict,words} from "./vehicle-fitment.mjs?v=57";
 import {e92Camshaft} from "./e92-camshafts.mjs?v=54";
 
-const limits = {engine:160, engine_code:16, transmission:80, oe_number:40, axle:10, side:10, equipment_code:3, camshaft_position:8};
-const enums = {axle:["front","rear"], side:["left","right"], camshaft_position:["intake","exhaust"]};
+const limits = {battery_technology:3, battery_capacity:3, engine:160, engine_code:16, transmission:80, oe_number:40, axle:10, side:10, equipment_code:3, camshaft_position:8};
+const enums = {battery_technology:["agm","efb"], axle:["front","rear"], side:["left","right"], camshaft_position:["intake","exhaust"]};
 export function validateSearchDetails(input = {}) {
   if (!input || typeof input!=="object" || Array.isArray(input) || Object.keys(input).some(key=>!(key in limits)))
     throw new Error("Invalid search details");
@@ -14,6 +15,7 @@ export function validateSearchDetails(input = {}) {
     const text=value.normalize("NFKC").trim().replace(/\s+/g," ");
     if (!text) continue;
     if (enums[key] && !enums[key].includes(text)) throw new Error("Invalid search details");
+    if (key==="battery_capacity" && !/^[1-9][0-9]{0,2}$/.test(text)) throw new Error("Ungültige Batteriekapazität");
     if (key==="equipment_code" && !/^[A-Z0-9]{3}$/i.test(text)) throw new Error("Invalid equipment code");
     if (key==="engine_code" && !/^[A-Z0-9][A-Z0-9 .-]{1,15}$/i.test(text)) throw new Error("Ungültiger Motorcode");
     if (key==="oe_number" && (!/^[A-Z0-9 ._/-]+$/i.test(text) || partNumber(text).length<4 || !/\d/.test(text)))
@@ -64,6 +66,7 @@ export function conflictsWithApplications(text,excluded=[]) {
 export function filterProducts(products,applications,term,details={},excluded=[]) {
   if(requestConflicts(term,details).length)return [];
   return products.filter(product=>{
+    if(batterySearch(term)&&(!requestedProduct(product.name,term)||!batterySpecifications(product.name+" "+(product.description||""),details,term)))return false;
     if(requestConflicts(searchTerm(term,details)+" "+product.name).length)return false;
     const shaft=camshaftPosition(term),offeredShaft=camshaftPosition(product.name);
     if (shaft && offeredShaft && shaft!==offeredShaft) return false;
@@ -199,14 +202,14 @@ export function searchPlan(vehicle,term,category,details={},engines=[],applicati
   const reviewed=e92Camshaft(vehicle,term,category,details);
   if (reviewed) return verifiedCamshaftPlan(reviewed,vehicle,term,details,applications,preflight);
   const selected=selectedDetails(term,details),type=words(category||term),questions=[];
-  const mechanical=isInternalEnginePart(term,category);
+  const mechanical=isInternalEnginePart(term,category), battery=batterySearch(term,category);
   const engine=String(details.engine||vehicle.engine||"");
   if ((mechanical||type==="olfilter") && electricDrive({...vehicle,engine})) return {status:"unsupported",questions:[],matched_parts:[],
     message:"Dieses Teil gehört zu einem Verbrennungsmotor. Wähle ein Bauteil für deinen Elektroantrieb."};
   const fordFilter=words(vehicle.make)==="ford" && ["olfilter","innenraumfilter"].includes(type);
   const ask=(key,label,help,options=[],optional=["oe_number","equipment_code","transmission","camshaft_position"].includes(key),prominent=false)=>
     questions.push({key,label,help,options,max_length:limits[key],optional,prominent});
-  if (!engine) {
+  if (!engine && !battery) {
     ask("engine","Genaue Motorisierung / Elektro-Variante","Motorcode und Leistung stehen z. B. in Fahrzeugunterlagen. Wähle nur die tatsächlich vorhandene Variante.",
       [...new Set(engines.map(row=>row.designation))].map(value=>({value,label:value})));
   } else if (fordFilter && !engines.some(row=>words(row.designation)===words(engine))) {
@@ -226,6 +229,11 @@ export function searchPlan(vehicle,term,category,details={},engines=[],applicati
     ask("side","Linke oder rechte Fahrzeugseite?","Links und rechts werden in Fahrtrichtung angegeben.",[{value:"left",label:"Links"},{value:"right",label:"Rechts"}]);
   if (/getriebe|kupplungsaktuator|transmission/.test(type))
     ask("transmission","Getriebeart oder Getriebecode, falls bekannt","Zum Beispiel Automatik, DSG, DQ250 oder ZF 6HP21. Bekannte Angaben aus deinen Unterlagen helfen, die Ausführung einzugrenzen. Du kannst das Feld frei lassen.");
+  if (battery) {
+    ask("battery_technology","Batterietyp, falls bekannt","Steht auf der bisherigen Batterie oder in der Fahrzeugvorgabe.",
+      [{value:"agm",label:"AGM"},{value:"efb",label:"EFB"}],true,true);
+    ask("battery_capacity","Kapazität in Ah, falls bekannt","Gib nur die Zahl ein, zum Beispiel 70.",[],true,true);
+  }
   if (preflight) return {status:questions.some(question=>!question.optional)?"needs_details":"ready_to_search",questions};
   const eligible=filterApplications(applications,vehicle,term,details);
   const codes=[...new Set(eligible.flatMap(row=>row.assessment.equipment_codes))];

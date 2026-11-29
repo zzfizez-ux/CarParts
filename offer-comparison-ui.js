@@ -1,4 +1,4 @@
-import {buildComparison,comparisonRecommendations,sortComparison,cheaperIdentical,completeOffer} from "./offer-comparison.js?v=53";
+import {buildComparison,comparisonRecommendations,sortComparison,cheaperIdentical,completeOffer} from "./offer-comparison.js?v=57";
 import {offerOpeningLink} from "./supabase/functions/live-web-search/product-link.mjs?v=51";
 const euros=value=>new Intl.NumberFormat("de-DE",{style:"currency",currency:"EUR"}).format(value);
 const catalogueFitment="Passform laut BMW-Teilekatalog bestätigt";
@@ -16,7 +16,7 @@ function card(row,rows,recommendations,onPhotoError,saveControl){
  if(recommendations.featured?.url===row.url)badges.append(el("span","comparison-badge comparison-recommended-badge","Empfohlen"));
  if(recommendations.price?.url===row.url)badges.append(el("span","comparison-badge","Preis-Tipp"));if(badges.childElementCount)body.append(badges);
  body.append(el("p","comparison-merchant",row.merchant),el("h3","",row.name));
- const status=row.fitment==="catalogue_match"?catalogueFitment:row.fitment==="reference_match"?"Teilenummer & Herstelleranwendung abgeglichen":row.fitment==="cross_reference_found"?"OE-Referenz dokumentiert · Ausführung abgleichen":row.fitment==="application_found"?"Herstelleranwendung · Ausführung abgleichen":"Angebot gefunden · Passform noch prüfen";
+ const status=row.generalCandidate?"Allgemeiner Produkttreffer · Passform offen":row.fitment==="catalogue_match"?catalogueFitment:row.fitment==="reference_match"?"Teilenummer & Herstelleranwendung abgeglichen":row.fitment==="cross_reference_found"?"OE-Referenz dokumentiert · Ausführung abgleichen":row.fitment==="application_found"?"Herstelleranwendung · Ausführung abgleichen":"Angebot gefunden · Passform noch prüfen";
  body.append(el("p","comparison-fitment",status));
  if(row.unresolved.length)body.append(el("p","comparison-open","Noch offen: "+row.unresolved.map(item=>unresolvedNames[item]||item).join(", ")));
 
@@ -90,11 +90,21 @@ export function renderOfferComparison(container,data={},options={}){
   if(offers.length)container.append(controls);
   const visible=sortComparison(offers,mode,now).filter(row=>(!merchant||row.merchant===merchant)&&(!manufacturer||row.manufacturer===manufacturer));
   const count=el("p","comparison-count",visible.length+" von "+offers.length+" Angeboten mit Preis und Foto");count.setAttribute("role","status");container.append(count);
-  const grid=el("div","comparison-grid");grid.append(...visible.map(row=>card(row,offers,recommendations,onPhotoError,options.saveControl)));container.append(grid);
+  const grid=el("div","comparison-grid");
+  grid.append(...visible.filter(row=>!row.generalCandidate).map(row=>card(row,offers,recommendations,onPhotoError,options.saveControl)));
+  container.append(grid);
+  const general=visible.filter(row=>row.generalCandidate);
+  if(general.length){
+   const section=el("section","comparison-general");
+   section.append(el("h4","","Weitere Produkttreffer"),el("p","","Diese Händlerangebote haben noch keinen Beleg für dein Fahrzeug."));
+   const cards=el("div","comparison-grid");
+   cards.append(...general.map(row=>card(row,offers,recommendations,onPhotoError,options.saveControl)));
+   section.append(cards);container.append(section);
+  }
   if(!visible.length&&!catalogueOffers.length)grid.append(el("p","comparison-empty",offers.length?"Für diese Filterauswahl gibt es kein Angebot.":"Noch kein konkretes Angebot mit Preis und abrufbarem Produktfoto gefunden. Die verfügbaren Quellen stehen unten."));
   if(catalogueOffers.length)container.append(pricedCatalogueOffers(catalogueOffers,offers.length>0,options.saveControl));
   if(sources.length){
-   const details=el("details","comparison-incomplete");details.append(el("summary","","Weitere Quellen ohne vollständiges Produktangebot ("+sources.length+")"));
+   const details=el("details","comparison-incomplete");details.open=!offers.length&&!catalogueOffers.length;details.append(el("summary","","Weitere Händler- und Recherchequellen ("+sources.length+")"));
    const list=el("ul");for(const row of sources){const item=el("li");item.append(link(row.name+" · "+row.merchant,row.url),el("span","",failed.has(row.url)?"Produktfoto nicht abrufbar":row.kind==="source"?"Kategorie oder Quelle, noch kein einzelnes Angebot":row.price===null?"Kein konkreter EUR-Preis verfügbar":"Produktfoto fehlt"));const save=row.kind==="product"?options.saveControl?.(row,destination(row)):null;if(save)item.append(save);list.append(item);}details.append(list);container.append(details);
   }
   const method=el("details","comparison-method");method.append(el("summary","","Wie Preise und Empfehlungen entstehen"),el("p","","Verglichen werden die gefundenen Angebote, kein vollständiger Marktüberblick. Artikelpreise können unterschiedliche Lieferumfänge haben; Versand und Stückzahl werden gesondert angezeigt. „Empfohlen“ stützt sich auf Herstellerzuordnung und belegte Produktbewertungen. Ein höherer Preis oder ein Markenname allein erzeugt keine Qualitätsempfehlung. Bewertungsrangfolge: Mittelwert mit Gewichtung nach Anzahl und einem Vergleichsprior von 3,5 / 5 bei 20 Bewertungen. Das ersetzt keinen unabhängigen Qualitätstest."));

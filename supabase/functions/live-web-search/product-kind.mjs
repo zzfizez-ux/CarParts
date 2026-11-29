@@ -1,4 +1,25 @@
 import {isInternalEnginePart,words} from "./vehicle-fitment.mjs";
+export function batterySearch(term, category = "") {
+ return /^(?:batterie|starterbatterie|autobatterie|12\s*v batterie|car battery)\b/.test(words(category||term));
+}
+
+export function batteryCriteria(term, details = {}) {
+ const query=words(term);
+ return {
+  technology:details.battery_technology || query.match(/\b(agm|efb)\b/)?.[1],
+  capacity:details.battery_capacity || query.match(/\b([1-9]\d{0,2})\s*ah\b/)?.[1],
+  voltage:query.match(/\b(12|16|24|48)\s*v\b/)?.[1]
+ };
+}
+
+export function batterySpecifications(text, details = {}, term = "") {
+ const title=words(text);
+ const {technology,capacity,voltage}=batteryCriteria(term,details);
+ return (!technology || (" "+title+" ").includes(" "+technology+" ")) &&
+  (!capacity || [...title.matchAll(/\b(\d{1,3})\s*ah\b/g)].some(match=>match[1]===capacity)) &&
+  (!voltage || [...title.matchAll(/\b(\d{1,2})\s*v\b/g)].some(match=>match[1]===voltage));
+}
+
 // Category pages include accessories and repair tools. They are not the requested assembly.
 export function requestedProduct(name,term,category=""){
  const query=words(category||term),title=words(name);
@@ -8,6 +29,12 @@ export function requestedProduct(name,term,category=""){
  }
  if(/^(?:kurbelwelle(?:n)?|crankshaft)\b/.test(query)&&/\b(?:\w*(?:wellensensor|wellensimmerring)|wellendichtring|riemenscheibe|schwingungsdampfer|sensor|bearings?|seal|pulley)\b/.test(title))return false;
  if(/^kolben\b/.test(query)&&/\b(?:bremssattel|kolben(?: der| fur)? bremse|piston rings?|kolbenringe?|hauptbremszylinder)\b/.test(title))return false;
+ if(batterySearch(term,category)){
+  if(/\b(?:knopfzelle|schlussel|key fob|fernbedienung|\w*ladegerat\w*|batterielader|booster|solar|wohnmobil|motorrad|e bike|rasenmaher|batteriesensor|batteriehalter|batterieklemme|batteriepol|attrappe|hochvoltbatterie|antriebsbatterie|traktionsbatterie|hv batterie)\b/.test(title))return false;
+  if (!batteryCriteria(term).voltage && /\b(?:24|48)\s*v\b/.test(title))return false;
+  if(!/\b(?:starterbatterie|autobatterie|auxiliary battery|car battery|[a-z]*zusatzbatterie|niedervoltbatterie|bordnetzbatterie)\b/.test(title) &&
+     !(/\b(?:batterie|akku|battery)\b/.test(title)&&/\b(?:(?:12|16|24|48)\s*v|\d{2,3}\s*ah|agm|efb|start stopp)\b/.test(title)))return false;
+ }
  const controller=/steuergerat|steuerung|mechatronik|control unit|inverter/.test(query);
  if (/getriebesteuergerat|transmission control/.test(query) && !/verteiler|transfer/.test(query) && /\b(verteilergetriebe|transfer case|gws|gangwahlhebel|schaltkulisse)\b/.test(title)) return false;
  if(controller && !/steck|dicht|reparatur|werkzeug|socket|connector|seal|repair|tool/.test(query)){

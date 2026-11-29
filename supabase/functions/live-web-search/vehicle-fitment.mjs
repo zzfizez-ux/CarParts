@@ -28,9 +28,9 @@ const catalogueSeries = {
   },
   "ford/focus": {
     "Focus I":["Focus Mk1","Focus 3 Doors (1998)","Focus 3 Doors (2001)","Focus 5 Doors (1998)","Focus 5 Doors (2001)","Focus Sedan (1999)","Focus Sedan (2001)","Focus Wagon (1999)","Focus Wagon (2001)"],
-    "Focus II":["Focus Mk2","Focus 3 Doors (2004)","Focus 3 Doors (2008)","Focus 5 Doors (2004)","Focus 5 Doors (2005)","Focus 5 Doors (2008)","Focus Sedan (2005)","Focus Sedan (2008)","Focus Wagon (2005)","Focus Wagon (2008)"],
-    "Focus III":["Focus Mk3","Focus (2010)","Focus (2014)","Focus (2011)","Focus 5 Doors (2011)","Focus 5 Doors (2014)","Focus Sedan (2011)","Focus Sedan (2014)","Focus Wagon (2011)","Focus Wagon (2014)"],
-    "Focus IV":["Focus Mk4","Focus (2018)","Focus (2021)","Focus 5 Doors (2018)","Focus 5 Doors (2021)","Focus Wagon (2018)","Focus Wagon (2021)"]
+    "Focus II":["Focus 2","Focus Mk2","Focus 3 Doors (2004)","Focus 3 Doors (2008)","Focus 5 Doors (2004)","Focus 5 Doors (2005)","Focus 5 Doors (2008)","Focus Sedan (2005)","Focus Sedan (2008)","Focus Wagon (2005)","Focus Wagon (2008)"],
+    "Focus III":["Focus 3","Focus Mk3","Focus (2010)","Focus (2014)","Focus (2011)","Focus 5 Doors (2011)","Focus 5 Doors (2014)","Focus Sedan (2011)","Focus Sedan (2014)","Focus Wagon (2011)","Focus Wagon (2014)"],
+    "Focus IV":["Focus 4","Focus Mk4","Focus (2018)","Focus (2021)","Focus 5 Doors (2018)","Focus 5 Doors (2021)","Focus Wagon (2018)","Focus Wagon (2021)"]
   },
   "ford/fiesta": {
     "Fiesta Mk7":["Fiesta VI","Fiesta Mk VII","Fiesta 3 Doors (2008)","Fiesta 5 Doors (2008)","Fiesta 3 Doors (2013)","Fiesta 5 Doors (2013)"],

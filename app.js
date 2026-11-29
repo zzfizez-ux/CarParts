@@ -2,12 +2,12 @@ import {offerOpeningLink} from "./supabase/functions/live-web-search/product-lin
 import {garageItem,garagePrice,garageVehicle,garageVehicleKey,readGarageParts} from "./garage-parts.js?v=56";
 import {understandPartQuery} from "./supabase/functions/live-web-search/part-search.mjs?v=52";
 import {bindPartSearchHints,renderQueryUnderstanding} from "./smart-search-ui.js?v=52";
-import {effectiveVehicle, searchPlan, validateSearchDetails} from "./supabase/functions/live-web-search/search-guide.mjs?v=55";
-import {renderOfferComparison} from "./offer-comparison-ui.js?v=56";
+import {effectiveVehicle, searchPlan, validateSearchDetails} from "./supabase/functions/live-web-search/search-guide.mjs?v=57";
+import {renderOfferComparison} from "./offer-comparison-ui.js?v=57";
 import {renderSearchGuide} from "./search-guide-ui.js?v=53";
-import "./supabase-catalog.js?v=55";
-import {availableSeries, displayModel, loadSeries, selectedSeries, seriesEngines, updateSeriesYears, years} from "./vehicle-series.js?v=55";
-import {seriesEvidence} from "./supabase/functions/live-web-search/vehicle-fitment.mjs?v=55";
+import "./supabase-catalog.js?v=57";
+import {availableSeries, displayModel, loadSeries, selectedSeries, seriesEngines, updateSeriesYears, years} from "./vehicle-series.js?v=57";
+import {seriesEvidence} from "./supabase/functions/live-web-search/vehicle-fitment.mjs?v=57";
 
 const API="https://vpic.nhtsa.dot.gov/api/vehicles";
 const CATALOG_DEMO=false;
@@ -602,7 +602,7 @@ function merchantNotice(data){
  if(data.merchant_status==="quota")return "Das Tageslimit für Händlerabfragen ist erreicht.";
  if(data.merchant_status==="cooldown")return "Neue Händlerabfragen für dieses Teil sind in wenigen Minuten verfügbar.";
  if(data.merchant_failures?.length)return "Einige Händlerdaten waren gerade nicht abrufbar.";
- if(data.web_status==="quota"&&!hasOffers)return "Das Tageslimit der Websuche ist erreicht.";
+ if((data.web_status==="quota"||data.shopping_status==="quota")&&!hasOffers)return "Das Tageslimit der Websuche ist erreicht.";
  if(data.web_status==="provider_error"&&!hasOffers)return "Die ergänzende Websuche ist gerade nicht erreichbar.";
  return "";
 }
@@ -833,12 +833,30 @@ async function search(options={}){
  const searchId=catalogRequest+1;
  await renderLiveResults(q);
  if(searchId!==catalogRequest||searchedVehicle!==state.vehicle)return;
- if(searchedVehicle?.series&&($("searchGuide").hidden||skipPreflight)&&!window.CarPartsDB?.diagnosticCode(q)&&$("offerComparison")?.hidden){
-  const v=searchedVehicle, phrase=[v.make,v.model,v.series,v.year,v.engine,v.variant,q].filter(Boolean).join(" ");
+ const partType=understanding.category||q;
+ const battery=partType==="Batterie";
+ const strict=$("searchGuide").textContent?.includes("BMW-Teilenummer") ||
+   (partType==="Nockenwelle" && searchedVehicle.make==="BMW" && searchedVehicle.series==="E92");
+ if(searchedVehicle?.series&&!strict&&!window.CarPartsDB?.diagnosticCode(q)&&
+   ($("offerComparison").hidden||battery)){
+  const v=effectiveVehicle(searchedVehicle,searchDetails);
+  const lowVoltage=v.make==="Tesla"||/\belektro$/i.test(v.engine);
+  const part=battery?(lowVoltage?"Niedervolt Zusatzbatterie":"Starterbatterie"):q;
+  const series=v.series.toLowerCase().startsWith(v.model.toLowerCase())?v.series:[v.model,v.series].join(" ");
+  const query=[part,v.make,series,v.year,v.engine,searchDetails.battery_technology?.toUpperCase(),
+   searchDetails.battery_capacity&&searchDetails.battery_capacity+" Ah",searchDetails.oe_number].filter(Boolean).join(" ");
+  const url=new URL("https://www.google.com/search");
+  url.search=new URLSearchParams({q:query,tbm:"shop",hl:"de",gl:"de"}).toString();
   const box=document.createElement("aside");box.className="web-merchant-note";
-  const link=document.createElement("a");link.href="https://www.google.com/search?q="+encodeURIComponent(phrase);
-  link.target="_blank";link.rel="noopener noreferrer";link.textContent=phrase+" ↗";
-  box.append("Gezielt nach dieser Ausführung suchen: ",link);
+  const link=document.createElement("a");link.href=url.href;link.target="_blank";link.rel="noopener noreferrer";
+  link.textContent="Weitere Angebote in Google Shopping suchen ↗";
+  box.append(link);
+  if(battery){
+   const source=document.createElement("a");
+   source.href="https://www.varta-automotive.com/de-de/batteriesuche";
+   source.target="_blank";source.rel="noopener noreferrer";source.textContent="Batterie am Fahrzeug abgleichen ↗";
+   box.append(" · ",source);
+  }
   $("resultsGrid").prepend(box);
  }
  if(typed.vin&&state.vehicle){
