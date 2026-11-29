@@ -26,7 +26,30 @@ const catalogueSeries = {
     "Logan II":["Logan (2012)","Logan (2016)","Logan MCV II"],
     "Logan III":["Logan (2020)"]
   },
-  "ford/focus": {"Focus II":["Focus Mk2"], "Focus III":["Focus Mk3","Focus (2010)","Focus (2014)","Focus (2011)"], "Focus IV":["Focus Mk4","Focus (2018)","Focus (2021)"]},
+  "ford/focus": {
+    "Focus I":["Focus Mk1","Focus 3 Doors (1998)","Focus 3 Doors (2001)","Focus 5 Doors (1998)","Focus 5 Doors (2001)","Focus Sedan (1999)","Focus Sedan (2001)","Focus Wagon (1999)","Focus Wagon (2001)"],
+    "Focus II":["Focus Mk2","Focus 3 Doors (2004)","Focus 3 Doors (2008)","Focus 5 Doors (2004)","Focus 5 Doors (2005)","Focus 5 Doors (2008)","Focus Sedan (2005)","Focus Sedan (2008)","Focus Wagon (2005)","Focus Wagon (2008)"],
+    "Focus III":["Focus Mk3","Focus (2010)","Focus (2014)","Focus (2011)","Focus 5 Doors (2011)","Focus 5 Doors (2014)","Focus Sedan (2011)","Focus Sedan (2014)","Focus Wagon (2011)","Focus Wagon (2014)"],
+    "Focus IV":["Focus Mk4","Focus (2018)","Focus (2021)","Focus 5 Doors (2018)","Focus 5 Doors (2021)","Focus Wagon (2018)","Focus Wagon (2021)"]
+  },
+  "ford/fiesta": {
+    "Fiesta Mk7":["Fiesta VI","Fiesta Mk VII","Fiesta 3 Doors (2008)","Fiesta 5 Doors (2008)","Fiesta 3 Doors (2013)","Fiesta 5 Doors (2013)"],
+    "Fiesta Mk8":["Fiesta VII","Fiesta Mk VIII","Fiesta 3 Doors (2017)","Fiesta 5 Doors (2017)","Fiesta 5 Doors (2018)","Fiesta 5 Doors (2021)"]
+  },
+  "ford/kuga": {"Kuga I":["Kuga (2008)","Kuga Mk1"],"Kuga II":["Kuga (2012)","Kuga (2016)","Kuga Mk2"],"Kuga III":["Kuga (2019)","Kuga (2024)","Kuga Mk3"]},
+  "ford/puma": {"Puma II":["Puma (2019)","Puma (2024)","Puma Mk2"]},
+  "ford/mondeo": {
+    "Mondeo IV":["Mondeo Mk4","Mondeo Hatchback (2007)","Mondeo Hatchback (2010)","Mondeo Sedan (2007)","Mondeo Wagon (2007)"],
+    "Mondeo V":["Mondeo Mk5","Mondeo Hatchback (2014)","Mondeo Sedan (2015)","Mondeo Wagon (2015)","Mondeo Wagon (2019)"]
+  },
+  "ford/c max": {"C-Max II":["C-Max (2010)","C-Max (2014)","C-Max Mk2"]},
+  "ford/ecosport": {"EcoSport II":["EcoSport (2013)","EcoSport (2017)","EcoSport Mk2"]},
+  "ford/galaxy": {"Galaxy II":["Galaxy (2006)"],"Galaxy III":["Galaxy (2015)","Galaxy (2016)","Galaxy (2019)"]},
+  "ford/s max": {"S-Max I":["S-Max (2006)"],"S-Max II":["S-Max (2015)","S-Max (2019)"]},
+  "ford/transit custom": {
+    "Transit Custom I":["Transit Custom 2012","Transit Custom (2012)","Transit Custom (2019)","Transit Custom Mk1"],
+    "Transit Custom II":["V710","Transit Custom (2023)","Transit Custom Mk2"]
+  },
   "hyundai/i30": {"FD":["i30 (2007)"], "GD":["i30 (2012)","i30 (2015)"], "PD":["i30 (2016)","i30 (2017)","i30 (2020)","i30 (2024)"]},
   "mazda/3": {"BK":["3 (2003)"], "BL":["3 (2009)","3 (2011)"], "BM":["3 (2013)","3 (2016)"], "BP":["3 (2018)","3 (2019)"]},
   "mercedes/glc": {"X253":["GLC (2015)","GLC (2019)"], "X254":["GLC (2022)"]},

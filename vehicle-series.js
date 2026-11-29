@@ -1,4 +1,4 @@
-import {catalogueSeriesNames, seriesKey as keyForSeries, words} from "./supabase/functions/live-web-search/vehicle-fitment.mjs?v=53";
+import {catalogueSeriesNames, seriesKey as keyForSeries, words} from "./supabase/functions/live-web-search/vehicle-fitment.mjs?v=55";
 
 const $=id=>document.getElementById(id);
 
@@ -21,6 +21,10 @@ const localSeries = {
   "Trabant": {"601": "601:1964-1990", "1.1": "1.1:1990-1991"},
   "Wartburg": {"1.3": "1.3:1988-1991"},
   "Wiesmann": {"Roadster": "MF3:1993-2014"},
+  "Ford": {
+    "Focus": "Focus I:1998-2004,Focus II:2004-2011,Focus III:2011-2018,Focus IV:2018-2025",
+    "Transit Custom": "Transit Custom I:2012-2023,Transit Custom II:2023-"
+  },
   "Mercedes-Benz": {
     "S-Klasse": "W116:1972-1980,W126:1979-1991,W140:1991-1998,V140:1991-1998,W220:1998-2005,W221:2005-2013,W222:2013-2020,W223:2020-",
     "E-Klasse": "W124:1993-1995,W210:1995-2002,W211:2002-2009,W212:2009-2016,W213:2016-2023,W214:2023-",
@@ -104,6 +108,8 @@ function loadEngineRows(make, model) {
     const models = Object.entries(index[brand] || {});
     const requestedModel = words(model);
     const byName = ([name]) => {
+      // The open source puts European Focus phases under the US model name.
+      if (make === "Ford" && model === "Focus" && name === "Focus US") return true;
       const display = make === 'Mercedes-Benz' && /^(SL|SLK)$/.test(model)
         ? displayModel(make,name).replace(/-Klasse$/i,'') : displayModel(make,name);
       return words(display) === requestedModel;

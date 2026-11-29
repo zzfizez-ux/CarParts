@@ -19,6 +19,15 @@ const stores: Record<string,string> = {
   "www.hubauer-shop.de":"HUBAUER-Shop", "www.estore-central.com":"eStore Central", "www.emiauto.eu":"EmiAuto"
 };
 const articlePages: Record<string,string[]> = {
+  W7015:["https://www.atp-autoteile.de/de/product/985661-mann-filter-oelfilter","https://levoil.de/produkt/mann-filter-oelfilter-w-7015-passend-fuer-ford-fiesta-focus-c-max-kuga-mondeo-transit-connect-volvo-land-rover/","https://www.motointegrator.de/artikel/1272184-oelfilter-mann-filter-w-7015"],
+  W7008:["https://www.atp-autoteile.de/de/product/982896-mann-filter-oelfilter"],
+  W7057:["https://www.motointegrator.de/artikel/1443977-oelfilter-mann-filter-w-7057","https://www.atp-autoteile.de/de/product/3830984-mann-filter-oelfilter"],
+  W7034:["https://www.motointegrator.de/artikel/1346404-oelfilter-mann-filter-w-7034","https://levoil.de/produkt/mann-filter-oelfilter-w-7034-passend-fuer-ford-transit-transit-custom-tourneo-custom-vw-t7-transporter/"],
+  HU7032Z:["https://www.kfzparts24.de/de/i360448/mann-filter-oelfilter-hu-7032-z/1540237","https://www.autodoc.de/mann-filter/13765959","https://www.motointegrator.de/artikel/1449103-oelfilter-mann-filter-hu-7032-z"],
+  HU7162X:["https://www.atp-autoteile.de/de/product/982339-mann-filter-oelfilter","https://www.motointegrator.de/artikel/1071863-oelfilter-mann-filter-hu-7162-x"],
+  HU71151X:["https://www.motointegrator.de/artikel/1071854-oelfilter-mann-filter-hu-71151-x","https://levoil.de/produkt/mann-filter-oelfilter-hu-711-51-x-passend-fuer-peugeot-207-208-308-3008-508-citroen-c3-c4-c5-berlingo-ford-focus-mini-cooper/"],
+  HU7198X:["https://www.atp-autoteile.de/de/product/985581-mann-filter-oelfilter","https://www.motointegrator.de/artikel/1071872-oelfilter-mann-filter-hu-7198-x"],
+  CUK25007:["https://www.motointegrator.de/artikel/1266283-innenraumluftfilter-mit-aktivkohle-mann-filter-cuk-25-007","https://www.atp-autoteile.de/de/product/983537-mann-filter-filter-innenraumluft"],
   HU7020Z:[
     "https://levoil.de/produkt/mann-filter-oelfilter-hu-7020-z-passend-fuer-vw-golf-7-passat-b8-audi-a3-skoda-octavia-1-6-2-0-tdi/",
     "https://www.autodoc.de/mann-filter/7624418"
@@ -150,7 +159,8 @@ async function product(source:Page, vehicle:Vehicle, term:string, category:strin
   }
   const productNodes=nodes.filter(node=>node && [node["@type"]].flat().some(t=>t==="Product"||t==="https://schema.org/Product"));
   if (!productNodes.length) {
-    const selector=url.hostname==="www.emiauto.eu"?'[itemscope][itemtype$="/Product"]':undefined;
+    const selector=["www.emiauto.eu","www.kfzparts24.de"].includes(url.hostname)
+      ? '[itemscope][itemtype$="/Product"]' : undefined;
     const structured=microdataProduct(doc,selector) || (url.hostname==="www.estore-central.com"?estoreProduct(doc):undefined);
     if (structured) productNodes.push(structured);
   }
@@ -177,7 +187,7 @@ async function product(source:Page, vehicle:Vehicle, term:string, category:strin
   const detail=url.hostname==="www.cs-parts.de" ? doc.querySelector('[itemprop="mainEntity"] #tab-description .desc')?.cloneNode(true) : null;
   for (const lineBreak of detail?.querySelectorAll("br") || []) lineBreak.replaceWith(" ");
   const description=String(item?.description || detail?.textContent || metadata(doc,"description") || name)
-    .replace(/<[^>]*>/g," ").replace(/\s+/g," ").trim().slice(0,1400);
+    .replace(/<[^>]*>|\{oenumbers\}/gi," ").replace(/\s+/g," ").trim().slice(0,1400);
   const evidence = seriesEvidence(vehicle,identity);
   const article = source.article;
   const mechanical=isInternalEnginePart(term,category);

@@ -1,4 +1,4 @@
-import {camshaftPosition,electricDrive,hasPartNumber,isInternalEnginePart,partNumber,selectedEngineCode,seriesEvidence,transmissionConflict,words} from "./vehicle-fitment.mjs?v=53";
+import {camshaftPosition,electricDrive,hasPartNumber,isInternalEnginePart,partNumber,selectedEngineCode,seriesEvidence,transmissionConflict,words} from "./vehicle-fitment.mjs?v=55";
 import {e92Camshaft} from "./e92-camshafts.mjs?v=54";
 
 const limits = {engine:160, engine_code:16, transmission:80, oe_number:40, axle:10, side:10, equipment_code:3, camshaft_position:8};
@@ -104,6 +104,8 @@ export function assessApplication(row,vehicle,term,details={}) {
   if (selected.oe_number && !referenceMatch) conflicts.push("oe_number");
   if (seriesEvidence(vehicle,row.engine)==="conflict") conflicts.push("series");
   if (row.match!=="exact") conflicts.push("engine_unconfirmed");
+  if (words(vehicle.make)==="ford" && /\bschaltgetriebe\b/.test(words(row.engine)) &&
+      fordGearbox(details.transmission)==="auto") conflicts.push("transmission");
   const unresolved=[];
   if (selected.axle && !actual.axle) unresolved.push("axle");
   if (selected.side && !actual.side) unresolved.push("side");
@@ -160,6 +162,38 @@ function verifiedCamshaftPlan(match,vehicle,term,details,applications,preflight)
   };
 }
 
+function fordGearbox(value) {
+  const text=words(value);
+  if (/\b(automatik|automatic|[4-9]at|cvt|dct|powershift)\b/.test(text)) return "auto";
+  if (/\b(schaltgetriebe|manual|[4-9]mt)\b/.test(text)) return "manual";
+  return "";
+}
+
+function fordFilterChoices(engine,engines) {
+  const signature = value => {
+    const text=words(value);
+    return {
+      size:text.match(/\b([1-3] \d{1,2})l?\b/)?.[1],
+      family:text.match(/\b(ecoboost|ecoblue|tdci|duratec|ti vct)\b/)?.[1],
+      power:Number(text.match(/\b(\d{2,3}) (?:ps|hp)\b/)?.[1]),
+      hybrid:text.match(/\b(phev|fhev|mhev|48v)\b/)?.[1]?.replace("48v","mhev"),
+      gearbox:fordGearbox(value)
+    };
+  };
+  const selected=signature(engine);
+  const code=words(engine);
+  return engines.filter(({designation,engine_code})=>{
+    const candidate=signature(designation);
+    if (selected.gearbox==="auto" && candidate.gearbox==="manual") return false;
+    if (/^[a-z0-9]{4,8}$/.test(code) && /\d/.test(code))
+      return words(engine_code).split(" ").includes(code);
+    return selected.size && selected.size===candidate.size &&
+      (!selected.family || selected.family===candidate.family) &&
+      (!selected.power || Math.abs(selected.power-candidate.power)<=1) &&
+      (!selected.hybrid || selected.hybrid===candidate.hybrid);
+  }).map(({designation})=>({value:designation,label:designation}));
+}
+
 export function searchPlan(vehicle,term,category,details={},engines=[],applications=[],{preflight=false}={}) {
   if(requestConflicts(term,details).length)return {status:"conflict",questions:[],matched_parts:[],message:"Einbaupositionen widersprechen sich. Bitte Suchbegriff und Zusatzangaben korrigieren."};
   const reviewed=e92Camshaft(vehicle,term,category,details);
@@ -167,13 +201,19 @@ export function searchPlan(vehicle,term,category,details={},engines=[],applicati
   const selected=selectedDetails(term,details),type=words(category||term),questions=[];
   const mechanical=isInternalEnginePart(term,category);
   const engine=String(details.engine||vehicle.engine||"");
-  if (mechanical && electricDrive({...vehicle,engine})) return {status:"unsupported",questions:[],matched_parts:[],
+  if ((mechanical||type==="olfilter") && electricDrive({...vehicle,engine})) return {status:"unsupported",questions:[],matched_parts:[],
     message:"Dieses Teil gehört zu einem Verbrennungsmotor. Wähle ein Bauteil für deinen Elektroantrieb."};
+  const fordFilter=words(vehicle.make)==="ford" && ["olfilter","innenraumfilter"].includes(type);
   const ask=(key,label,help,options=[],optional=["oe_number","equipment_code","transmission","camshaft_position"].includes(key),prominent=false)=>
     questions.push({key,label,help,options,max_length:limits[key],optional,prominent});
   if (!engine) {
     ask("engine","Genaue Motorisierung / Elektro-Variante","Motorcode und Leistung stehen z. B. in Fahrzeugunterlagen. Wähle nur die tatsächlich vorhandene Variante.",
       [...new Set(engines.map(row=>row.designation))].map(value=>({value,label:value})));
+  } else if (fordFilter && !engines.some(row=>words(row.designation)===words(engine))) {
+    const options=fordFilterChoices(engine,engines);
+    if(options.length)ask("engine","Ford-Motorisierung bestätigen",
+      "Wähle die Variante mit der passenden Leistung und, falls angegeben, dem passenden Motorcode und Getriebe. Die Teilenummer brauchst du dafür nicht.",
+      options);
   } else if (mechanical && !selectedEngineCode({...vehicle,engine})) {
     ask("engine","Motorcode, falls bekannt","Ein Motorcode aus den Fahrzeugunterlagen grenzt die passenden Motorenteile ein.",[],true,true);
   }

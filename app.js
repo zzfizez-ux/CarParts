@@ -1,11 +1,11 @@
 import {understandPartQuery} from "./supabase/functions/live-web-search/part-search.mjs?v=52";
 import {bindPartSearchHints,renderQueryUnderstanding} from "./smart-search-ui.js?v=52";
-import {effectiveVehicle, searchPlan, validateSearchDetails} from "./supabase/functions/live-web-search/search-guide.mjs?v=54";
+import {effectiveVehicle, searchPlan, validateSearchDetails} from "./supabase/functions/live-web-search/search-guide.mjs?v=55";
 import {renderOfferComparison} from "./offer-comparison-ui.js?v=53.1";
 import {renderSearchGuide} from "./search-guide-ui.js?v=53";
-import "./supabase-catalog.js?v=54";
-import {availableSeries, displayModel, loadSeries, selectedSeries, seriesEngines, updateSeriesYears, years} from "./vehicle-series.js?v=53";
-import {seriesEvidence} from "./supabase/functions/live-web-search/vehicle-fitment.mjs?v=53";
+import "./supabase-catalog.js?v=55";
+import {availableSeries, displayModel, loadSeries, selectedSeries, seriesEngines, updateSeriesYears, years} from "./vehicle-series.js?v=55";
+import {seriesEvidence} from "./supabase/functions/live-web-search/vehicle-fitment.mjs?v=55";
 
 const API="https://vpic.nhtsa.dot.gov/api/vehicles";
 const CATALOG_DEMO=false;

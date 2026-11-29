@@ -263,7 +263,8 @@ Deno.serve(async (request:Request)=>{
     if (plan.requires_catalogue_match && plan.status==="needs_details") {
       return json({status:"needs_fitment_details",search_plan:plan,understanding,products:[],results:[],references:[],provider:"none"});
     }
-    const version=plan.requires_catalogue_match?"bmw-camshaft-v3":isInternalEnginePart(term,category)?"engine-offers-v2":"complete-offers-v6";
+    const version=plan.requires_catalogue_match?"bmw-camshaft-v3":words(vehicle.make)==="ford"?"ford-catalogue-v2":
+      isInternalEnginePart(term,category)?"engine-offers-v2":"complete-offers-v6";
     const key = await hashKey([version,Boolean(Deno.env.get("SERPER_API_KEY")),vehicle,term,category,details,p.literal===true]);
     return json({...await research(vehicle,term,category,key,details),understanding});
   } catch (error) {
