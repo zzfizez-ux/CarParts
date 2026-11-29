@@ -1,5 +1,5 @@
 import {camshaftPosition,electricDrive,hasPartNumber,isInternalEnginePart,partNumber,selectedEngineCode,seriesEvidence,transmissionConflict,words} from "./vehicle-fitment.mjs?v=53";
-import {e92Camshaft} from "./e92-camshafts.mjs?v=53.1";
+import {e92Camshaft} from "./e92-camshafts.mjs?v=54";
 
 const limits = {engine:160, engine_code:16, transmission:80, oe_number:40, axle:10, side:10, equipment_code:3, camshaft_position:8};
 const enums = {axle:["front","rear"], side:["left","right"], camshaft_position:["intake","exhaust"]};
@@ -151,10 +151,10 @@ function verifiedCamshaftPlan(match,vehicle,term,details,applications,preflight)
   const status=confirmed.length?"catalogue_match":!match.ready?"needs_details":preflight?"ready_to_search":"needs_source";
   const position=camshaftOptions.find(option=>option.value===match.position)?.label;
   return {status,questions,matched_parts:confirmed.map(row=>row.id),requires_catalogue_match:true,
-    message:confirmed.length ? "BMW 330i E92 · "+match.code+" · "+position+" · BMW-Teilenummer "+match.number+". Die Zuordnung gilt für deine gewählten Fahrzeugdaten und den angegebenen Motor."
+    message:confirmed.length ? "BMW "+match.model+" E92 · "+match.code+" · "+position+" · BMW-Teilenummer "+match.number+". Die Zuordnung gilt für deine gewählten Fahrzeugdaten und den angegebenen Motor."
       : match.problem==="engine_code" ? "Der Motorcode passt nicht zur ausgewählten Motorisierung oder zum Baujahr. Prüfe die Fahrzeugauswahl und den Motorcode."
-      : match.problem==="oe_number" ? "Die eingegebene Teilenummer gehört laut Katalog nicht zu dieser Kombination aus Motor und Einbauposition. Prüfe die Nummer oder ändere die Einbauposition."
-      : !match.ready ? "Für den BMW E92 330i gibt es unterschiedliche Nockenwellen. Ergänze die Angaben für den BMW-Katalogabgleich."
+      : match.problem==="oe_number" ? "Für diese Teilenummer ist die gewählte Kombination aus Motor und Einbauposition im Katalog nicht bestätigt. Prüfe die Nummer oder ändere die Einbauposition."
+      : !match.ready ? "Für den BMW E92 "+match.model+" gibt es unterschiedliche Nockenwellen. Ergänze die Angaben für den BMW-Katalogabgleich."
       : preflight ? "Die BMW-Teilenummer wird für den ausgewählten Motor und die Einbauposition mit dem Katalog abgeglichen."
       : "Für diese Angaben ist gerade kein bestätigter Katalogtreffer abrufbar. Prüfe Motorcode und Einbauposition oder versuche die Suche erneut."
   };

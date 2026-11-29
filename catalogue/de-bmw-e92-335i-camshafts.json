@@ -1,0 +1,110 @@
+[
+  {
+    "make": "BMW",
+    "model": "3er",
+    "designation": "335i 3.0 Benzin (N54)",
+    "engine_code": "N54",
+    "fuel_type": "Benzin",
+    "series_keys": [
+      "e92"
+    ],
+    "year_from": 2006,
+    "year_to": 2010,
+    "manufacturer": "BMW",
+    "part_name": "Nockenwelle Einlass",
+    "manufacturer_part_number": "11317584803",
+    "category": "Nockenwelle",
+    "fitment_notes": "BMW 335i Coupé E92 mit Serienmotor N54, einschließlich der entsprechend motorisierten Allradvariante. Einlassnockenwelle, Position 01 im BMW-Teilekatalog. Im Übergangsjahr 2010 ist der Motorcode entscheidend.",
+    "source_url": "https://www.realoem.com/bmw/enUS/showparts?diagId=11_3970&id=WB72-EUR-02-2010-E92-BMW-335i",
+    "source_type": "manufacturer_application",
+    "reviewed": true,
+    "oe_numbers": [
+      {
+        "number": "11317584803",
+        "manufacturer": "BMW",
+        "source_url": "https://www.realoem.com/bmw/enUS/showparts?diagId=11_3970&id=WB72-EUR-02-2010-E92-BMW-335i"
+      }
+    ]
+  },
+  {
+    "make": "BMW",
+    "model": "3er",
+    "designation": "335i 3.0 Benzin (N54)",
+    "engine_code": "N54",
+    "fuel_type": "Benzin",
+    "series_keys": [
+      "e92"
+    ],
+    "year_from": 2006,
+    "year_to": 2010,
+    "manufacturer": "BMW",
+    "part_name": "Nockenwelle Auslass",
+    "manufacturer_part_number": "11317584804",
+    "category": "Nockenwelle",
+    "fitment_notes": "BMW 335i Coupé E92 mit Serienmotor N54, einschließlich der entsprechend motorisierten Allradvariante. Auslassnockenwelle, Position 01 im BMW-Teilekatalog. Im Übergangsjahr 2010 ist der Motorcode entscheidend.",
+    "source_url": "https://www.realoem.com/bmw/enUS/showparts?diagId=11_3750&id=WB71-EUR---E92-BMW-335i",
+    "source_type": "manufacturer_application",
+    "reviewed": true,
+    "oe_numbers": [
+      {
+        "number": "11317584804",
+        "manufacturer": "BMW",
+        "source_url": "https://www.realoem.com/bmw/enUS/showparts?diagId=11_3750&id=WB71-EUR---E92-BMW-335i"
+      }
+    ]
+  },
+  {
+    "make": "BMW",
+    "model": "3er",
+    "designation": "335i 3.0 Benzin (N55)",
+    "engine_code": "N55",
+    "fuel_type": "Benzin",
+    "series_keys": [
+      "e92"
+    ],
+    "year_from": 2010,
+    "year_to": 2013,
+    "manufacturer": "BMW",
+    "part_name": "Nockenwelle Einlass",
+    "manufacturer_part_number": "11317576160",
+    "category": "Nockenwelle",
+    "fitment_notes": "BMW 335i Coupé E92 mit Serienmotor N55, einschließlich der entsprechend motorisierten Allradvariante. Einlassnockenwelle, Position 01 im BMW-Teilekatalog. Im Übergangsjahr 2010 ist der Motorcode entscheidend.",
+    "source_url": "https://www.hubauer-shop.de/de/einlassnockenwelle-11317576160.html",
+    "source_type": "manufacturer_application",
+    "reviewed": true,
+    "oe_numbers": [
+      {
+        "number": "11317576160",
+        "manufacturer": "BMW",
+        "source_url": "https://www.hubauer-shop.de/de/einlassnockenwelle-11317576160.html"
+      }
+    ]
+  },
+  {
+    "make": "BMW",
+    "model": "3er",
+    "designation": "335i 3.0 Benzin (N55)",
+    "engine_code": "N55",
+    "fuel_type": "Benzin",
+    "series_keys": [
+      "e92"
+    ],
+    "year_from": 2010,
+    "year_to": 2013,
+    "manufacturer": "BMW",
+    "part_name": "Nockenwelle Auslass",
+    "manufacturer_part_number": "11317576161",
+    "category": "Nockenwelle",
+    "fitment_notes": "BMW 335i Coupé E92 mit Serienmotor N55, einschließlich der entsprechend motorisierten Allradvariante. Auslassnockenwelle, Position 01 im BMW-Teilekatalog. Im Übergangsjahr 2010 ist der Motorcode entscheidend.",
+    "source_url": "https://www.hubauer-shop.de/de/auslassnockenwelle-11317576161.html",
+    "source_type": "manufacturer_application",
+    "reviewed": true,
+    "oe_numbers": [
+      {
+        "number": "11317576161",
+        "manufacturer": "BMW",
+        "source_url": "https://www.hubauer-shop.de/de/auslassnockenwelle-11317576161.html"
+      }
+    ]
+  }
+]

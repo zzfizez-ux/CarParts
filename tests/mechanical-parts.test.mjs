@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {parseHTML} from "linkedom";
 import {understandPartQuery} from "../supabase/functions/live-web-search/part-search.mjs";
 import {shoppingProducts,shoppingQuery} from "../supabase/functions/live-web-search/shopping-products.mjs";
-import {microdataProduct} from "../supabase/functions/live-web-search/merchant-product.mjs";
+import {matchesCamshaftProduct,microdataProduct} from "../supabase/functions/live-web-search/merchant-product.mjs";
 import {searchPlan,searchTerm,validateSearchDetails} from "../supabase/functions/live-web-search/search-guide.mjs";
 
 const golf={make:"Volkswagen",model:"Golf",year:2015,series:"Golf VII",engine:"Golf VII 2.0 TDI 150 PS (CRBC) – mit Wassersensor"};
@@ -58,4 +58,23 @@ test("microdata reads the main product's offer without pulling in related prices
  assert.equal(data.mpn,"04L103044AE");
  assert.equal(data.image,"https://parts.example/main.jpg");
  assert.deepEqual(data.offers.map(offer=>[offer.price,offer.priceCurrency]),[["1590.00","EUR"]]);
+});
+
+test("a confirmed camshaft offer uses the displayed EUR price and exact maker, number and position",()=>{
+ const {document}=parseHTML(`<main itemscope itemtype="https://schema.org/Product">
+  <h1 itemprop="name">Original BMW Einlassnockenwelle (11317576160)</h1>
+  <meta itemprop="mpn" content="11317576160">
+  <link itemprop="itemCondition" href="https://schema.org/NewCondition">
+  <div itemprop="brand"><meta itemprop="name" content="BMW"></div>
+  <p itemprop="offers" itemscope itemtype="https://schema.org/Offer">
+   <span itemprop="price" content="1188.3816">1 188,38 €</span><meta itemprop="priceCurrency" content="EUR">
+  </p></main>`);
+ const item=microdataProduct(document,'[itemscope][itemtype$="/Product"]');
+ const article={manufacturer:"BMW",manufacturer_part_number:"11317576160",camshaft_position:"intake"};
+ assert.equal(item.offers[0].price,1188.38);
+ assert.equal(item.itemCondition,"https://schema.org/NewCondition");
+ assert.equal(matchesCamshaftProduct(item,article),true);
+ assert.equal(matchesCamshaftProduct({...item,brand:"Andere Marke"},article),false);
+ assert.equal(matchesCamshaftProduct({...item,mpn:"11317576161"},article),false);
+ assert.equal(matchesCamshaftProduct({...item,name:item.name.replace("Einlass","Auslass")},article),false);
 });

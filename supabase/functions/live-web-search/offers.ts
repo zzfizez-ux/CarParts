@@ -1,8 +1,8 @@
 import {requestedProduct} from "./product-kind.mjs";
 import {money, offerFacts} from "./offer-facts.mjs";
 import {parseHTML} from "npm:linkedom@0.18.12";
-import {estoreProduct,microdataProduct} from "./merchant-product.mjs";
-import {camshaftPosition,hasPartNumber,isInternalEnginePart,matchesPartText,matchesPosition,matchesSelectedEngine,mechanicalEngineConflict,partNumber,selectedEngineCode,seriesEvidence,variantConflict,words} from "./vehicle-fitment.mjs";
+import {estoreProduct,matchesCamshaftProduct,microdataProduct} from "./merchant-product.mjs";
+import {hasPartNumber,isInternalEnginePart,matchesPartText,matchesPosition,matchesSelectedEngine,mechanicalEngineConflict,partNumber,selectedEngineCode,seriesEvidence,variantConflict,words} from "./vehicle-fitment.mjs";
 
 const frankfurt = "shop.autoersatzteile-frankfurt.de";
 const kunzmann = "www.kunzmann.de";
@@ -16,7 +16,7 @@ const stores: Record<string,string> = {
   "www.x1-autoteile.de":"X1 Autoteile", "autoteile-bielefeld.com":"Autoteile Bielefeld",
   "www.pkwteile.de":"PKWteile", "www.mister-auto.de":"Mister-Auto", "www.daparto.de":"Daparto",
   "www.cs-parts.de":"CS-Parts", "www.baum-bmwshop24.de":"Baum BMWshop24",
-  "www.hubauer-shop.de":"HUBAUER-Shop", "www.estore-central.com":"eStore Central"
+  "www.hubauer-shop.de":"HUBAUER-Shop", "www.estore-central.com":"eStore Central", "www.emiauto.eu":"EmiAuto"
 };
 const articlePages: Record<string,string[]> = {
   HU7020Z:[
@@ -30,7 +30,14 @@ const articlePages: Record<string,string[]> = {
   "11317563663":["https://www.baum-bmwshop24.de/p/bmw-einlassnockenwelle-11317563663","https://www.hubauer-shop.de/de/einlassnockenwelle-11317563663.html","https://www.estore-central.com/part/11317563663/"],
   "11317563665":["https://www.baum-bmwshop24.de/p/bmw-auslassnockenwelle-11317563665","https://www.estore-central.com/part/11317563665/"],
   "11317567641":["https://www.hubauer-shop.de/de/einlassnockenwelle-11317567641.html","https://www.estore-central.com/part/11317567641/"],
-  "11317567642":["https://www.baum-bmwshop24.de/p/bmw-auslassnockenwelle-11317567642","https://www.hubauer-shop.de/de/auslassnockenwelle-11317567642.html","https://www.estore-central.com/part/11317567642/"]
+  "11317567642":["https://www.baum-bmwshop24.de/p/bmw-auslassnockenwelle-11317567642","https://www.hubauer-shop.de/de/auslassnockenwelle-11317567642.html","https://www.estore-central.com/part/11317567642/"],
+  "11317584803":["https://www.hubauer-shop.de/de/einlassnockenwelle-11317584803.html","https://www.estore-central.com/part/11317584803/"],
+  "11317584804":["https://www.baum-bmwshop24.de/p/bmw-auslassnockenwelle-11317584804","https://www.hubauer-shop.de/de/auslassnockenwelle-11317584804.html","https://www.estore-central.com/part/11317584804/"],
+  "11317576160":[
+    "https://www.emiauto.eu/de/motor-mechanik/84872-genuine-bmw-inlet-camshaft-11317576160.html",
+    "https://www.hubauer-shop.de/de/einlassnockenwelle-11317576160.html","https://www.estore-central.com/part/11317576160/"
+  ],
+  "11317576161":["https://www.hubauer-shop.de/de/auslassnockenwelle-11317576161.html","https://www.estore-central.com/part/11317576161/"]
 };
 const s63Discs = [
   "https://"+frankfurt+"/BREMBO-Bremsscheibe-VORNE-MERCEDES-BENZ-S-KLASSE-W222-A217-C217-AMG",
@@ -143,7 +150,8 @@ async function product(source:Page, vehicle:Vehicle, term:string, category:strin
   }
   const productNodes=nodes.filter(node=>node && [node["@type"]].flat().some(t=>t==="Product"||t==="https://schema.org/Product"));
   if (!productNodes.length) {
-    const structured=microdataProduct(doc) || (url.hostname==="www.estore-central.com"?estoreProduct(doc):undefined);
+    const selector=url.hostname==="www.emiauto.eu"?'[itemscope][itemtype$="/Product"]':undefined;
+    const structured=microdataProduct(doc,selector) || (url.hostname==="www.estore-central.com"?estoreProduct(doc):undefined);
     if (structured) productNodes.push(structured);
   }
   const item=source.article
@@ -183,11 +191,7 @@ async function product(source:Page, vehicle:Vehicle, term:string, category:strin
     const brand = words(article.manufacturer);
     const listedBrand = words(typeof item?.brand==="string" ? item.brand : item?.brand?.name);
     if (!(words(name).includes(brand) || listedBrand===brand)) return null;
-    if (article.camshaft_position && (!item || camshaftPosition(name)!==article.camshaft_position ||
-        !hasPartNumber([item.name,item.mpn,item.sku].join(" "),article.manufacturer_part_number) ||
-        !/\b(nockenwelle|[a-z]+nockenwelle|camshaft)\b/.test(words(name)) ||
-        /\b(passend fur|geeignet fur|ersatz fur|compatible with|exzenterwelle|eccentric shaft)\b/.test(words(name)) ||
-        (listedBrand!==brand && !new RegExp("^(?:original )?"+brand+"\\b").test(words(name))))) return null;
+    if (article.camshaft_position && !matchesCamshaftProduct(item,article)) return null;
   } else if (source.reviewed222) {
     if (!/\b(w222|v222)\b/.test(words(identity))) return null;
   } else if (source.expectedSku) {
