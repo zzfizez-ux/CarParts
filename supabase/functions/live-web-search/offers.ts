@@ -53,7 +53,6 @@ const articlePages: Record<string,string[]> = {
 };
 const sciroccoRExhaust=[
   "https://www.aze-tuning.de/Fox-Duplex-Auspuff-Sportauspuff-fuer-VW-Scirocco-R-13-III-2.0l-R-188-195-206kW/VW033095-347",
-  "https://dein-sportauspuff.de/fox-edelstahl-duplex-sportauspuff-vw-scirocco-r-typ-13-je-115x85mm-oval-eingerollt-abgeschraegt-ohne-absorber.html",
   "https://sportauspuff-guenstiger.de/vw-scirocco-r-typ-13-fox-duplex-sportauspuff-vw033095-347"
 ].map(url=>({url,reviewedExhaust:"VW033095-347"}));
 function sciroccoRPages(vehicle:Vehicle,term:string,category:string):Page[] {
@@ -180,14 +179,15 @@ async function product(source:Page, vehicle:Vehicle, term:string, category:strin
     } catch { /* Other metadata on the page may still contain the product. */ }
   }
   const productNodes=nodes.filter(node=>node && [node["@type"]].flat().some(t=>t==="Product"||t==="https://schema.org/Product"));
-  if (!productNodes.length) {
+  if (!productNodes.length || source.reviewedExhaust) {
     const selector=["www.emiauto.eu","www.kfzparts24.de","www.aze-tuning.de","dein-sportauspuff.de","sportauspuff-guenstiger.de","wojstoperformance.de"].includes(url.hostname)
       ? '[itemscope][itemtype$="/Product"]' : undefined;
     const structured=microdataProduct(doc,selector) || (url.hostname==="www.estore-central.com"?estoreProduct(doc):undefined);
     if (structured) productNodes.push(structured);
   }
-  const item=source.article
-    ? productNodes.find(node=>hasPartNumber([node.name,node.mpn,node.sku].join(" "),source.article!.manufacturer_part_number))
+  const requiredNumber=source.article?.manufacturer_part_number||source.reviewedExhaust;
+  const item=requiredNumber
+    ? productNodes.find(node=>hasPartNumber([node.name,node.mpn,node.sku].join(" "),requiredNumber))
     : productNodes.length===1 ? productNodes[0] : productNodes.find(node=>httpsUrl(node.url)?.href===url.href);
   if(item?.url && httpsUrl(item.url,url.href)?.href!==url.href && !source.article)throw new Error("product_metadata");
   const pageOffers=[item?.offers].flat().filter(value=>value && typeof value==="object");
