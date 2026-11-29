@@ -10,12 +10,8 @@ export function shoppingQuery(vehicle,term,applications=[],details={}){
  if(reference)return [term,reference,vehicle.make,vehicle.model,details.transmission].filter(Boolean).join(" ");
  const series=String(vehicle.series||vehicle.model||"");
  if (batterySearch(term)) {
-  const model=words(series).startsWith(words(vehicle.model))?"":vehicle.model;
   const {technology,capacity,voltage}=batteryCriteria(term,details);
-  const auxiliary=electricDrive(vehicle) || voltage && voltage!=="12";
-  const part=auxiliary?"Niedervolt Zusatzbatterie":"Starterbatterie Autobatterie";
-  return [part,voltage?voltage+"V":auxiliary?"":"12V",vehicle.make,model,series,vehicle.year,
-   technology?.toUpperCase(),capacity&&capacity+"Ah"].filter(Boolean).join(" ");
+  if(electricDrive(vehicle)||technology||capacity||voltage)return batteryMarketQuery(vehicle,term,details);
  }
  const label=String(vehicle.engine||"").split(/\s+[–—]\s+|\s+-\s+/)[0].replace(series,"").trim();
  const mechanical=isInternalEnginePart(term);
@@ -25,6 +21,15 @@ export function shoppingQuery(vehicle,term,applications=[],details={}){
   return [term,vehicle.make,model,series,engine,String(vehicle.year||"")].filter(Boolean).join(" ");
  }
  return [term,vehicle.make,series,engine,details.transmission].filter(Boolean).join(" ");
+}
+export function batteryMarketQuery(vehicle,term,details={}) {
+ const series=String(vehicle.series||vehicle.model||"");
+ const model=words(series).startsWith(words(vehicle.model))?"":vehicle.model;
+ const {technology,capacity,voltage}=batteryCriteria(term,details);
+ const auxiliary=electricDrive(vehicle) || voltage && voltage!=="12";
+ const part=auxiliary?"Niedervolt Zusatzbatterie":"Starterbatterie Autobatterie";
+ return [part,voltage?voltage+"V":auxiliary?"":"12V",vehicle.make,model,series,vehicle.year,
+  technology?.toUpperCase(),capacity&&capacity+"Ah"].filter(Boolean).join(" ");
 }
 export function shoppingPrice(raw){
  if(typeof raw!=="string"||!/(€|\bEUR\b)/i.test(raw)||/ab |from |\/|monat|month|rate|–|—/i.test(raw))return null;
