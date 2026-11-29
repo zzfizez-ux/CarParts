@@ -1,4 +1,4 @@
-import {partAliases} from "./part-search.mjs?v=52";
+import {partAliases} from "./part-search.mjs?v=58";
 export function words(value) {
   return String(value ?? "").normalize("NFKD").toLowerCase().replace(/\p{M}/gu, "")
     .replace(/ß/g, "ss").replace(/[^a-z0-9]+/g, " ").trim();
@@ -70,6 +70,14 @@ const catalogueSeries = {
   "smart/forfour": {"453":["forfour (2014)","forfour (2019)"]},
   "renault/clio": {"Clio III":["Clio 3","Clio (2005)","Clio (2009)"], "Clio IV":["Clio 4","Clio (2012)","Clio (2016)"], "Clio V":["Clio 5","Clio (2019)","Clio (2023)"]},
   "toyota/yaris": {"Yaris II":["XP90"], "Yaris III":["Yaris 3","XP130","Yaris (2011)","Yaris (2014)","Yaris (2017)"], "Yaris IV":["XP210","Yaris (2020)"]},
+  "volkswagen/scirocco": {
+    "Scirocco I":["Scirocco Mk1","Scirocco (1977)","Scirocco 1"],
+    "Scirocco II":["Scirocco Mk2","Scirocco (1981)","Scirocco 2"],
+    "Scirocco III":["Scirocco Mk3","Scirocco 3","Scirocco (2008)","Scirocco (2014)","Scirocco R (2009)","Scirocco R (2014)","Scirocco R","Typ 13"]
+  },
+  "volkswagen/scirocco r": {
+    "Scirocco R":["Scirocco R (2009)","Scirocco R (2014)","Scirocco III R"]
+  },
   "volkswagen/golf": {
     "Golf I":["Golf 1","Golf Mk1"], "Golf II":["Golf 2","Golf Mk2"], "Golf III":["Golf 3","Golf Mk3"],
     "Golf IV":["Golf 4","Golf Mk4"], "Golf V":["Golf 5","Golf Mk5"],

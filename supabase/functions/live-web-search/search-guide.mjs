@@ -1,5 +1,5 @@
-import {batterySearch,batterySpecifications,requestedProduct} from "./product-kind.mjs?v=57";
-import {camshaftPosition,electricDrive,hasPartNumber,isInternalEnginePart,partNumber,selectedEngineCode,seriesEvidence,transmissionConflict,words} from "./vehicle-fitment.mjs?v=57";
+import {batterySearch,batterySpecifications,requestedProduct} from "./product-kind.mjs?v=58";
+import {camshaftPosition,electricDrive,hasPartNumber,isInternalEnginePart,partNumber,selectedEngineCode,seriesEvidence,transmissionConflict,words} from "./vehicle-fitment.mjs?v=58";
 import {e92Camshaft} from "./e92-camshafts.mjs?v=54";
 
 const limits = {battery_technology:3, battery_capacity:3, engine:160, engine_code:16, transmission:80, oe_number:40, axle:10, side:10, equipment_code:3, camshaft_position:8};
@@ -209,7 +209,8 @@ export function searchPlan(vehicle,term,category,details={},engines=[],applicati
   const fordFilter=words(vehicle.make)==="ford" && ["olfilter","innenraumfilter"].includes(type);
   const ask=(key,label,help,options=[],optional=["oe_number","equipment_code","transmission","camshaft_position"].includes(key),prominent=false)=>
     questions.push({key,label,help,options,max_length:limits[key],optional,prominent});
-  if (!engine && !battery) {
+  const namedSciroccoR=words(vehicle.make)==="volkswagen" && /\bscirocco r\b/.test(words(vehicle.model+" "+vehicle.series));
+  if (!engine && !battery && !(namedSciroccoR&&type==="auspuff")) {
     ask("engine","Genaue Motorisierung / Elektro-Variante","Motorcode und Leistung stehen z. B. in Fahrzeugunterlagen. Wähle nur die tatsächlich vorhandene Variante.",
       [...new Set(engines.map(row=>row.designation))].map(value=>({value,label:value})));
   } else if (fordFilter && !engines.some(row=>words(row.designation)===words(engine))) {

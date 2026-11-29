@@ -1,4 +1,4 @@
-import {catalogueSeriesNames, seriesKey as keyForSeries, words} from "./supabase/functions/live-web-search/vehicle-fitment.mjs?v=57";
+import {catalogueSeriesNames, seriesKey as keyForSeries, words} from "./supabase/functions/live-web-search/vehicle-fitment.mjs?v=58";
 
 const $=id=>document.getElementById(id);
 
@@ -40,6 +40,24 @@ const localSeries = {
     "7er": "E23:1977-1986,E32:1986-1994,E38:1994-2001,E65:2001-2008,F01:2008-2015,G11:2015-2022,G70:2022-"
   },
   "Volkswagen": {
+    // Bauzeiten: Volkswagen Classic und VW Newsroom, europäische Modellvarianten.
+    "Scirocco": "Scirocco I:1974-1980,Scirocco II:1981-1992,Scirocco (2008):2008-2014,Scirocco (2014):2014-2017",
+    "Scirocco R": "Scirocco R (2009):2009-2014,Scirocco R (2014):2014-2017",
+    "Bora": "Bora:1998-2005",
+    "Corrado": "Corrado:1988-1995",
+    "Derby": "Derby:1977-1984",
+    "Santana": "Santana:1981-1984",
+    "Iltis": "Typ 183:1978-1988",
+    "K 70": "K 70:1970-1975",
+    "411": "Typ 411:1968-1972",
+    "412": "Typ 412:1972-1974",
+    "Typ 3 1500/1600": "Typ 3:1961-1973",
+    "Typ 147 Fridolin": "Typ 147:1964-1974",
+    "Typ 181 Kurierwagen": "Typ 181:1969-1980",
+    "VW-Porsche 914": "Typ 914:1969-1975",
+    "Käfer": "1100:1945-1953,1200 / 1200 L:1954-1985,1300:1965-1973,1500:1966-1970,1302:1970-1972,1303:1972-1975,1600 / 1600i:1970-2003",
+    "Käfer Cabriolet": "Typ 15:1949-1980",
+    "Karmann Ghia": "Typ 14 Coupé:1955-1974,Typ 14 Cabriolet:1957-1974,Typ 34 Coupé:1961-1969",
     "Golf": "Golf I:1974-1983,Golf II:1983-1992,Golf III:1991-1997,Golf IV:1997-2003,Golf V:2003-2008,Golf VI:2008-2012,Golf VII:2012-2020,Golf VIII:2019-"
   }
 };
@@ -119,6 +137,8 @@ function loadEngineRows(make, model) {
 }
 
 function enginePhaseMatches(make, model, code, name, start) {
+  if (code===name) return true;
+  if (make==="Volkswagen" && model==="Scirocco" && /^Scirocco \(20/.test(code)) return false;
   if (keyForSeries(make,model,code) === keyForSeries(make,model,name)) return true;
   const label = words(name);
   if (make === 'BMW' && Object.hasOwn(bmwPhases,code)) {
@@ -151,6 +171,10 @@ export async function seriesEngines(make, model, code, year) {
     const drives = ['Hinterradantrieb', 'Maximale Reichweite Allradantrieb'];
     if (year>=2024) drives.push('Maximale Reichweite Hinterradantrieb','Performance Allradantrieb');
     return drives.map(label=>label+' – Elektro');
+  }
+  if (make === "Volkswagen" && model === "Scirocco R") {
+    const phase=knownSeries(make,model).find(row=>row.name===code && year>=row.start && year<=row.end);
+    if (phase) return [phase.start===2009 ? "R 2.0 TSI 265 PS (195 kW)" : "R 2.0 TSI 280 PS (206 kW)"];
   }
   const source = await loadEngineRows(make,model).catch(()=>[]);
   const labels = source.filter(([name,start,end]) => year>=start && (!end || year<=end) &&

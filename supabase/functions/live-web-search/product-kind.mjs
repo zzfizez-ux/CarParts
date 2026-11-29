@@ -35,6 +35,8 @@ export function requestedProduct(name,term,category=""){
   if(!/\b(?:starterbatterie|autobatterie|auxiliary battery|car battery|[a-z]*zusatzbatterie|niedervoltbatterie|bordnetzbatterie)\b/.test(title) &&
      !(/\b(?:batterie|akku|battery)\b/.test(title)&&/\b(?:(?:12|16|24|48)\s*v|\d{2,3}\s*ah|agm|efb|start stopp)\b/.test(title)))return false;
  }
+ if (/^auspuff\b/.test(query) &&
+     /\b(?:klappensteuerung|ersatzrohr|kat ersatz|decat|racing|race|ohne zulassung|ohne strassenzulassung|attrappe)\b/.test(title)) return false;
  const controller=/steuergerat|steuerung|mechatronik|control unit|inverter/.test(query);
  if (/getriebesteuergerat|transmission control/.test(query) && !/verteiler|transfer/.test(query) && /\b(verteilergetriebe|transfer case|gws|gangwahlhebel|schaltkulisse)\b/.test(title)) return false;
  if(controller && !/steck|dicht|reparatur|werkzeug|socket|connector|seal|repair|tool/.test(query)){

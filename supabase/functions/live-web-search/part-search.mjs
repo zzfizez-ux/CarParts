@@ -82,7 +82,7 @@ Turbolader|Turbo;Abgasturbolader;turbocharger
 AGR-Ventil|AGR Ventil;Abgasrückführungsventil;EGR valve
 Katalysator|Kat;catalytic converter
 Partikelfilter|Dieselpartikelfilter;DPF;Rußpartikelfilter;diesel particulate filter
-Auspuff|Abgasanlage;Endschalldämpfer;exhaust
+Auspuff|Abgasanlage;Sportauspuff;Sportauspuffanlage;Auspuffanlage;Endschalldämpfer;Schalldämpfer;exhaust;cat back
 Einspritzdüsen|Einspritzdüse;Injektor;Injektoren;fuel injector
 Drosselklappe|Drosselklappenstutzen;throttle body
 Nockenwelle|Nockenwellen;Knockenwelle;Nokkenwelle;Nocken Welle;Nockenwellenmodul;Nockenwellen Satz;Nockenwellensatz;camshaft;camshafts;camshaft module;camshaft kit

@@ -16,6 +16,8 @@ const stores: Record<string,string> = {
   "www.x1-autoteile.de":"X1 Autoteile", "autoteile-bielefeld.com":"Autoteile Bielefeld",
   "www.pkwteile.de":"PKWteile", "www.mister-auto.de":"Mister-Auto", "www.daparto.de":"Daparto",
   "www.cs-parts.de":"CS-Parts", "www.baum-bmwshop24.de":"Baum BMWshop24",
+  "www.aze-tuning.de":"AZE Tuning", "dein-sportauspuff.de":"Dein-Sportauspuff",
+  "sportauspuff-guenstiger.de":"Sportauspuff Günstiger", "wojstoperformance.de":"Wojsto Performance",
   "www.hubauer-shop.de":"HUBAUER-Shop", "www.estore-central.com":"eStore Central", "www.emiauto.eu":"EmiAuto"
 };
 const articlePages: Record<string,string[]> = {
@@ -49,6 +51,25 @@ const articlePages: Record<string,string[]> = {
   ],
   "11317576161":["https://www.hubauer-shop.de/de/auslassnockenwelle-11317576161.html","https://www.estore-central.com/part/11317576161/"]
 };
+const sciroccoRExhaust=[
+  "https://www.aze-tuning.de/Fox-Duplex-Auspuff-Sportauspuff-fuer-VW-Scirocco-R-13-III-2.0l-R-188-195-206kW/VW033095-347",
+  "https://dein-sportauspuff.de/fox-edelstahl-duplex-sportauspuff-vw-scirocco-r-typ-13-je-115x85mm-oval-eingerollt-abgeschraegt-ohne-absorber.html",
+  "https://sportauspuff-guenstiger.de/vw-scirocco-r-typ-13-fox-duplex-sportauspuff-vw033095-347"
+].map(url=>({url,reviewedExhaust:"VW033095-347"}));
+function sciroccoRPages(vehicle:Vehicle,term:string,category:string):Page[] {
+  if(words(vehicle.make)!=="volkswagen" || !/^scirocco(?: r)?$/.test(words(vehicle.model)) ||
+     words(category||term)!=="auspuff" || vehicle.year<2009 || vehicle.year>2017) return [];
+  const engine=words(vehicle.engine);
+  const r=/\bscirocco r\b/.test(words(vehicle.model+" "+vehicle.series));
+  const power=/\b(?:265|280) (?:ps|hp)\b|\b(?:195|206) kw\b/.test(engine);
+  const series=words(vehicle.series);
+  if(!r && (!power || !/\bscirocco (?:iii|3|2008|2014)\b|^typ 13$/.test(series))) return [];
+  if(engine && (!power || /\btdi\b/.test(engine))) return [];
+  if (vehicle.year<2014 && /\b(?:280 (?:ps|hp)|206 kw)\b/.test(engine)) return [];
+  return vehicle.year<=2016 && !/\bendschalldampfer\b/.test(words(term))
+    ? [...sciroccoRExhaust,{url:"https://wojstoperformance.de/Milltek-Sportauspuff-ab-Kat-passend-fuer-VW-Scirocco-R-ECE-76-mm-Endrohre-2x-100-mm-poliert/SSXVW159",reviewedExhaust:"SSXVW159"}]
+    : sciroccoRExhaust;
+}
 const s63Discs = [
   "https://"+frankfurt+"/BREMBO-Bremsscheibe-VORNE-MERCEDES-BENZ-S-KLASSE-W222-A217-C217-AMG",
   "https://"+kunzmann+"/shop/de-de/p/s63-s65-amg-bremsscheiben-satz-vorne-s-klasse-w222-original-mercedes-benz-33967.htm"
@@ -60,7 +81,7 @@ export type Article = {
   source_url:string; urls:string[];
   camshaft_position?:string;
 };
-type Page = {url:string; article?:Article; reviewed222?:boolean; context?:string; expectedSku?:string};
+type Page = {reviewedExhaust?: string; url:string; article?:Article; reviewed222?:boolean; context?:string; expectedSku?:string};
 type SourceFailure = {merchant:string; reason:string};
 type Product = {
   name:string; price:number|null; currency:string; image:string; url:string; merchant:string;
@@ -160,7 +181,7 @@ async function product(source:Page, vehicle:Vehicle, term:string, category:strin
   }
   const productNodes=nodes.filter(node=>node && [node["@type"]].flat().some(t=>t==="Product"||t==="https://schema.org/Product"));
   if (!productNodes.length) {
-    const selector=["www.emiauto.eu","www.kfzparts24.de"].includes(url.hostname)
+    const selector=["www.emiauto.eu","www.kfzparts24.de","www.aze-tuning.de","dein-sportauspuff.de","sportauspuff-guenstiger.de","wojstoperformance.de"].includes(url.hostname)
       ? '[itemscope][itemtype$="/Product"]' : undefined;
     const structured=microdataProduct(doc,selector) || (url.hostname==="www.estore-central.com"?estoreProduct(doc):undefined);
     if (structured) productNodes.push(structured);
@@ -203,6 +224,10 @@ async function product(source:Page, vehicle:Vehicle, term:string, category:strin
     const listedBrand = words(typeof item?.brand==="string" ? item.brand : item?.brand?.name);
     if (!(words(name).includes(brand) || listedBrand===brand)) return null;
     if (article.camshaft_position && !matchesCamshaftProduct(item,article)) return null;
+  } else if (source.reviewedExhaust) {
+    const brand=source.reviewedExhaust==="SSXVW159"?"milltek":"fox";
+    if(!hasPartNumber(identity,source.reviewedExhaust) || !words(name).split(" ").includes(brand) ||
+       !/\bscirocco r\b/.test(words(name)) || !matchesPartText(name,term,category))return null;
   } else if (source.reviewed222) {
     if (!/\b(w222|v222)\b/.test(words(identity))) return null;
   } else if (source.expectedSku) {
@@ -214,7 +239,9 @@ async function product(source:Page, vehicle:Vehicle, term:string, category:strin
     // These remain unconfirmed merchant candidates, including safety-relevant parts.
   }
 
-  const condition = article?.condition || (source.reviewed222
+  const condition = article?.condition || (source.reviewedExhaust
+    ? "Händlerzuordnung für Scirocco R Typ 13 mit R-Heck. Fahrzeuganwendung und Genehmigung beim Händler abgleichen."
+    : source.reviewed222
     ? "Händlerzuordnung für die Vorderachse der Baureihe 222. Bremssystem und OE-Nummer am Fahrzeug abgleichen."
     : engineListed ? "Der Händler führt deinen Motorcode auf. Einbaulage und Ausführung vor der Bestellung beim Händler abgleichen."
     : "Fahrzeuganwendung beim Händler prüfen. Motor, Ausstattung und OE-Nummer am Fahrzeug abgleichen.");
@@ -224,7 +251,7 @@ async function product(source:Page, vehicle:Vehicle, term:string, category:strin
     manufacturer:(article?.manufacturer || (typeof item?.brand==="string"?item.brand:item?.brand?.name) || "").slice(0,120),
     facts:offerFacts(item,offer),metadata_status:price!==null&&photo?"complete":price!==null?"price_only":photo?"image_only":"identity_only", url:url.href, merchant:stores[url.hostname],
     part_id:article?.part_id,
-    sku:(article?.manufacturer_part_number || sku).slice(0,90), condition,
+    sku:(article?.manufacturer_part_number || source.reviewedExhaust || sku).slice(0,90), condition,
     source_url:article?.source_url||"", evidence:article ? "manufacturer" : "merchant", engine_listed:engineListed,
     observed_at:new Date().toISOString()
   };
@@ -286,7 +313,7 @@ function recordFailure(failures:SourceFailure[], url:string, error:unknown) {
 
 export async function searchOffers(vehicle:Vehicle, term:string, category:string, articles:Article[]) {
   const pages:Page[] = is222Search(vehicle,term,category) ? s63Discs.map(url=>({url,reviewed222:true}))
-    : reviewedMechanicalPages(vehicle,term,category);
+    : [...sciroccoRPages(vehicle,term,category),...reviewedMechanicalPages(vehicle,term,category)];
   const failures:SourceFailure[] = [];
   for (const article of articles.slice(0,3)) {
     for (const url of [...article.urls, ...(articlePages[partNumber(article.manufacturer_part_number)]||[])]) {

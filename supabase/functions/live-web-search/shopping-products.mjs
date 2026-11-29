@@ -13,6 +13,11 @@ export function shoppingQuery(vehicle,term,applications=[],details={}){
   const {technology,capacity,voltage}=batteryCriteria(term,details);
   if(electricDrive(vehicle)||technology||capacity||voltage)return batteryMarketQuery(vehicle,term,details);
  }
+ if (words(term)==="auspuff") {
+  const model=words(series).startsWith(words(vehicle.model))?"":vehicle.model;
+  const engine=String(vehicle.engine||"").replace(/\b[4-9](?:mt|at)\b|\b(?:fwd|awd|rwd)\b/gi,"").trim();
+  return ["Auspuff Endschalldämpfer",vehicle.make,model,series,vehicle.year,engine].filter(Boolean).join(" ").replace(/\s+/g," ");
+ }
  const label=String(vehicle.engine||"").split(/\s+[–—]\s+|\s+-\s+/)[0].replace(series,"").trim();
  const mechanical=isInternalEnginePart(term);
  const engine=mechanical?selectedEngineCode(vehicle)||label:label.split(/\s+/).slice(0,2).join(" ");

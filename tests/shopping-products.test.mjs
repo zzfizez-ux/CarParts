@@ -81,3 +81,15 @@ test("market discovery also accepts generic products for other plain component s
  assert.equal(hits[0].general_candidate,true);
  assert.deepEqual(shoppingProducts([candidate],vehicle,"Scheibenwischer","Scheibenwischer",[],{oe_number:"12345678"}),[]);
 });
+
+test("Scirocco R exhaust search keeps model, year and power in the Shopping query",async()=>{
+ const {shoppingQuery}=await import("../supabase/functions/live-web-search/shopping-products.mjs");
+ const {understandPartQuery}=await import("../supabase/functions/live-web-search/part-search.mjs");
+ const car={make:"Volkswagen",model:"Scirocco R",series:"Scirocco R (2009)",year:2009,engine:"R 2.0 TSI 265 PS"};
+ const query=shoppingQuery(car,"Auspuff");
+ assert.match(query,/Endschalldämpfer Volkswagen Scirocco R/);
+ assert.match(query,/265 PS/);
+ assert.equal(understandPartQuery("Sportauspuff").category,"Auspuff");
+ assert.equal(requestedProduct("Klappensteuerung für VW Scirocco R Auspuff","Auspuff"),false);
+ assert.equal(requestedProduct("FOX Sportauspuff für VW Scirocco R","Auspuff"),true);
+});

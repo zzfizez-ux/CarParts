@@ -1,4 +1,4 @@
-import {understandPartQuery,suggestPartQueries} from "./supabase/functions/live-web-search/part-search.mjs?v=52";
+import {understandPartQuery,suggestPartQueries} from "./supabase/functions/live-web-search/part-search.mjs?v=58";
 const node=(tag,className,text)=>{const el=document.createElement(tag);if(className)el.className=className;if(text!==undefined)el.textContent=text;return el;};
 function chooseButton(item,onChoose,compact){
  const button=node("button","smart-search-choice");button.type="button";

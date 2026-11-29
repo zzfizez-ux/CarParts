@@ -1,6 +1,6 @@
 // Curated, recognizable model lines. No unfiltered manufacturer API dumping.
 window.CARPARTS_POPULAR_MODELS={
-  "Volkswagen": "Golf,Polo,Passat,Tiguan,T-Roc,T-Cross,Touareg,Arteon,ID.3,ID.4,ID.5,ID.7,Up!,Touran,Sharan,Caddy,Transporter,Multivan,Amarok,Beetle,Jetta,Scirocco",
+  "Volkswagen": "Golf,Polo,Passat,Tiguan,T-Roc,T-Cross,Touareg,Arteon,ID.3,ID.4,ID.5,ID.7,Up!,Touran,Sharan,Caddy,Transporter,Multivan,Amarok,Beetle,Jetta,Scirocco,Bora,Käfer,Käfer Cabriolet,Karmann Ghia,K 70,Typ 3 1500/1600,Typ 147 Fridolin,Typ 181 Kurierwagen,411,412,Iltis,VW-Porsche 914",
   "BMW": "1er,2er,3er,4er,5er,6er,7er,8er,X1,X2,X3,X4,X5,X6,X7,XM,Z3,Z4,i3,i4,i5,i7,i8,iX",
   "Mercedes-Benz": "A-Klasse,B-Klasse,C-Klasse,E-Klasse,S-Klasse,CLA,CLS,GLA,GLB,GLC,GLE,GLS,G-Klasse,SL,SLK,SLC,AMG GT,EQA,EQB,EQC,EQE,EQS,V-Klasse,Vito,Sprinter,Citan",
   "Audi": "A1,A2,A3,A4,A5,A6,A7,A8,Q2,Q3,Q4 e-tron,Q5,Q6 e-tron,Q7,Q8,TT,R8,e-tron GT",

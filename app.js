@@ -1,13 +1,13 @@
 import {offerOpeningLink} from "./supabase/functions/live-web-search/product-link.mjs?v=51";
 import {garageItem,garagePrice,garageVehicle,garageVehicleKey,readGarageParts} from "./garage-parts.js?v=56";
-import {understandPartQuery} from "./supabase/functions/live-web-search/part-search.mjs?v=52";
-import {bindPartSearchHints,renderQueryUnderstanding} from "./smart-search-ui.js?v=52";
-import {effectiveVehicle, searchPlan, validateSearchDetails} from "./supabase/functions/live-web-search/search-guide.mjs?v=57";
+import {understandPartQuery} from "./supabase/functions/live-web-search/part-search.mjs?v=58";
+import {bindPartSearchHints,renderQueryUnderstanding} from "./smart-search-ui.js?v=58";
+import {effectiveVehicle, searchPlan, validateSearchDetails} from "./supabase/functions/live-web-search/search-guide.mjs?v=58";
 import {renderOfferComparison} from "./offer-comparison-ui.js?v=57";
 import {renderSearchGuide} from "./search-guide-ui.js?v=53";
-import "./supabase-catalog.js?v=57";
-import {availableSeries, displayModel, loadSeries, selectedSeries, seriesEngines, updateSeriesYears, years} from "./vehicle-series.js?v=57";
-import {seriesEvidence} from "./supabase/functions/live-web-search/vehicle-fitment.mjs?v=57";
+import "./supabase-catalog.js?v=58";
+import {availableSeries, displayModel, loadSeries, selectedSeries, seriesEngines, updateSeriesYears, years} from "./vehicle-series.js?v=58";
+import {seriesEvidence} from "./supabase/functions/live-web-search/vehicle-fitment.mjs?v=58";
 
 const API="https://vpic.nhtsa.dot.gov/api/vehicles";
 const CATALOG_DEMO=false;
