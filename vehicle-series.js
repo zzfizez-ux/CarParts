@@ -1,4 +1,4 @@
-import {catalogueSeriesNames, seriesKey as keyForSeries, words} from "./supabase/functions/live-web-search/vehicle-fitment.mjs?v=58";
+import {catalogueSeriesNames, seriesKey as keyForSeries, words} from "./supabase/functions/live-web-search/vehicle-fitment.mjs?v=59";
 
 const $=id=>document.getElementById(id);
 

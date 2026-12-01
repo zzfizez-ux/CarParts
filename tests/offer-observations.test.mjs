@@ -12,6 +12,7 @@ test("only observations for a sourced manufacturer article are eligible for pers
 });
 test("merchant image observations reject unsafe URLs and unpriced or undated records",()=>{
   for (const change of [{image:"javascript:alert(1)"},{url:"https://secret@shop.example/item"},
+    {stale_price:true},{price_source:"Google Shopping"},{image_source:"Google Shopping"},
     {price:NaN},{price:-1},{currency:""},{observed_at:"invalid"}]) {
     assert.deepEqual(offerObservations([{...product,...change}]),[]);
   }

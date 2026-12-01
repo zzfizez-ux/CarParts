@@ -168,6 +168,13 @@ export async function lookupShopping(phrase,key,request=fetch){
   if(!response.ok){await response.body?.cancel();return {status:failureStatus(response.status===402?429:response.status),provider:"serper",results:[]};}
   const data=await readJson(response,500000,{requireContentType:false});
   if(!Array.isArray(data.shopping))return {status:"provider_error",provider:"serper",results:[]};
-  return {status:"live",provider:"serper",results:data.shopping.slice(0,40)};
+  const fields=["title","link","source","price","imageUrl","snippet","rating","ratingCount","delivery"];
+  const results=data.shopping.slice(0,40).filter(row=>typeof row?.title==="string").map(row=>
+    Object.fromEntries(fields.flatMap(field=>{
+      const value=row[field];
+      if(typeof value==="string")return value.length<=2400?[[field,value]]:[];
+      return typeof value==="number"&&Number.isFinite(value)?[[field,value]]:[];
+    })));
+  return {status:"live",provider:"serper",results};
  }catch{return {status:"provider_error",provider:"serper",results:[]};}
 }

@@ -18,7 +18,7 @@ function productRow(item,order){
  const shipping=typeof facts.shipping_price==="number"&&Number.isFinite(facts.shipping_price)&&facts.shipping_price>=0&&facts.shipping_currency==="EUR"?facts.shipping_price:null;
  return {url,kind:"product",order,name:text(item.name,200)||"Händlerangebot",description:text(item.description),
   merchant:text(item.merchant,120)||new URL(url).hostname,manufacturer:text(item.manufacturer,120),sku:text(item.sku,90),
-  price,image:comparisonUrl(item.image),offerLinkType:google?"lookup":text(item.offer_link_type,20),priceSource:text(item.price_source,120),imageSource:text(item.image_source,120),observedAt:text(item.observed_at,40),factsAt:"",sourceUrl:comparisonUrl(item.source_url),
+  price,image:comparisonUrl(item.image),offerLinkType:google?"lookup":text(item.offer_link_type,20),priceSource:text(item.price_source,120),imageSource:text(item.image_source,120),observedAt:text(item.observed_at,40),stalePrice:item.stale_price===true,factsAt:"",sourceUrl:comparisonUrl(item.source_url),
   fitment:item.fitment_status||"unconfirmed",generalCandidate:item.general_candidate===true,unresolved:Array.isArray(item.fitment_unresolved)?item.fitment_unresolved:[],
   conflicts:Array.isArray(item.fitment_conflicts)?item.fitment_conflicts:[],condition:text(item.condition),
   availability:text(facts.availability,60),itemCondition:text(facts.item_condition,30)||"unknown",
@@ -49,7 +49,7 @@ export function buildComparison({catalogue=[],products=[],sources=[]}={}){
   else if(Date.parse(prior.observedAt)-Date.parse(row.observedAt)<=60*60*1000){
    // Preserve recent product facts while keeping the newest observed article price.
    // The two observation times stay separate and visible.
-   rows.set(row.url,{...row,price:prior.price,image:prior.image||row.image,observedAt:prior.observedAt,factsAt:row.observedAt,
+   rows.set(row.url,{...row,price:prior.price,image:prior.image||row.image,observedAt:prior.observedAt,stalePrice:prior.stalePrice,factsAt:row.observedAt,
     fitment:prior.fitment,unresolved:prior.unresolved,conflicts:prior.conflicts,order:prior.order,
     total:prior.price!==null&&row.shipping!==null?Math.round((prior.price+row.shipping)*100)/100:null});
   }
@@ -64,7 +64,7 @@ export function buildComparison({catalogue=[],products=[],sources=[]}={}){
 }
 export function recommendationEligible(row,now=Date.now()){
  const age=now-Date.parse(row.observedAt);
- return row.kind==="product"&&row.price!==null&&!!row.image&&["application_found","reference_match","cross_reference_found","catalogue_match"].includes(row.fitment)&&
+ return completeOffer(row)&&!row.stalePrice&&["application_found","reference_match","cross_reference_found","catalogue_match"].includes(row.fitment)&&
   !row.conflicts.length&&!row.unresolved.length&&Number.isFinite(age)&&age>=-5*60*1000&&age<=DAY&&
   !/outofstock|soldout|discontinued|preorder|backorder|nicht.*lieferbar|ausverkauft/i.test(row.availability.replace(/[\s_-]/g,""))&&
   ["new","unknown"].includes(row.itemCondition);
@@ -90,10 +90,11 @@ export function sortComparison(rows,mode="recommended",now=Date.now()){
 }
 // Savings are only computed for an identical, explicitly quantified manufacturer article.
 export function cheaperIdentical(row,rows){
- if(row.price===null||!row.quantity||!key(row.manufacturer)||!key(row.sku))return null;
- return rows.filter(other=>other.url!==row.url&&other.kind==="product"&&other.price!==null&&other.price<row.price&&
+ if(row.price===null||row.stalePrice||!row.quantity||!key(row.manufacturer)||!key(row.sku))return null;
+ return rows.filter(other=>other.url!==row.url&&pricedOffer(other)&&!other.stalePrice&&other.price<row.price&&
   other.quantity===row.quantity&&other.itemCondition===row.itemCondition&&key(other.manufacturer)===key(row.manufacturer)&&key(other.sku)===key(row.sku))
   .sort(byPrice)[0]||null;
 }
 
-export const completeOffer=row=>row.kind==="product"&&row.price!==null&&row.price>0&&!!row.image;
+export const pricedOffer=row=>row.kind==="product"&&row.price!==null&&row.price>0;
+export const completeOffer=row=>pricedOffer(row)&&!!row.image;

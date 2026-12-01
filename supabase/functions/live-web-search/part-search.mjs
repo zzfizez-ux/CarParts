@@ -82,7 +82,10 @@ Turbolader|Turbo;Abgasturbolader;turbocharger
 AGR-Ventil|AGR Ventil;Abgasrückführungsventil;EGR valve
 Katalysator|Kat;catalytic converter
 Partikelfilter|Dieselpartikelfilter;DPF;Rußpartikelfilter;diesel particulate filter
-Auspuff|Abgasanlage;Sportauspuff;Sportauspuffanlage;Auspuffanlage;Endschalldämpfer;Schalldämpfer;exhaust;cat back
+Auspuff|Sportauspuff;Schalldämpfer;exhaust
+Endschalldämpfer|Endtopf;Enddämpfer;final silencer;rear silencer;rear muffler;ESD
+Mittelschalldämpfer|Mitteltopf;middle silencer;centre silencer;center muffler;MSD
+Abgasanlage|Auspuffanlage;Sportauspuffanlage;Komplettanlage;cat back
 Einspritzdüsen|Einspritzdüse;Injektor;Injektoren;fuel injector
 Drosselklappe|Drosselklappenstutzen;throttle body
 Nockenwelle|Nockenwellen;Knockenwelle;Nokkenwelle;Nocken Welle;Nockenwellenmodul;Nockenwellen Satz;Nockenwellensatz;camshaft;camshafts;camshaft module;camshaft kit
@@ -249,4 +252,8 @@ export function suggestPartQueries(input,limit=5){
  return entries.filter(entry=>entry.aliases.some(alias=>compact(alias).startsWith(needle))).slice(0,limit).map(entry=>choice(entry.name));
 }
 
-export function partAliases(name){return entries.find(entry=>normal(entry.name)===normal(name))?.aliases||[];}
+export function partAliases(name){
+ const type=normal(name);
+ return entries.filter(entry=>normal(entry.name)===type ||
+  type==="auspuff"&&["Endschalldämpfer","Mittelschalldämpfer","Abgasanlage"].includes(entry.name)).flatMap(entry=>entry.aliases);
+}

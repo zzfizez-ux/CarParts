@@ -1,4 +1,4 @@
-import {requestedProduct} from "./product-kind.mjs";
+import {exhaustPart,requestedProduct} from "./product-kind.mjs";
 import {money, offerFacts} from "./offer-facts.mjs";
 import {parseHTML} from "npm:linkedom@0.18.12";
 import {estoreProduct,matchesCamshaftProduct,microdataProduct} from "./merchant-product.mjs";
@@ -56,8 +56,9 @@ const sciroccoRExhaust=[
   "https://sportauspuff-guenstiger.de/vw-scirocco-r-typ-13-fox-duplex-sportauspuff-vw033095-347"
 ].map(url=>({url,reviewedExhaust:"VW033095-347"}));
 function sciroccoRPages(vehicle:Vehicle,term:string,category:string):Page[] {
+  const type=exhaustPart(term,category);
   if(words(vehicle.make)!=="volkswagen" || !/^scirocco(?: r)?$/.test(words(vehicle.model)) ||
-     words(category||term)!=="auspuff" || vehicle.year<2009 || vehicle.year>2017) return [];
+     !type || type==="mittelschalldampfer" || vehicle.year<2009 || vehicle.year>2017) return [];
   const engine=words(vehicle.engine);
   const r=/\bscirocco r\b/.test(words(vehicle.model+" "+vehicle.series));
   const power=/\b(?:265|280) (?:ps|hp)\b|\b(?:195|206) kw\b/.test(engine);
@@ -65,9 +66,12 @@ function sciroccoRPages(vehicle:Vehicle,term:string,category:string):Page[] {
   if(!r && (!power || !/\bscirocco (?:iii|3|2008|2014)\b|^typ 13$/.test(series))) return [];
   if(engine && (!power || /\btdi\b/.test(engine))) return [];
   if (vehicle.year<2014 && /\b(?:280 (?:ps|hp)|206 kw)\b/.test(engine)) return [];
-  return vehicle.year<=2016 && !/\bendschalldampfer\b/.test(words(term))
-    ? [...sciroccoRExhaust,{url:"https://wojstoperformance.de/Milltek-Sportauspuff-ab-Kat-passend-fuer-VW-Scirocco-R-ECE-76-mm-Endrohre-2x-100-mm-poliert/SSXVW159",reviewedExhaust:"SSXVW159"}]
-    : sciroccoRExhaust;
+  const pages=type==="abgasanlage"?[]:[...sciroccoRExhaust];
+  if(type!=="endschalldampfer"&&vehicle.year<=2016)pages.push({
+    url:"https://wojstoperformance.de/Milltek-Sportauspuff-ab-Kat-passend-fuer-VW-Scirocco-R-ECE-76-mm-Endrohre-2x-100-mm-poliert/SSXVW159",
+    reviewedExhaust:"SSXVW159"
+  });
+  return pages;
 }
 const s63Discs = [
   "https://"+frankfurt+"/BREMBO-Bremsscheibe-VORNE-MERCEDES-BENZ-S-KLASSE-W222-A217-C217-AMG",
@@ -85,6 +89,7 @@ type SourceFailure = {merchant:string; reason:string};
 type Product = {
   name:string; price:number|null; currency:string; image:string; url:string; merchant:string;
   description:string; manufacturer:string; facts:ReturnType<typeof offerFacts>; metadata_status:string; part_id?:number; sku:string; condition:string; source_url:string; evidence:string; engine_listed:boolean; observed_at:string
+  general_candidate?:boolean; stale_price?:boolean;
 };
 
 function httpsUrl(raw:string, base?:string) {
@@ -227,7 +232,7 @@ async function product(source:Page, vehicle:Vehicle, term:string, category:strin
   } else if (source.reviewedExhaust) {
     const brand=source.reviewedExhaust==="SSXVW159"?"milltek":"fox";
     if(!hasPartNumber(identity,source.reviewedExhaust) || !words(name).split(" ").includes(brand) ||
-       !/\bscirocco r\b/.test(words(name)) || !matchesPartText(name,term,category))return null;
+       !/\bscirocco r\b/.test(words(name)))return null;
   } else if (source.reviewed222) {
     if (!/\b(w222|v222)\b/.test(words(identity))) return null;
   } else if (source.expectedSku) {

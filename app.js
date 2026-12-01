@@ -1,13 +1,13 @@
 import {offerOpeningLink} from "./supabase/functions/live-web-search/product-link.mjs?v=51";
 import {garageItem,garagePrice,garageVehicle,garageVehicleKey,readGarageParts} from "./garage-parts.js?v=56";
-import {understandPartQuery} from "./supabase/functions/live-web-search/part-search.mjs?v=58";
-import {bindPartSearchHints,renderQueryUnderstanding} from "./smart-search-ui.js?v=58";
-import {effectiveVehicle, searchPlan, validateSearchDetails} from "./supabase/functions/live-web-search/search-guide.mjs?v=58";
-import {renderOfferComparison} from "./offer-comparison-ui.js?v=57";
+import {understandPartQuery} from "./supabase/functions/live-web-search/part-search.mjs?v=59";
+import {bindPartSearchHints,renderQueryUnderstanding} from "./smart-search-ui.js?v=59";
+import {effectiveVehicle, searchPlan, validateSearchDetails} from "./supabase/functions/live-web-search/search-guide.mjs?v=59";
+import {renderOfferComparison} from "./offer-comparison-ui.js?v=59";
 import {renderSearchGuide} from "./search-guide-ui.js?v=53";
-import "./supabase-catalog.js?v=58";
-import {availableSeries, displayModel, loadSeries, selectedSeries, seriesEngines, updateSeriesYears, years} from "./vehicle-series.js?v=58";
-import {seriesEvidence} from "./supabase/functions/live-web-search/vehicle-fitment.mjs?v=58";
+import "./supabase-catalog.js?v=59";
+import {availableSeries, displayModel, loadSeries, selectedSeries, seriesEngines, updateSeriesYears, years} from "./vehicle-series.js?v=59";
+import {seriesEvidence} from "./supabase/functions/live-web-search/vehicle-fitment.mjs?v=59";
 
 const API="https://vpic.nhtsa.dot.gov/api/vehicles";
 const CATALOG_DEMO=false;
@@ -596,6 +596,7 @@ function showRapidReferences(panel,parts){
 
 function merchantNotice(data){
  const hasOffers=!!data.products?.length;
+ if(data.products?.some(offer=>offer.stale_price))return "Einige Shopping-Preise stammen aus der letzten Abfrage. Der jeweilige Preisstand steht beim Angebot.";
  if(data.web_status==="not_configured"&&!hasOffers)return "Die ergänzende Recherche ist noch nicht verfügbar. Vorhandene Herstellerdaten bleiben durchsuchbar.";
  if(data.web_status==="access")return "Die ergänzende Websuche ist gerade nicht verfügbar.";
  if(data.status==="busy")return "Für dieses Fahrzeug und Teil läuft bereits eine Suche. Bitte versuche es in Kürze erneut.";

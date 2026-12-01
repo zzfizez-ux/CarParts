@@ -13,7 +13,7 @@ import {batteryMarketQuery,shoppingProducts,shoppingQuery,combineProducts} from 
 import {offerObservations} from "./offer-observations.mjs";
 import {offerInput,merchantSearchLink} from "./product-link.mjs";
 import {merchantQuery,merchantResult} from "./offer-resolver.mjs";
-import {batterySearch,batterySpecifications,requestedProduct} from "./product-kind.mjs";
+import {batterySearch,batterySpecifications,exhaustPart,requestedProduct} from "./product-kind.mjs";
 import {catalogueVehicle,e92Camshaft} from "./e92-camshafts.mjs";
 
 const publishableKeys = () => Object.values(JSON.parse(Deno.env.get("SUPABASE_PUBLISHABLE_KEYS") || "{}"));
@@ -70,6 +70,32 @@ async function saveResearch(key:string, payload:any, minutes:number, checked = n
       expires_at:new Date(+checked+minutes*60000).toISOString()
     }]);
   } catch { console.warn("PartKryx search cache write failed"); }
+}
+
+type ShoppingResult = Awaited<ReturnType<typeof lookupShopping>> & { checkedAt?: string; attempted?: boolean };
+
+// Vehicle-specific checks run after retrieving the shared provider result.
+async function queryShopping(phrase:string, secret:string):Promise<ShoppingResult> {
+  const key = await hashKey(["serper-shopping-v1",normalize(phrase)]);
+  const snapshot = await savedResearch(key).catch(()=>null);
+  if (Array.isArray(snapshot?.shopping)) {
+    const age = Date.now()-Date.parse(snapshot.fetched_at);
+    if (age>=0 && age<60*60*1000)
+      return {status:"cached",provider:"serper",results:snapshot.shopping,checkedAt:snapshot.fetched_at};
+  }
+  const claim = await database("rpc/reserve_parts_web_lookup",{},{key_hash:key}).catch(()=>"provider_error");
+  const result = claim==="reserved"
+    ? await lookupShopping(phrase,secret)
+    : {status:claim,provider:"serper",results:[]};
+  if (result.status==="live") {
+    const checked = new Date();
+    await saveResearch(key,{shopping:result.results},result.results.length?1440:5,checked);
+    return {...result,checkedAt:checked.toISOString()};
+  }
+  const age=snapshot&&Date.now()-Date.parse(snapshot.fetched_at);
+  if (Array.isArray(snapshot?.shopping) && snapshot.shopping.length && age>=0 && age<24*60*60*1000)
+    return {status:"stale",provider:"serper",results:snapshot.shopping,checkedAt:snapshot.fetched_at,attempted:claim==="reserved"};
+  return {...result,attempted:claim==="reserved"};
 }
 
 async function manufacturerReferences(vehicle:Vehicle, category:string) {
@@ -164,33 +190,35 @@ async function research(vehicle:Vehicle, term:string, category:string, key:strin
     source_vehicle_variant:p.engine,fitment_conditions:p.fitment.notes,source_url:p.fitment.source_url
   }));
   const references = [...conditional,...(reviewed.status==="fulfilled" ? reviewed.value : [])];
-  const direct = merchantClaim==="reserved" ? await searchOffers(vehicle,term,category,articles)
-    : {products:[],failures:[]};
-  let shopping:any={status:"not_configured",provider:"none",results:[]};
-  if(Deno.env.get("SERPER_API_KEY")&&!reviewedCamshaft){
-   const shoppingKey=await hashKey([key,"shopping"]);
-   const claim=await database("rpc/reserve_parts_web_lookup",{},{key_hash:shoppingKey});
-   shopping=claim==="reserved"?await lookupShopping(shoppingQuery(vehicle,term,foundParts,details),Deno.env.get("SERPER_API_KEY")):{status:claim,provider:"serper",results:[]};
-  }
+  const secret=Deno.env.get("SERPER_API_KEY");
+  const phrase=shoppingQuery(vehicle,term,foundParts,details);
+  const [direct,shopping] = await Promise.all([
+    merchantClaim==="reserved" ? searchOffers(vehicle,term,category,articles) : {products:[],failures:[]},
+    secret&&!reviewedCamshaft ? queryShopping(phrase,secret) : {status:"not_configured",provider:"none",results:[],checkedAt:undefined}
+  ]);
   const engineReferences=direct.products.filter(product=>product.engine_listed && product.metadata_status==="complete").map(product=>product.sku).filter(Boolean);
   const isMatched=(product:{part_id?:number,evidence?:string})=> !reviewedCamshaft ||
     product.evidence==="manufacturer"&&foundParts.some(part=>part.id===product.part_id && part.assessment.status==="catalogue_match");
-  const marketProducts = (rows:any[]) => filterProducts(shoppingProducts(rows,vehicle,term,category,foundParts,details,new Date(),engineReferences),
+  const marketProducts = (batch:ShoppingResult) => filterProducts(
+    shoppingProducts(batch.results,vehicle,term,category,foundParts,details,
+      batch.checkedAt ? new Date(batch.checkedAt) : new Date(),engineReferences,batch.status==="stale"),
     foundParts,term,details,excluded).filter(isMatched);
-  let market=marketProducts(shopping.results);
+  let market=marketProducts(shopping);
   let repeatedShopping=false;
-  if(shopping.status==="live" && batterySearch(term,category) && !details.oe_number && !foundParts.length && market.length<6) {
+  let delayedShopping=shopping.status==="stale";
+  if(secret && ["live","cached"].includes(shopping.status) && batterySearch(term,category) &&
+      !details.oe_number && !foundParts.length && market.filter(product=>product.image).length<6) {
     const broader=batteryMarketQuery(vehicle,term,details);
-    if(broader!==shoppingQuery(vehicle,term,foundParts,details)){
-      const claim=await database("rpc/reserve_parts_web_lookup",{},{key_hash:key});
-      if(claim==="reserved"){
-        repeatedShopping=true;
-        const extra=await lookupShopping(broader,Deno.env.get("SERPER_API_KEY"));
-        market=marketProducts([...shopping.results,...extra.results]);
-      }
+    if(broader!==phrase){
+      const extra=await queryShopping(broader,secret);
+      repeatedShopping=extra.attempted===true || ["live","cached","stale"].includes(extra.status);
+      delayedShopping=delayedShopping||extra.status==="stale";
+      const combined=combineProducts([...marketProducts(extra),...market]);
+      const specific=combined.filter(product=>!product.general_candidate).slice(0,20);
+      market=[...specific,...combined.filter(product=>product.general_candidate).slice(0,Math.max(0,8-specific.length))];
     }
   }
-  const hasComplete=[...direct.products,...market].some(product=>product.price!==null && product.image && !product.general_candidate);
+  const hasComplete=[...direct.products,...market].some(product=>product.price!==null && product.image && !product.general_candidate && !product.stale_price);
   const web = hasComplete || repeatedShopping ? {status:"skipped",provider:"",results:[]} : await webResearch(key,vehicle,term,category,details,foundParts,excluded);
   const fallback = merchantClaim==="reserved" && !hasComplete && web.results.length
     ? await offersFromWeb(web.results,vehicle,term,category,articles) : {products:[],failures:[]};
@@ -217,7 +245,7 @@ async function research(vehicle:Vehicle, term:string, category:string, key:strin
   };
   const checked = new Date();
   const hasResults = products.length || payload.results.length || payload.references.length || plan.matched_parts?.length;
-  const minutes = products.length ? 60 : hasResults ? 30
+  const minutes = delayedShopping ? 5 : products.length ? 60 : hasResults ? 30
     : failures.length || web.status!=="live" ? 5 : 20;
   await saveResearch(key,payload,minutes,checked);
   return {...payload,status:hasResults?"live":"empty",fetched_at:checked.toISOString()};
@@ -277,7 +305,7 @@ Deno.serve(async (request:Request)=>{
     if (plan.requires_catalogue_match && plan.status==="needs_details") {
       return json({status:"needs_fitment_details",search_plan:plan,understanding,products:[],results:[],references:[],provider:"none"});
     }
-    const version=plan.requires_catalogue_match?"bmw-camshaft-v3":words(category||term)==="auspuff"?"exhaust-market-v2":"market-search-v8";
+    const version=plan.requires_catalogue_match?"bmw-camshaft-v3":exhaustPart(term,category)?"exhaust-market-v3":"market-search-v9";
     const key = await hashKey([version,Boolean(Deno.env.get("SERPER_API_KEY")),vehicle,term,category,details,p.literal===true]);
     return json({...await research(vehicle,term,category,key,details),understanding});
   } catch (error) {

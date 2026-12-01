@@ -27,7 +27,8 @@ test("only actual EUR prices are parsed; ranges, financing and missing values ar
 });
 test("Shopping creates individual priced, imaged offers with review attribution and deduplicates URLs",()=>{
  const result=shoppingProducts([raw,raw],vehicle,"Getriebesteuergerät","Getriebesteuergerät");assert.equal(result.length,1);assert.equal(result[0].price,699.9);assert.equal(result[0].evidence,"shopping");assert.equal(result[0].facts.rating.count,40);assert.equal(result[0].facts.rating_source,"Google Shopping");assert.equal(result[0].part_id,undefined);
- for(const value of [{...raw,imageUrl:""},{...raw,price:""},{...raw,link:"https://www.ebay.de/itm/123"},{...raw,link:"javascript:alert(1)"},{...raw,title:"Getriebesteuergerät Mercedes W222"}])assert.deepEqual(shoppingProducts([value],vehicle,"Getriebesteuergerät","Getriebesteuergerät"),[]);
+ assert.equal(shoppingProducts([{...raw,imageUrl:""}],vehicle,"Getriebesteuergerät","Getriebesteuergerät")[0].metadata_status,"price_only");
+ for(const value of [{...raw,price:""},{...raw,link:"https://www.ebay.de/itm/123"},{...raw,link:"javascript:alert(1)"},{...raw,title:"Getriebesteuergerät Mercedes W222"}])assert.deepEqual(shoppingProducts([value],vehicle,"Getriebesteuergerät","Getriebesteuergerät"),[]);
 });
 test("connector housings, seals, repair tools and repair services are not sold as a full control unit",()=>{
  for(const name of ["Steckgehäuse Automatikgetriebe-Steuereinheit BMW E92","Dichthülsen Getriebesteuergerät BMW E92","T-Griff Werkzeug Mechatronik BMW E92","Reparaturservice Getriebesteuergerät BMW E92"]){assert.equal(requestedProduct(name,"Getriebesteuergerät","Getriebesteuergerät"),false,name);assert.equal(shoppingProducts([{...raw,title:name}],vehicle,"Getriebesteuergerät","Getriebesteuergerät").length,0);}
@@ -87,9 +88,25 @@ test("Scirocco R exhaust search keeps model, year and power in the Shopping quer
  const {understandPartQuery}=await import("../supabase/functions/live-web-search/part-search.mjs");
  const car={make:"Volkswagen",model:"Scirocco R",series:"Scirocco R (2009)",year:2009,engine:"R 2.0 TSI 265 PS"};
  const query=shoppingQuery(car,"Auspuff");
- assert.match(query,/Endschalldämpfer Volkswagen Scirocco R/);
+ assert.match(query,/^Auspuff Volkswagen Scirocco R/);
  assert.match(query,/265 PS/);
  assert.equal(understandPartQuery("Sportauspuff").category,"Auspuff");
+ const end=understandPartQuery("Endtopf");
+ assert.equal(end.category,"Endschalldämpfer");
+ const fox={...raw,title:"FOX Endschalldämpfer für VW Scirocco R"};
+ const milltek={...raw,title:"Milltek Abgasanlage für VW Scirocco R",link:"https://shop.example/anlage"};
+ assert.deepEqual(shoppingProducts([fox,milltek],car,end.query,end.category).map(row=>row.name),[fox.title]);
+ assert.equal(shoppingProducts([fox,milltek],car,"Auspuff","Auspuff").length,2);
  assert.equal(requestedProduct("Klappensteuerung für VW Scirocco R Auspuff","Auspuff"),false);
  assert.equal(requestedProduct("FOX Sportauspuff für VW Scirocco R","Auspuff"),true);
+});
+
+test("a reused Shopping price retains its time and never overrides a newer merchant price",()=>{
+ const when=new Date("2026-11-29T10:00:00Z");
+ const [saved]=shoppingProducts([raw],vehicle,"Getriebesteuergerät","Getriebesteuergerät",[],{},when,[],true);
+ assert.equal(saved.stale_price,true);
+ assert.equal(saved.observed_at,when.toISOString());
+ const direct={...saved,price:630,evidence:"merchant",stale_price:false,price_source:"",observed_at:"2026-11-29T13:00:00Z"};
+ assert.equal(combineProducts([direct,saved])[0].price,direct.price);
+ assert.equal(combineProducts([saved,{...direct,price:null}])[0].observed_at,saved.observed_at);
 });

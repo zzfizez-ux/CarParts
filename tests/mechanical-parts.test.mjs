@@ -26,7 +26,8 @@ test("camshaft typos keep the correct type and exclude accessory or wrong-engine
   {...offer,link:"https://parts.example/no-photo-crbc",title:"Nockenwelle CRBC",imageUrl:""}
  ],golf,query.query,query.category);
  assert.deepEqual(results.map(row=>[row.name,row.price,row.image,row.url]),
-  [["Nockenwellenmodul VW 04L103044AE",1590,offer.imageUrl,offer.link]]);
+  [["Nockenwellenmodul VW 04L103044AE",1590,offer.imageUrl,offer.link],
+   ["Nockenwelle CRBC",1590,"","https://parts.example/no-photo-crbc"]]);
  const sameNumber=shoppingProducts([{...offer,link:"https://parts.example/vw-04l103044ae",title:"Nockenwellenmodul VW 04L103044AE"}],
   golf,query.query,query.category,[],{},new Date(),["04L103044AE"]);
  assert.equal(sameNumber.length,1);

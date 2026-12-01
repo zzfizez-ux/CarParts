@@ -1,4 +1,4 @@
-import {partAliases} from "./part-search.mjs?v=58";
+import {partAliases} from "./part-search.mjs?v=59";
 export function words(value) {
   return String(value ?? "").normalize("NFKD").toLowerCase().replace(/\p{M}/gu, "")
     .replace(/ß/g, "ss").replace(/[^a-z0-9]+/g, " ").trim();
