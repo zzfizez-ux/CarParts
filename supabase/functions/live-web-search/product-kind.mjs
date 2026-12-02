@@ -43,6 +43,12 @@ export function requestedProduct(name,term,category=""){
  }
  if (exhaustPart(term,category) &&
      /\b(?:klappensteuerung|ersatzrohr|kat ersatz|decat|racing|race|ohne zulassung|ohne strassenzulassung|attrappe|endrohrblende)\b/.test(title)) return false;
+ if (/^(?:onboard ladegerat|onboard charger)\b/.test(query) &&
+     /\b(?:stecker|kabelsatz|ladekabel|ladebuchse|socket|harness|charging cable|wallbox|reparaturservice)\b/.test(title)) return false;
+ if (/^ladebuchse\b/.test(query) &&
+     /\b(?:abdeckung|abdeckkappe|verschlussdeckel|stellantrieb|stellelement|ladesteckerverriegelung|deckel|ladekabel|wallbox|charging cable|dust cap)\b/.test(title)) return false;
+ if (/^niveausensor\b/.test(query) &&
+     /\b(?:halter|halterung|montagehalter|gestange|bracket)\b/.test(title)) return false;
  const controller=/steuergerat|steuerung|mechatronik|control unit|inverter/.test(query);
  if (/getriebesteuergerat|transmission control/.test(query) && !/verteiler|transfer/.test(query) && /\b(verteilergetriebe|transfer case|gws|gangwahlhebel|schaltkulisse)\b/.test(title)) return false;
  if(controller && !/steck|dicht|reparatur|werkzeug|socket|connector|seal|repair|tool/.test(query)){

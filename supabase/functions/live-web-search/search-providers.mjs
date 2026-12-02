@@ -1,5 +1,5 @@
 import {readJson} from "../_shared/read-json.mjs";
-import {matchesPartText, seriesEvidence} from "./vehicle-fitment.mjs";
+import {isInternalEnginePart,marketVehicleTerms,matchesPartText,selectedEngineCode,seriesEvidence} from "./vehicle-fitment.mjs";
 
 // Free text deliberately supports parts outside the small reference catalogue.
 export function partsQuery(vehicle, term, max = 400) {
@@ -12,6 +12,12 @@ export function partsQuery(vehicle, term, max = 400) {
     .filter(Boolean).join(" ").replace(/\s+/g, " ").trim().slice(0, max);
 }
 
+export function organicPartsQuery(vehicle,term,category,details={}) {
+  const engine=isInternalEnginePart(term,category) ? selectedEngineCode(vehicle)||vehicle.engine : "";
+  return [term,...marketVehicleTerms(vehicle),engine,details.transmission,
+    vehicle.series?"":vehicle.year].filter(Boolean).join(" ");
+}
+
 export function safeSourceUrl(raw) {
   try {
     const url = new URL(raw);
@@ -22,7 +28,8 @@ export function safeSourceUrl(raw) {
 // Search-engine redirect/session links and eBay listings are not retailer sources in this flow.
 export function researchSourceUrl(raw) {
   const url=safeSourceUrl(raw);
-  if(!url || /(^|\.)(google|ebay)\.[a-z.]+$/i.test(url.hostname))return null;
+  if(!url || /(^|\.)(google|ebay)\.[a-z.]+$/i.test(url.hostname) ||
+    /\/(?:login|log-in|signin|sign-in|anmelden|checkout|cart|warenkorb|consent)(?:\/|\.|$)/i.test(url.pathname))return null;
   return url;
 }
 

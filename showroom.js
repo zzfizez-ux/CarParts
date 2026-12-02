@@ -1,123 +1,106 @@
-import {buildShowroomMesh} from "./showroom-meshes.js?v=51.2";
-import {createShowroomRenderer} from "./showroom-renderer.js?v=51.1";
-
-const models = [
-  {id: "x5", name: "BMW X5", body: "SUV · G05"},
-  {id: "cls63", name: "Mercedes-AMG CLS 63 S", body: "Coupé · W218"},
-  {id: "s600", name: "Mercedes-Benz S 600", body: "Limousine · W221"},
-  {id: "m3", name: "BMW M3 Competition", body: "Sportlimousine · G80"}
+const cars = [
+  {key:"x5",name:"BMW X5 M",series:"G05 · SUV",author:"Mona x Supercars",
+    slug:"bmw-x5-m-g05",uid:"4abeaa4dfee24ae5a49e12b624882e1b"},
+  {key:"cls",name:"Mercedes-AMG CLS 63 S",series:"C218 · Viertüriges Coupé",author:"DR1KING100K",
+    slug:"mercedes-benz-cls-63s-amg",uid:"99257cb901674b98998038d7922cbb03"},
+  {key:"w221",name:"Mercedes-Benz S-Klasse",series:"W221 · Limousine",author:"Jean Wally’s™",
+    slug:"mersedes-benz-s-class-w2211",uid:"bc5089ba566642f5b0cf6c793470bb37"},
+  {key:"m3",name:"BMW M3 Competition",series:"G80 · Sportlimousine",author:"Cherk",
+    slug:"bmw-m3-g80",uid:"e7d8be35e2f34b7f84e0543fff7fda27"}
 ];
 
 export function startShowroom(root) {
   if (!root) return;
-  const canvas = root.querySelector("canvas");
+  const stage = root.querySelector(".showroom-stage");
+  const poster = root.querySelector("[data-car-poster]");
+  const viewer = root.querySelector("[data-car-viewer]");
+  const start = root.querySelector("[data-car-load]");
+  const stop = root.querySelector("[data-car-stop]");
+  const pause = root.querySelector("[data-car-pause]");
   const title = root.querySelector("[data-car-title]");
   const subtitle = root.querySelector("[data-car-subtitle]");
-  const counter = root.querySelector("[data-car-counter]");
   const status = root.querySelector("[data-car-status]");
-  const pauseButton = root.querySelector("[data-car-pause]");
+  const source = root.querySelector("[data-car-source]");
+  const tabs = [...root.querySelectorAll("[data-car-index]")];
   const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
   let automatic = !motion.matches;
-  let index = Math.floor(Math.random() * models.length);
-  let angle = -0.25, elevation = 0.32, zoom = 1;
-  let drag = null, nextChange = performance.now() + 22000, lastInteraction = 0;
-  let visible = true, lastFrame = 0, lastDraw = 0, frame = 0;
-  const meshes = new Map();
+  let index = Math.floor(Math.random() * cars.length);
+  let active = false;
+  let visible = !window.IntersectionObserver;
+  let timer;
 
-  function unavailable() {
-    canvas.hidden = true;
-    root.classList.add("showroom-unavailable");
-    status.textContent = "Aktiviere die Grafikfunktionen deines Browsers, um die 3D-Ansicht zu verwenden.";
+  function schedule() {
+    clearTimeout(timer);
+    if (!automatic || !visible || document.hidden) return;
+    timer = setTimeout(() => {
+      if (stage.matches(":hover") || (active && viewer.contains(document.activeElement))) schedule();
+      else select(index + 1);
+    }, active ? 35000 : 14000);
   }
-  let renderer;
-  try { renderer = createShowroomRenderer(canvas, unavailable); } catch (error) { console.warn("PartKryx 3D view", error.message); renderer = null; }
-  if (!renderer) unavailable();
 
   function updatePause() {
-    pauseButton.textContent = automatic ? "Pause" : "Weiter";
-    pauseButton.setAttribute("aria-label", automatic ? "Automatischen Wechsel und Drehung pausieren" : "Automatischen Wechsel und Drehung starten");
-    pauseButton.setAttribute("aria-pressed", String(!automatic));
+    pause.textContent = automatic ? "Pause" : "Weiter";
+    pause.setAttribute("aria-label", automatic ? "Automatischen Fahrzeugwechsel pausieren" : "Automatischen Fahrzeugwechsel starten");
+    pause.setAttribute("aria-pressed", String(!automatic));
+    schedule();
   }
 
-  function selectModel(next, manual = false) {
-    index = (next + models.length) % models.length;
-    const model = models[index];
-    title.textContent = model.name;
-    subtitle.textContent = model.body;
-    counter.textContent = String(index + 1).padStart(2, "0") + " / 04";
-    root.dataset.model = model.id;
-    angle = -0.25;
-    if (renderer) {
-      if (!meshes.has(model.id)) meshes.set(model.id, buildShowroomMesh(model.id));
-      renderer.setMesh(meshes.get(model.id));
-      renderer.draw(angle, elevation, zoom);
-      root.dataset.ready = "true";
-    }
-    root.querySelectorAll("[data-car-index]").forEach(button => button.setAttribute("aria-pressed", String(Number(button.dataset.carIndex) === index)));
-    nextChange = performance.now() + 22000;
-    if (manual) lastInteraction = performance.now();
+  function mountViewer(car) {
+    const frame = document.createElement("iframe");
+    const url = new URL("https://sketchfab.com/models/" + car.uid + "/embed");
+    url.search = new URLSearchParams({autostart:"1", scrollwheel:"0"}).toString();
+    frame.title = "Interaktive 3D-Ansicht · " + car.name;
+    frame.referrerPolicy = "no-referrer";
+    frame.allow = "autoplay; fullscreen";
+    frame.allowFullscreen = true;
+    frame.src = url.href;
+    viewer.replaceChildren(frame);
   }
 
-  function draw(now) {
-    frame = 0;
-    if (!visible || document.hidden) { lastFrame = 0; return; }
-    const elapsed = Math.min(now - (lastFrame || now), 50);
-    lastFrame = now;
-    if (automatic && !drag && now - lastInteraction > 6000) {
-      angle += elapsed * 0.00009;
-      if (now > nextChange) selectModel(index + 1);
-    }
-    if (now - lastDraw >= 1000 / (renderer?.maxFps || 24)) {
-      renderer?.draw(angle, elevation, zoom);
-      lastDraw = now;
-    }
-    root.dataset.angle = angle.toFixed(3);
-    frame = requestAnimationFrame(draw);
+  function select(next) {
+    index = (next + cars.length) % cars.length;
+    const car = cars[index];
+    title.textContent = car.name;
+    subtitle.textContent = car.series;
+    poster.alt = "Vorschau · " + car.name;
+    poster.src = "data/showroom/" + car.key + ".jpg";
+    source.textContent = car.author;
+    source.href = "https://sketchfab.com/3d-models/" + car.slug + "-" + car.uid;
+    tabs.forEach((button, i) => button.setAttribute("aria-pressed", String(index === i)));
+    if (active) mountViewer(car);
+    schedule();
   }
-  function resume() { if (!frame && visible && !document.hidden) frame = requestAnimationFrame(draw); }
-  function interaction() { lastInteraction = performance.now(); nextChange = lastInteraction + 22000; }
 
-  root.querySelector("[data-car-prev]").onclick = () => selectModel(index - 1, true);
-  root.querySelector("[data-car-next]").onclick = () => selectModel(index + 1, true);
-  pauseButton.onclick = () => { automatic = !automatic; updatePause(); interaction(); };
-  root.querySelectorAll("[data-car-index]").forEach(button => button.onclick = () => selectModel(Number(button.dataset.carIndex), true));
-  root.querySelector("[data-car-reset]").onclick = () => { angle = -0.25; elevation = 0.32; zoom = 1; interaction(); };
-  root.querySelector("[data-car-zoom-in]").onclick = () => { zoom = Math.max(0.7, zoom - 0.12); interaction(); };
-  root.querySelector("[data-car-zoom-out]").onclick = () => { zoom = Math.min(1.4, zoom + 0.12); interaction(); };
-  canvas.addEventListener("pointerdown", event => {
-    if (event.button !== 0) return;
-    drag = {x: event.clientX, y: event.clientY};
-    canvas.setPointerCapture(event.pointerId);
-    canvas.classList.add("dragging");
-    interaction();
-  });
-  canvas.addEventListener("pointermove", event => {
-    if (!drag) return;
-    angle += (event.clientX - drag.x) * 0.012;
-    elevation = Math.max(0.05, Math.min(0.85, elevation + (event.clientY - drag.y) * 0.004));
-    drag = {x: event.clientX, y: event.clientY};
-    interaction();
-  });
-  for (const event of ["pointerup", "pointercancel", "lostpointercapture"]) canvas.addEventListener(event, () => { drag = null; canvas.classList.remove("dragging"); interaction(); });
-  canvas.addEventListener("keydown", event => {
-    if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "+", "-", "Home"].includes(event.key)) return;
-    event.preventDefault();
-    if (event.key === "ArrowLeft") angle -= 0.2;
-    if (event.key === "ArrowRight") angle += 0.2;
-    if (event.key === "ArrowUp") elevation = Math.min(0.85, elevation + 0.08);
-    if (event.key === "ArrowDown") elevation = Math.max(0.05, elevation - 0.08);
-    if (event.key === "+") zoom = Math.max(0.7, zoom - 0.12);
-    if (event.key === "-") zoom = Math.min(1.4, zoom + 0.12);
-    if (event.key === "Home") { angle = -0.25; elevation = 0.32; zoom = 1; }
-    interaction();
-  });
-  const observer = new IntersectionObserver(entries => { visible = entries[0].isIntersecting; resume(); }, {threshold: 0.05});
-  observer.observe(root);
-  document.addEventListener("visibilitychange", resume);
+  start.onclick = () => {
+    active = true;
+    start.hidden = true;
+    stop.hidden = false;
+    status.textContent = "Im 3D-Fenster ziehen zum Drehen, mit zwei Fingern zoomen.";
+    mountViewer(cars[index]);
+    schedule();
+    stop.focus();
+  };
+  stop.onclick = () => {
+    active = false;
+    viewer.replaceChildren();
+    stop.hidden = true;
+    start.hidden = false;
+    status.textContent = "Die interaktive Ansicht wird von Sketchfab geladen.";
+    schedule();
+    start.focus();
+  };
+  pause.onclick = () => { automatic = !automatic; updatePause(); };
+  root.querySelector("[data-car-prev]").onclick = () => select(index - 1);
+  root.querySelector("[data-car-next]").onclick = () => select(index + 1);
+  tabs.forEach((button, i) => button.onclick = () => { if (index !== i) select(i); });
   motion.addEventListener("change", event => { automatic = !event.matches; updatePause(); });
-  selectModel(index);
+  document.addEventListener("visibilitychange", schedule);
+  if (window.IntersectionObserver) {
+    const observer = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; schedule(); }, {threshold:0.15});
+    observer.observe(root);
+  }
+  select(index);
   updatePause();
-  resume();
 }
 
 if (typeof document !== "undefined") startShowroom(document.querySelector("[data-showroom]"));

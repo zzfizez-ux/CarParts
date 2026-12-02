@@ -110,3 +110,19 @@ test("a reused Shopping price retains its time and never overrides a newer merch
  assert.equal(combineProducts([direct,saved])[0].price,direct.price);
  assert.equal(combineProducts([saved,{...direct,price:null}])[0].observed_at,saved.observed_at);
 });
+
+test("model-specific rare parts keep generation evidence and reject incompatible lookalikes",async()=>{
+ const {shoppingQuery}=await import("../supabase/functions/live-web-search/shopping-products.mjs");
+ const leaf={make:"Nissan",model:"Leaf",series:"Leaf II (ZE1)",year:2019,engine:"Elektro 40 kWh"};
+ const included={...raw,title:"Onboard Charger Nissan Leaf ZE1",link:"https://shop.example/leaf-ze1"};
+ const rows=[included,{...raw,title:"Onboard Charger Nissan Leaf ZE0"},{...raw,title:"Ladekabel für Onboard Charger Nissan Leaf ZE1"}];
+ assert.deepEqual(shoppingProducts(rows,leaf,"Onboard-Ladegerät","Onboard-Ladegerät").map(p=>p.name),[included.title]);
+ assert.equal(searchPlan(leaf,"Ölfilter","Ölfilter").status,"unsupported");
+ const mercedes={make:"Mercedes-Benz",model:"S-Klasse",series:"W221",year:2010,engine:"S 500"};
+ assert.match(shoppingQuery(mercedes,"Niveausensor"),/Mercedes-Benz S-Klasse W221/);
+ const beetle={make:"Volkswagen",model:"Käfer",series:"Typ 1",year:1972,engine:"1302 1.6 50 PS"};
+ assert.deepEqual(shoppingProducts([{...raw,title:"VW Käfer 1200 Heizbirne"}],beetle,"Heizbirne","Heizbirne"),[]);
+ assert.equal(shoppingProducts([{...raw,title:"Heizbirne VW Käfer 1302 rechts"}],beetle,"Heizbirne","Heizbirne").length,1);
+ const scirocco={make:"Volkswagen",model:"Scirocco R",series:"Scirocco R (2009)",year:2009};
+ assert.deepEqual(shoppingProducts([{...raw,title:"BOSAL Endschalldämpfer"}],scirocco,"Endschalldämpfer","Endschalldämpfer"),[]);
+});

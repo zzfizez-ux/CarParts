@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css?v=56"><link rel="stylesheet" href="workspace.css?v=59">
-<link rel="stylesheet" href="showroom.css?v=51.2">
+<link rel="stylesheet" href="showroom.css?v=60">
 <link rel="stylesheet" href="account.css?v=28">
 </head>
 <body>
@@ -35,25 +35,23 @@
 <section class="showroom" data-showroom aria-label="Drehbare 3D-Fahrzeugansicht">
   <div class="showroom-top"><span>PartKryx Garage</span><div class="showroom-controls">
     <button type="button" data-car-prev aria-label="Vorheriges Auto">‹</button>
-    <button type="button" data-car-pause aria-label="Automatischen Wechsel und Drehung pausieren">Ⅱ</button>
+    <button type="button" data-car-pause aria-label="Automatischen Fahrzeugwechsel pausieren" aria-pressed="false">Pause</button>
     <button type="button" data-car-next aria-label="Nächstes Auto">›</button>
   </div></div>
   <div class="showroom-stage">
-    <canvas tabindex="0" aria-label="3D-Auto drehen" aria-describedby="showroomHelp">Dein Browser unterstützt diese interaktive Zeichenfläche nicht.</canvas>
-    <div class="showroom-view-tools">
-      <button type="button" data-car-zoom-in aria-label="Auto vergrößern">+</button>
-      <button type="button" data-car-zoom-out aria-label="Auto verkleinern">−</button>
-      <button type="button" data-car-reset aria-label="Ansicht zurücksetzen">↺</button>
-    </div>
+    <img data-car-poster src="data/showroom/x5.jpg" width="1024" height="576" alt="Vorschau des BMW X5 M" decoding="async">
+    <div class="showroom-viewer" data-car-viewer></div>
+    <button class="showroom-load" type="button" data-car-load aria-describedby="showroomHelp">3D-Ansicht starten</button>
   </div>
   <div class="showroom-bottom">
-    <div class="showroom-info"><div><h2 data-car-title>Deine 3D-Garage</h2><p data-car-subtitle>Vier Modelle entdecken</p></div><span class="showroom-counter" data-car-counter>01 / 04</span></div>
-    <p class="showroom-status" data-car-status id="showroomHelp">Ziehen zum Drehen · Stilisierte 3D-Ansicht</p>
-    <div class="showroom-tabs" aria-label="Ausgestelltes Auto auswählen">
-      <button type="button" data-car-index="0" aria-label="BMW X5 anzeigen" aria-pressed="false"></button>
-      <button type="button" data-car-index="1" aria-label="Mercedes-AMG CLS 63 S anzeigen" aria-pressed="false"></button>
-      <button type="button" data-car-index="2" aria-label="Mercedes-Benz S 600 W221 anzeigen" aria-pressed="false"></button>
-      <button type="button" data-car-index="3" aria-label="BMW M3 Competition anzeigen" aria-pressed="false"></button>
+    <div class="showroom-info"><div><h2 data-car-title>BMW X5 M</h2><p data-car-subtitle>G05 · SUV</p></div><button type="button" data-car-stop hidden>3D beenden</button></div>
+    <p class="showroom-status" data-car-status id="showroomHelp">Die interaktive Ansicht wird von Sketchfab geladen.</p>
+    <p class="showroom-credit">3D-Modell von <a data-car-source href="https://sketchfab.com/3d-models/bmw-x5-m-g05-4abeaa4dfee24ae5a49e12b624882e1b" target="_blank" rel="noopener noreferrer">Mona x Supercars</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a></p>
+    <div class="showroom-tabs" role="group" aria-label="Fahrzeug auswählen">
+      <button type="button" data-car-index="0" aria-pressed="true">X5 M</button>
+      <button type="button" data-car-index="1" aria-label="Mercedes-AMG CLS 63 S" aria-pressed="false">CLS 63 S</button>
+      <button type="button" data-car-index="2" aria-label="Mercedes-Benz S-Klasse W221" aria-pressed="false">W221</button>
+      <button type="button" data-car-index="3" aria-label="BMW M3 Competition" aria-pressed="false">M3</button>
     </div>
   </div>
 </section>
@@ -91,9 +89,9 @@
 
 <section class="how" id="how"><div class="section-heading centered"><span class="eyebrow" data-i18n="howIt">HOW IT WORKS</span><h2 data-i18n="howTitle">Parts shopping, without the parts knowledge.</h2><p data-i18n="howText">Vehicle data is used first. Fitment confidence is shown before you choose a part.</p></div><div class="steps"><article><span>01</span><div class="step-icon">🚗</div><h3 data-i18n="step1">Identify your vehicle</h3><p data-i18n="step1p">Use the live vehicle database, a VIN, or upload a document/photo for identifier extraction.</p></article><article><span>02</span><div class="step-icon">⌕</div><h3 data-i18n="step2">Tell us what you need</h3><p data-i18n="step2p">Search by part name. PartKryx keeps the selected vehicle attached to the search.</p></article><article><span>03</span><div class="step-icon">✓</div><h3 data-i18n="step3">Choose your match</h3><p data-i18n="step3p">Compare value, premium and OEM options, with uncertainty shown clearly.</p></article></div></section>
 <section class="why" id="why"><div><span class="eyebrow" data-i18n="built">BUILT DIFFERENT</span><h2 data-i18n="builtTitle">The simple way to find vehicle parts.</h2></div><div class="feature-list"><div><b>01</b><div><h3 data-i18n="f1">Vehicle-first search</h3><p data-i18n="f1p">Vehicle selection comes before part matching, reducing generic and incorrect results.</p></div></div><div><b>02</b><div><h3 data-i18n="f2">Clear compatibility</h3><p data-i18n="f2p">No fake certainty. Missing fitment information is called out and explained.</p></div></div><div><b>03</b><div><h3 data-i18n="f3">Your preference, your price</h3><p data-i18n="f3p">Find the cheapest good option, best value, premium quality or original parts.</p></div></div></div></section>
-</main><footer><div class="brand"><span class="brand-mark">PK</span><span>Part<span>Kryx</span></span></div><p>Find the right part. First time.</p><small>© 2026 PartKryx · Smarter vehicle parts search</small><span class="source-credits">Vehicle data by <a href="https://vehiclesdb.com" target="_blank" rel="noopener noreferrer">VehiclesDB</a> (CC BY 4.0, <a href="https://github.com/zzfizez-ux/CarParts/blob/main/data/VEHICLESDB-ATTRIBUTION.md" target="_blank" rel="noopener noreferrer">Quellnachweise</a>) · Diagnose-Hinweise: <a href="https://github.com/MechanicDB/MechanicDB-public" target="_blank" rel="noopener noreferrer">MechanicDB</a> (ODbL 1.0) · Modelle und Baureihen: <a href="https://github.com/gor3a/vehicle-makes-models">vehicle-makes-models</a> / autoevolution.com · <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a> · <a href="series-index.js">bearbeiteter Modellindex</a></span><span class="site-version" aria-label="Website-Version">PartKryx Build 59 · 01.12.2026</span></footer>
+</main><footer><div class="brand"><span class="brand-mark">PK</span><span>Part<span>Kryx</span></span></div><p>Find the right part. First time.</p><small>© 2026 PartKryx · Smarter vehicle parts search</small><span class="source-credits">Vehicle data by <a href="https://vehiclesdb.com" target="_blank" rel="noopener noreferrer">VehiclesDB</a> (CC BY 4.0, <a href="https://github.com/zzfizez-ux/CarParts/blob/main/data/VEHICLESDB-ATTRIBUTION.md" target="_blank" rel="noopener noreferrer">Quellnachweise</a>) · Diagnose-Hinweise: <a href="https://github.com/MechanicDB/MechanicDB-public" target="_blank" rel="noopener noreferrer">MechanicDB</a> (ODbL 1.0) · Modelle und Baureihen: <a href="https://github.com/gor3a/vehicle-makes-models">vehicle-makes-models</a> / autoevolution.com · <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a> · <a href="series-index.js">bearbeiteter Modellindex</a></span><span class="site-version" aria-label="Website-Version">PartKryx Build 60 · 02.12.2026</span></footer>
 <div class="toast" id="toast" role="status" aria-live="polite"></div><div class="modal-backdrop" id="modalBackdrop"><div class="modal" role="dialog" aria-modal="true" aria-label="PartKryx"><button class="modal-close" id="modalClose" aria-label="Schließen">×</button><div id="modalContent"></div></div></div>
-<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" integrity="sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F" crossorigin="anonymous" defer></script><script src="catalog-config.js?v=28"></script><script src="popular-models.js?v=20261129-build58"></script><script src="open-oilfilters.js?v=20261115-cache18"></script><script src="vin-check.js?v=20261115-vin17"></script><script src="series-index.js?v=23"></script><script type="module" src="app.js?v=20261201-build59"></script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" integrity="sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F" crossorigin="anonymous" defer></script><script src="catalog-config.js?v=28"></script><script src="popular-models.js?v=20261129-build58"></script><script src="open-oilfilters.js?v=20261115-cache18"></script><script src="vin-check.js?v=20261115-vin17"></script><script src="series-index.js?v=60"></script><script type="module" src="app.js?v=20261202-build60"></script>
 <dialog id="accountDialog" aria-labelledby="accountTitle">
 <button type="button" data-close aria-label="Schließen">×</button>
 <h2 id="accountTitle">Anmelden</h2><p data-identity></p>
@@ -111,6 +109,6 @@
 </dialog>
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.8/dist/umd/supabase.js" integrity="sha384-l7yJnh/cWKcqeTC5adHUdc5b+J4Kb2QTGRSkCQehn1YT5xEFlrgwnXOYuvrtI1F6" crossorigin="anonymous"></script>
 <script defer src="account.js?v=31"></script>
-<script type="module" src="showroom.js?v=51.2"></script>
+<script type="module" src="showroom.js?v=60"></script>
 </body></html>
 

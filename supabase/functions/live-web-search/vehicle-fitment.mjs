@@ -1,4 +1,4 @@
-import {partAliases} from "./part-search.mjs?v=59";
+import {partAliases} from "./part-search.mjs?v=60";
 export function words(value) {
   return String(value ?? "").normalize("NFKD").toLowerCase().replace(/\p{M}/gu, "")
     .replace(/ß/g, "ss").replace(/[^a-z0-9]+/g, " ").trim();
@@ -21,6 +21,10 @@ const catalogueSeries = {
   "bmw/x3": {"F25":["X3 (2010)","X3 (2014)"]},
   "bmw/x5": {"E70":["X5 (2007)","X5 (2010)"]},
   "bmw/i3": {"I01":["i3 (2013)","i3 (2017)"]},
+  "nissan/leaf": {
+    "ZE0":["AZE0","Leaf I","Leaf (2010)","Leaf (2013)","Leaf I (ZE0)"],
+    "ZE1":["Leaf II","Leaf (2017)","Leaf (2022)","Leaf II (ZE1)"]
+  },
   "dacia/logan": {
     "Logan I":["Logan (2004)","Logan (2008)","Logan I (LS)"],
     "Logan II":["Logan (2012)","Logan (2016)","Logan MCV II"],
@@ -121,6 +125,23 @@ function phraseIn(haystack, needle) {
   return Boolean(needle) && (" " + haystack + " ").includes(" " + needle + " ");
 }
 
+export function marketVehicleTerms(vehicle) {
+  const series=String(vehicle.series||"").replace(/\s*\((?:18|19|20)\d{2}\)\s*$/, "").trim();
+  const model=words(vehicle.model);
+  const repeated=model && (words(series)+" ").startsWith(model+" ");
+  return [vehicle.make,repeated?"":vehicle.model,series].filter(Boolean);
+}
+
+export function modelInText(vehicle,text) {
+  return phraseIn(words(text),words(vehicle.model));
+}
+
+export function yearConflict(vehicle,title) {
+  const ranges=[...String(title||"").matchAll(/\b((?:19|20)\d{2})\s*(?:[-–—/]|bis|to)\s*((?:19|20)\d{2})\b/gi)]
+    .map(([,start,end])=>[Number(start),Number(end)]).filter(([start,end])=>start<=end);
+  return Boolean(vehicle.year && ranges.length && !ranges.some(([start,end])=>vehicle.year>=start&&vehicle.year<=end));
+}
+
 // Only explicit evidence can confirm or contradict a selected generation.
 export function seriesEvidence(vehicle, text, otherSeries = []) {
   const {make, model, series} = vehicle;
@@ -170,6 +191,11 @@ export function hasPartNumber(text, number) {
 
 export function variantConflict(vehicle, text) {
   const brand = words(vehicle.make);
+  if (brand==="volkswagen" && /^(kafer|kaefer|beetle)$/.test(words(vehicle.model))) {
+    const trim=words(vehicle.engine).match(/^(1200|1300|1302|1303|1500)\b/)?.[1];
+    const offered=[...words(text).matchAll(/\b(?:kafer|kaefer|beetle) (1200|1300|1302|1303|1500)\b/g)];
+    return !!trim && offered.length>0 && !offered.some(match=>match[1]===trim);
+  }
   const pattern = brand === "bmw" ? /\b[1-8]\d{2}\s*[ide]\b/g
     : /^mercedes/.test(brand) ? /\b(?:cls|cla|cl|glc|gle|gls|gl|sl|a|b|c|e|s|g)\s*\d{2,3}(?:\s*[de])?\b/g : null;
   if (!pattern) return false;
@@ -184,7 +210,10 @@ export function isInternalEnginePart(term, category = "") {
 }
 
 export function electricDrive(vehicle) {
-  return words(vehicle.make)==="tesla" || /(?:^|\s[–—-]\s)elektro$/i.test(String(vehicle.engine||"").trim());
+  const engine=words(vehicle.engine);
+  return words(vehicle.make)==="tesla" ||
+    /\b(elektro|elektrisch|elektromotor|electric|bev)\b/.test(engine) &&
+    !/\b(hybrid|plug in|phev|mhev|fhev|e power)\b/.test(engine);
 }
 
 function engineCodes(vehicle, text, fromSelection = false) {
@@ -274,7 +303,7 @@ export function matchesPosition(term, ...labels) {
   const wanted = words(term);
   const found = words(labels.join(" ")).replace(/\bein und auslass(nockenwelle)?\b/g,"einlass und auslass$1");
   for (const synonyms of [
-    /\b(vorn|vorne|vorder|vorderachse|front)\b/, /\b(hinten|hinter|hinterachse|rear)\b/,
+    /\b(vorn|vorne|vordere?[rns]?|vorderachse|front)\b/, /\b(hinten|hintere?[rns]?|hinterachse|rear)\b/,
     /\b(links|left)\b/, /\b(rechts|right)\b/, /\b(oben|upper)\b/, /\b(unten|lower)\b/,
     intakePattern,exhaustPattern
   ]) {

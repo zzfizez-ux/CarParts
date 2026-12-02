@@ -1,5 +1,5 @@
-import {batterySearch,batterySpecifications,exhaustPart,requestedProduct} from "./product-kind.mjs?v=59";
-import {camshaftPosition,electricDrive,hasPartNumber,isInternalEnginePart,partNumber,selectedEngineCode,seriesEvidence,transmissionConflict,words} from "./vehicle-fitment.mjs?v=59";
+import {batterySearch,batterySpecifications,exhaustPart,requestedProduct} from "./product-kind.mjs?v=60";
+import {camshaftPosition,electricDrive,hasPartNumber,isInternalEnginePart,partNumber,selectedEngineCode,seriesEvidence,transmissionConflict,words} from "./vehicle-fitment.mjs?v=60";
 import {e92Camshaft} from "./e92-camshafts.mjs?v=54";
 
 const limits = {battery_technology:3, battery_capacity:3, engine:160, engine_code:16, transmission:80, oe_number:40, axle:10, side:10, equipment_code:3, camshaft_position:8};
@@ -209,10 +209,11 @@ export function searchPlan(vehicle,term,category,details={},engines=[],applicati
   const fordFilter=words(vehicle.make)==="ford" && ["olfilter","innenraumfilter"].includes(type);
   const ask=(key,label,help,options=[],optional=["oe_number","equipment_code","transmission","camshaft_position"].includes(key),prominent=false)=>
     questions.push({key,label,help,options,max_length:limits[key],optional,prominent});
+  const engineDependent=mechanical||/^(olfilter|kraftstofffilter|turbolader|einspritzdusen|motorsteuergerat|getriebesteuergerat|getriebemechatronik)\b/.test(type);
   const namedSciroccoR=words(vehicle.make)==="volkswagen" && /\bscirocco r\b/.test(words(vehicle.model+" "+vehicle.series));
   if (!engine && !battery && !(namedSciroccoR&&exhaustPart(term,category))) {
     ask("engine","Genaue Motorisierung / Elektro-Variante","Motorcode und Leistung stehen z. B. in Fahrzeugunterlagen. Wähle nur die tatsächlich vorhandene Variante.",
-      [...new Set(engines.map(row=>row.designation))].map(value=>({value,label:value})));
+      [...new Set(engines.map(row=>row.designation))].map(value=>({value,label:value})),!engineDependent);
   } else if (fordFilter && !engines.some(row=>words(row.designation)===words(engine))) {
     const options=fordFilterChoices(engine,engines);
     if(options.length)ask("engine","Ford-Motorisierung bestätigen",
@@ -226,6 +227,8 @@ export function searchPlan(vehicle,term,category,details={},engines=[],applicati
   }
   if (/brems|brake|stossdampfer|querlenker|radlager|antriebswelle|achse/.test(type) && !selected.axle)
     ask("axle","Vorder- oder Hinterachse?","Die Einbauposition unterscheidet die Ausführungen.",[{value:"front",label:"Vorne"},{value:"rear",label:"Hinten"}]);
+  if (type==="niveausensor" && !selected.axle)
+    ask("axle","Wo sitzt der Niveausensor?","Die Einbauposition grenzt die Auswahl ein.",[{value:"front",label:"Vorne"},{value:"rear",label:"Hinten"}],true);
   if (/spiegel|scheinwerfer|ruckleucht|querlenker|antriebswelle|spurstangenkopf/.test(type) && !selected.side)
     ask("side","Linke oder rechte Fahrzeugseite?","Links und rechts werden in Fahrtrichtung angegeben.",[{value:"left",label:"Links"},{value:"right",label:"Rechts"}]);
   if (/getriebe|kupplungsaktuator|transmission/.test(type))

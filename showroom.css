@@ -1,8 +1,32 @@
-.showroom{position:relative;isolation:isolate;min-width:0;background:radial-gradient(ellipse at 55% 30%,#2b3947 0,#151f29 48%,#0d141c 100%);color:#f5f8fa;border:1px solid #34414d;border-radius:24px;overflow:hidden;box-shadow:0 26px 75px #0d172629}
-.showroom-top{display:flex;align-items:center;justify-content:space-between;padding:25px 26px 0;color:#bac6d0;font-size:12px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase}.showroom-controls{display:flex;gap:7px;align-items:center}.showroom button{border:1px solid #ffffff26;color:#eaf0f5;background:#ffffff08;border-radius:9px;min-width:34px;min-height:34px;padding:4px 9px;font-size:14px}.showroom button:hover,.showroom button:focus-visible{background:#ffffff19;border-color:#8aa1b8}.showroom button:focus-visible,.showroom canvas:focus-visible{outline:2px solid #ef785d;outline-offset:-3px}
-.showroom-stage{position:relative;aspect-ratio:1.5;min-height:260px;max-height:410px}.showroom-stage::before{content:"";position:absolute;inset:23% 5% 10%;background:radial-gradient(ellipse,#d9e6f00d,transparent 68%);pointer-events:none}.showroom-stage::after{content:"";position:absolute;inset:65% 13% 8%;border-radius:50%;background:radial-gradient(ellipse,#0009,transparent 70%);filter:blur(9px);z-index:-1}.showroom canvas{display:block;width:100%;height:100%;position:absolute;inset:0;touch-action:pan-y;cursor:grab}.showroom canvas.dragging{cursor:grabbing}.showroom-stage [hidden]{display:none}.showroom-unavailable .showroom-stage{min-height:140px}.showroom-view-tools{position:absolute;right:20px;bottom:10px;display:flex;gap:6px;z-index:3}
-.showroom-bottom{padding:0 26px 24px}.showroom-info{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}.showroom-info h2{font:800 clamp(20px,2vw,27px)/1.25 Manrope,sans-serif;letter-spacing:-.5px}.showroom-info p{font-size:13px;color:#9cabb8;margin-top:7px}.showroom-counter{color:#8a9baa;font-size:12px;white-space:nowrap;padding-top:7px}.showroom-status{color:#9cabb8;font-size:12px;line-height:1.6;margin-top:20px}.showroom-tabs{display:flex;gap:6px;align-items:center;margin:19px 0 0}.showroom-tabs button{height:5px;min-height:5px;min-width:0;flex:1;padding:0;border:0;background:#ffffff20;border-radius:4px;position:relative}.showroom-tabs button::before{content:"";position:absolute;inset:-9px 0}.showroom-tabs button[aria-pressed=true]{background:#e95a3d}.hero-visual:has(.showroom){padding:0;display:block}.selected-vehicle-summary{margin-top:15px;border:1px solid var(--line);border-radius:12px;padding:15px 17px;background:var(--card)}.selected-vehicle-summary .vehicle-top{padding:0 0 10px;font-size:10px}.selected-vehicle-summary .vehicle-info{padding:0}.selected-vehicle-summary .vehicle-info strong{font-size:14px}.selected-vehicle-summary .vehicle-info span{font-size:12px}
-@media(max-width:760px){.showroom-stage{min-height:240px;aspect-ratio:1.45}.showroom-top{padding:20px 20px 0}.showroom-bottom{padding:0 20px 22px}.showroom-info h2{font-size:22px}.showroom-status{margin-top:14px}.selected-vehicle-summary{margin-top:12px}}
-@media(prefers-reduced-motion:reduce){.showroom *{scroll-behavior:auto!important;transition:none!important}}
-
-.showroom [data-car-pause]{font-size:12px;min-width:58px}.showroom-info h2{max-width:100%}
+.showroom{min-width:0;background:#141d26;color:#f5f8fa;border:1px solid #34414d;border-radius:22px;overflow:hidden;box-shadow:0 24px 60px #0d172629}
+.showroom-top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;font-size:13px;font-weight:750;color:#cbd6df}
+.showroom-controls{display:flex;gap:6px;align-items:center}
+.showroom button{border:1px solid #ffffff36;color:#f5f8fa;background:#ffffff0b;border-radius:9px;min-width:38px;min-height:38px;padding:5px 10px;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+.showroom button:hover{background:#ffffff21}
+.showroom button:focus-visible,.showroom iframe:focus-visible,.showroom a:focus-visible{outline:2px solid #f0927b;outline-offset:2px}
+.showroom [data-car-pause]{min-width:64px}
+.showroom-stage{position:relative;aspect-ratio:16/9;min-height:245px;background:#1e2833;border-block:1px solid #ffffff21}
+.showroom-stage img,.showroom-viewer,.showroom-viewer iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.showroom-stage img{object-fit:cover;color:#cbd6df;text-align:center}
+.showroom-viewer:empty{display:none}
+.showroom-viewer iframe{display:block;background:#1e2833}
+.showroom button.showroom-load{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);white-space:nowrap;background:#131e29;color:#fff;border-color:#e4edf0ab;box-shadow:0 3px 20px #0006;min-height:44px;padding-inline:16px}
+.showroom button.showroom-load:hover{background:#263646}
+.showroom-bottom{padding:16px 18px 18px}
+.showroom-info{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.showroom-info h2{color:#f5f8fa;font:800 clamp(19px,2vw,26px)/1.22 Manrope,sans-serif;letter-spacing:-.4px;margin:0}
+.showroom-info p{font-size:14px;color:#bfccd8;margin-top:4px}
+.showroom-status,.showroom-credit{color:#c3ccd5;font-size:13px;line-height:1.55;margin-top:10px}
+.showroom-credit{margin-top:4px}
+.showroom-credit a{color:inherit;text-decoration:underline;text-underline-offset:2px}
+.showroom-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-top:14px}
+.showroom-tabs button{min-width:0;min-height:40px;padding-inline:4px}
+.showroom-tabs button[aria-pressed=true]{border-color:#f0927b;background:#f0927b24}
+.showroom [hidden]{display:none}
+.hero-visual:has(.showroom){padding:0;display:block}
+.selected-vehicle-summary{margin-top:15px;border:1px solid var(--line);border-radius:12px;padding:15px 17px;background:var(--card)}
+.selected-vehicle-summary .vehicle-top{padding:0 0 10px;font-size:10px}
+.selected-vehicle-summary .vehicle-info{padding:0}
+.selected-vehicle-summary .vehicle-info strong{font-size:14px}
+.selected-vehicle-summary .vehicle-info span{font-size:12px}
+@media(max-width:760px){.showroom-stage{min-height:220px}.showroom-top{padding:12px 14px}.showroom-bottom{padding:14px}.showroom-tabs button{min-height:44px}.selected-vehicle-summary{margin-top:12px}}

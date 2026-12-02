@@ -188,7 +188,6 @@ window.CarPartsModelIndex = {
    "B4 BITURBO COUPE",
    "B4 BITURBO COUPE AL",
    "B4 BITURBO COUPE ALLRAD",
-   "B4 GRAN COUP?",
    "B4 GRAN COUPE",
    "B4 S BITURBO",
    "B4 S BITURBO CABRIO",
@@ -4369,7 +4368,7 @@ window.CarPartsModelIndex = {
  "TVR": {
   "group": "tvr",
   "models": [
-   "\"Wedge Series\"",
+   "Wedge Series",
    "Cerbera",
    "Chimaera",
    "Griffith",

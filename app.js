@@ -1,13 +1,13 @@
 import {offerOpeningLink} from "./supabase/functions/live-web-search/product-link.mjs?v=51";
 import {garageItem,garagePrice,garageVehicle,garageVehicleKey,readGarageParts} from "./garage-parts.js?v=56";
-import {understandPartQuery} from "./supabase/functions/live-web-search/part-search.mjs?v=59";
-import {bindPartSearchHints,renderQueryUnderstanding} from "./smart-search-ui.js?v=59";
-import {effectiveVehicle, searchPlan, validateSearchDetails} from "./supabase/functions/live-web-search/search-guide.mjs?v=59";
+import {understandPartQuery} from "./supabase/functions/live-web-search/part-search.mjs?v=60";
+import {bindPartSearchHints,renderQueryUnderstanding} from "./smart-search-ui.js?v=60";
+import {effectiveVehicle, searchPlan, validateSearchDetails} from "./supabase/functions/live-web-search/search-guide.mjs?v=60";
 import {renderOfferComparison} from "./offer-comparison-ui.js?v=59";
 import {renderSearchGuide} from "./search-guide-ui.js?v=53";
-import "./supabase-catalog.js?v=59";
-import {availableSeries, displayModel, loadSeries, selectedSeries, seriesEngines, updateSeriesYears, years} from "./vehicle-series.js?v=59";
-import {seriesEvidence} from "./supabase/functions/live-web-search/vehicle-fitment.mjs?v=59";
+import "./supabase-catalog.js?v=60";
+import {availableSeries, displayModel, loadSeries, selectedSeries, seriesEngines, updateSeriesYears, years} from "./vehicle-series.js?v=60";
+import {electricDrive,marketVehicleTerms,seriesEvidence} from "./supabase/functions/live-web-search/vehicle-fitment.mjs?v=60";
 
 const API="https://vpic.nhtsa.dot.gov/api/vehicles";
 const CATALOG_DEMO=false;
@@ -329,14 +329,14 @@ function placeholderPartImage(kind){
 }
 function inlineCatalogEmpty(term,unavailable=false){
  const title=unavailable?"Teilekatalog aktuell nicht erreichbar":
-  "Für diese Fahrzeugauswahl noch keine belegten Artikel";
+  "Kein Angebot für diese Suche gefunden";
  const details=unavailable?
-  "Die Datenbankanfrage hat nicht funktioniert. Es werden keine geschätzten Angebote angezeigt.":
-  "PartKryx hat für diesen Suchbegriff und diese genaue Motorvariante noch keinen überprüften Teile-Datensatz. Wir zeigen bewusst keine erfundenen Preise oder unbestätigte Passformen.";
+  "Teile des Katalogs waren gerade nicht erreichbar. Probier es in Kürze erneut.":
+  "Die verfügbaren Quellen liefern gerade keinen passenden Treffer. Ergänze bekannte Fahrzeugdaten oder probier eine andere Teilebezeichnung.";
  $("resultsTitle").textContent="Teilesuche · "+(state.vehicle?vehicleLabel(state.vehicle):"PartKryx");
  $("resultsGrid").innerHTML='<div class="catalog-empty"><div class="catalog-empty-icon">⌕</div><h3>'+title+
   '</h3><p>'+details+'</p><div class="catalog-empty-query">Suchbegriff: <strong>'+esc(term)+
-  '</strong></div><p class="catalog-empty-tip">Tipp: Motorcode, Baujahr und genaue Teilebezeichnung helfen, den Artikel einzugrenzen.</p></div>';
+  '</strong></div></div>';
  setCatalogStatus(unavailable?"error":"empty");
 }
 function clearOfferComparison(){const node=$("offerComparison");if(node){node.replaceChildren();node.hidden=true;}}
@@ -595,16 +595,17 @@ function showRapidReferences(panel,parts){
 }
 
 function merchantNotice(data){
- const hasOffers=!!data.products?.length;
+ const hasOffers=data.products?.some(offer=>Number.isFinite(offer.price)&&offer.price>0);
  if(data.products?.some(offer=>offer.stale_price))return "Einige Shopping-Preise stammen aus der letzten Abfrage. Der jeweilige Preisstand steht beim Angebot.";
  if(data.web_status==="not_configured"&&!hasOffers)return "Die ergänzende Recherche ist noch nicht verfügbar. Vorhandene Herstellerdaten bleiben durchsuchbar.";
  if(data.web_status==="access")return "Die ergänzende Websuche ist gerade nicht verfügbar.";
  if(data.status==="busy")return "Für dieses Fahrzeug und Teil läuft bereits eine Suche. Bitte versuche es in Kürze erneut.";
  if(data.merchant_status==="quota")return "Das Tageslimit für Händlerabfragen ist erreicht.";
  if(data.merchant_status==="cooldown")return "Neue Händlerabfragen für dieses Teil sind in wenigen Minuten verfügbar.";
+ const providerStatuses=[data.web_status,data.shopping_status,data.relaxed_shopping_status];
+ if(!hasOffers&&providerStatuses.includes("quota"))return "Das Tageslimit der Websuche ist erreicht.";
+ if(!hasOffers&&providerStatuses.includes("provider_error"))return "Die ergänzende Websuche ist gerade nicht erreichbar.";
  if(data.merchant_failures?.length)return "Einige Händlerdaten waren gerade nicht abrufbar.";
- if((data.web_status==="quota"||data.shopping_status==="quota")&&!hasOffers)return "Das Tageslimit der Websuche ist erreicht.";
- if(data.web_status==="provider_error"&&!hasOffers)return "Die ergänzende Websuche ist gerade nicht erreichbar.";
  return "";
 }
 
@@ -629,11 +630,15 @@ async function showSharedResearch(vehicle,term,requestId,catalogue){
    !rows.some(row=>row.assessment?.status==="catalogue_match")))showSearchGuide(data.search_plan,term);
   panel.replaceChildren();
   const comparison=renderOfferComparison($("offerComparison"),{catalogue:rows,products,sources:links,provider:data.provider},garageOfferActions(vehicle));
-  if(!comparison.offers.length&&!literalSearch&&understandPartQuery(term).recognized==="Getriebesteuergerät"){
+  const missingPart=!comparison.offers.length&&!literalSearch?understandPartQuery(term).recognized:"";
+  const alternativePart=missingPart==="Getriebesteuergerät"?"Getriebemechatronik":missingPart==="Ladebuchse"?"Ladebuchsenverriegelung":"";
+  if(alternativePart){
    const alternative=document.createElement("aside");alternative.className="smart-search";
-   const text=document.createElement("p");text.textContent="Das Steuergerät wird teilweise zusammen mit der kompletten Getriebemechatronik angeboten. Du kannst diese Baugruppe zusätzlich suchen.";
-   const button=document.createElement("button");button.type="button";button.className="smart-search-choice";button.textContent="Komplette Getriebemechatronik suchen";
-   button.onclick=()=>choosePartSuggestion({query:"Getriebemechatronik"});alternative.append(text,button);panel.append(alternative);
+   const text=document.createElement("p");text.textContent=missingPart==="Ladebuchse"?
+    "Falls du den Antrieb suchst, der den Ladestecker festhält, wähle die Ladebuchsenverriegelung.":
+    "Das Steuergerät wird teilweise zusammen mit der kompletten Getriebemechatronik angeboten.";
+   const button=document.createElement("button");button.type="button";button.className="smart-search-choice";button.textContent=alternativePart+" suchen";
+   button.onclick=()=>choosePartSuggestion({query:alternativePart});alternative.append(text,button);panel.append(alternative);
   }
   const offered=new Set(products.map(item=>item.sku).filter(Boolean));
   showManufacturerReferences(panel,references.filter(row=>!offered.has(row.manufacturer_part_number)));
@@ -651,7 +656,7 @@ async function showSharedResearch(vehicle,term,requestId,catalogue){
   const rows=await catalogue;
   if(requestId!==catalogRequest)return {};
   const comparison=renderOfferComparison($("offerComparison"),{catalogue:rows},garageOfferActions(vehicle));
-  return {hasProducts:comparison.rows.length>0,comparison:comparison.rows.length>0};
+  return {hasProducts:comparison.offers.length>0,hasReferences:comparison.rows.length>0,comparison:comparison.rows.length>0};
  }
 }
 
@@ -841,10 +846,9 @@ async function search(options={}){
  if(searchedVehicle?.series&&!strict&&!window.CarPartsDB?.diagnosticCode(q)&&
    ($("offerComparison").hidden||battery)){
   const v=effectiveVehicle(searchedVehicle,searchDetails);
-  const lowVoltage=v.make==="Tesla"||/\belektro$/i.test(v.engine);
+  const lowVoltage=electricDrive(v);
   const part=battery?(lowVoltage?"Niedervolt Zusatzbatterie":"Starterbatterie"):q;
-  const series=v.series.toLowerCase().startsWith(v.model.toLowerCase())?v.series:[v.model,v.series].join(" ");
-  const query=[part,v.make,series,v.year,v.engine,searchDetails.battery_technology?.toUpperCase(),
+  const query=[part,...marketVehicleTerms(v),v.year,v.engine,searchDetails.battery_technology?.toUpperCase(),
    searchDetails.battery_capacity&&searchDetails.battery_capacity+" Ah",searchDetails.oe_number].filter(Boolean).join(" ");
   const url=new URL("https://www.google.com/search");
   url.search=new URLSearchParams({q:query,tbm:"shop",hl:"de",gl:"de"}).toString();

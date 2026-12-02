@@ -2,7 +2,7 @@ import {exhaustPart,requestedProduct} from "./product-kind.mjs";
 import {money, offerFacts} from "./offer-facts.mjs";
 import {parseHTML} from "npm:linkedom@0.18.12";
 import {estoreProduct,matchesCamshaftProduct,microdataProduct} from "./merchant-product.mjs";
-import {hasPartNumber,isInternalEnginePart,matchesPartText,matchesPosition,matchesSelectedEngine,mechanicalEngineConflict,partNumber,selectedEngineCode,seriesEvidence,variantConflict,words} from "./vehicle-fitment.mjs";
+import {hasPartNumber,isInternalEnginePart,matchesPartText,matchesPosition,matchesSelectedEngine,mechanicalEngineConflict,modelInText,partNumber,selectedEngineCode,seriesEvidence,variantConflict,words,yearConflict} from "./vehicle-fitment.mjs";
 
 const frankfurt = "shop.autoersatzteile-frankfurt.de";
 const kunzmann = "www.kunzmann.de";
@@ -18,7 +18,8 @@ const stores: Record<string,string> = {
   "www.cs-parts.de":"CS-Parts", "www.baum-bmwshop24.de":"Baum BMWshop24",
   "www.aze-tuning.de":"AZE Tuning", "dein-sportauspuff.de":"Dein-Sportauspuff",
   "sportauspuff-guenstiger.de":"Sportauspuff Günstiger", "wojstoperformance.de":"Wojsto Performance",
-  "www.hubauer-shop.de":"HUBAUER-Shop", "www.estore-central.com":"eStore Central", "www.emiauto.eu":"EmiAuto"
+  "www.hubauer-shop.de":"HUBAUER-Shop", "www.estore-central.com":"eStore Central", "www.emiauto.eu":"EmiAuto",
+  "www.rbmperformance.com":"RBM Performance", "www.rbmsaabparts.com":"RBM Performance", "ovoko.de":"Ovoko"
 };
 const articlePages: Record<string,string[]> = {
   W7015:["https://www.kfzparts24.de/de/i673041/mann-filter-oelfilter-w-7015/1187526","https://www.atp-autoteile.de/de/product/985661-mann-filter-oelfilter","https://levoil.de/produkt/mann-filter-oelfilter-w-7015-passend-fuer-ford-fiesta-focus-c-max-kuga-mondeo-transit-connect-volvo-land-rover/","https://www.motointegrator.de/artikel/1272184-oelfilter-mann-filter-w-7015"],
@@ -185,7 +186,8 @@ async function product(source:Page, vehicle:Vehicle, term:string, category:strin
   }
   const productNodes=nodes.filter(node=>node && [node["@type"]].flat().some(t=>t==="Product"||t==="https://schema.org/Product"));
   if (!productNodes.length || source.reviewedExhaust) {
-    const selector=["www.emiauto.eu","www.kfzparts24.de","www.aze-tuning.de","dein-sportauspuff.de","sportauspuff-guenstiger.de","wojstoperformance.de"].includes(url.hostname)
+    const selector=["www.rbmperformance.com","www.rbmsaabparts.com"].includes(url.hostname) ? '.detail-produit[itemscope][itemtype="http://data-vocabulary.org/Product"]'
+      : ["www.emiauto.eu","www.kfzparts24.de","www.aze-tuning.de","dein-sportauspuff.de","sportauspuff-guenstiger.de","wojstoperformance.de"].includes(url.hostname)
       ? '[itemscope][itemtype$="/Product"]' : undefined;
     const structured=microdataProduct(doc,selector) || (url.hostname==="www.estore-central.com"?estoreProduct(doc):undefined);
     if (structured) productNodes.push(structured);
@@ -204,7 +206,8 @@ async function product(source:Page, vehicle:Vehicle, term:string, category:strin
   const image = [item?.image].flat()[0];
   const imageRaw = (typeof image==="string" ? image : image?.url || image?.contentUrl) || metadata(doc,"og:image");
   const photo = typeof imageRaw==="string" ? httpsUrl(imageRaw,url.href) : null;
-  const name = String(item?.name || doc.querySelector("h1")?.textContent || "").trim();
+  const listingTitle=String(item?.name || doc.querySelector("h1")?.textContent || "").trim();
+  const name=url.hostname==="ovoko.de" ? listingTitle.replace(/,\s*[\d.,\s]+\s*€\s*\|\s*OVOKO$/i,"") : listingTitle;
   if (!name || (!item && !source.article)) throw new Error("product_metadata");
   const price=currency==="EUR" && parsedPrice!==null && parsedPrice>0 ? parsedPrice : null;
 
@@ -219,9 +222,9 @@ async function product(source:Page, vehicle:Vehicle, term:string, category:strin
   const article = source.article;
   const mechanical=isInternalEnginePart(term,category);
   const engineListed=mechanical&&matchesSelectedEngine(vehicle,[identity,description].join(" "));
-  if ((!article?.camshaft_position&&evidence==="conflict") ||
+  if ((!article?.camshaft_position&&evidence==="conflict") || (!article && (variantConflict(vehicle,identity)||yearConflict(vehicle,name))) ||
       (!article && !matchesPosition(term,name,source.expectedSku?description:""))) return null;
-  if (mechanical && !article && (mechanicalEngineConflict(vehicle,identity)||variantConflict(vehicle,identity))) return null;
+  if (mechanical && !article && mechanicalEngineConflict(vehicle,identity)) return null;
   if (article) {
     if (!hasPartNumber(identity,article.manufacturer_part_number)) return null;
     // A retailer may use a different SKU. The manufacturer and article number must still agree.
@@ -239,7 +242,11 @@ async function product(source:Page, vehicle:Vehicle, term:string, category:strin
     if (!hasPartNumber([name,sku].join(" "),source.expectedSku) || !engineListed || !matchesPartText(name+" "+description,term,category)) return null;
   } else {
     if (mechanical && !engineListed) return null;
-    if ((evidence!=="match" && !engineListed && seriesEvidence(vehicle,source.context||"")!=="match") ||
+    const application=[identity,description].join(" ");
+    const broaderEvidence=seriesEvidence(vehicle,application);
+    const make=words(vehicle.make);
+    const namedModel=modelInText(vehicle,application) && (" "+words(application)+" ").includes(" "+make+" ");
+    if (broaderEvidence==="conflict" || (broaderEvidence!=="match" && !engineListed && !namedModel && seriesEvidence(vehicle,source.context||"")!=="match") ||
         !matchesPartText(name,term,category)) return null;
     // These remain unconfirmed merchant candidates, including safety-relevant parts.
   }
@@ -265,7 +272,8 @@ async function product(source:Page, vehicle:Vehicle, term:string, category:strin
 async function findPages(input:string, article:Article|undefined, vehicle:Vehicle, term:string, category:string, loaded?:Awaited<ReturnType<typeof shopPage>>) {
   const {doc,url} = loaded||await shopPage(input);
   const pages:Page[] = [];
-  const links = doc.querySelectorAll('.productbox a[href], .product-wrapper a[href], .listing-item a[href], .listing-item__name a[href], .product-list__item a[href], a.woocommerce-LoopProduct-link[href], a.woocommerce-loop-product__link[href]');
+  const links = doc.querySelectorAll(url.hostname==="ovoko.de" ? 'a[href*="/gebrauchte-ersatzteile/"]'
+    : '.productbox a[href], .product-wrapper a[href], .listing-item a[href], .listing-item__name a[href], .product-list__item a[href], a.woocommerce-LoopProduct-link[href], a.woocommerce-loop-product__link[href]');
   const context=[doc.querySelector("h1")?.textContent,doc.title].filter(Boolean).join(" ");
   const candidates=[...links].map(link=>({href:link.getAttribute("href")||"",text:link.textContent||""}));
   for(const script of doc.querySelectorAll('script[type="application/ld+json"]')){

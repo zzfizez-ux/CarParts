@@ -17,6 +17,7 @@ Bremsbackensatz|Bremsbacken Satz;brake shoe kit
 Bremsbelagverschleißsensor|Warnkontakt;Bremsbelag Warnkontakt;brake pad wear sensor
 ABS-Sensor|Raddrehzahlsensor;ABS Radsensor;ABS Sensor;wheel speed sensor
 ABS-Steuergerät|ABS Steuergerät;ABS control unit
+ABS-Hydraulikblock|ABS Hydraulikeinheit;ABS Hydraulikaggregat;ABS Pumpe;ABS-Hydroaggregat;ABS hydraulic unit;ABS pump
 Ölfilter|Motorölfilter;oil filter;oilfilter
 Kraftstofffilter|Dieselfilter;Benzinfilter;Spritfilter;fuel filter
 Luftfilter|Motorluftfilter;air filter
@@ -41,6 +42,7 @@ Querlenker|Achslenker;Lenker;wishbone;control arm
 Spurstangenkopf|Spurstangenköpfe;Spurkopf;tie rod end
 Radlager|Radlagersatz;wheel bearing
 Koppelstange|Koppelstangen;Stabilisatorstrebe;stabilizer link
+Niveausensor|Niveau Sensor;Niveauregulierungssensor;Niveauregulierung Sensor;Sensor Niveauregulierung;Niveaugeber;Höhenstandssensor;Höhenstandsensor;Fahrwerkshöhensensor;Höhenstandgeber;Airmatic Niveausensor;ride height sensor;leveling sensor;level sensor
 Traggelenk|Traggelenke;Führungsgelenk;ball joint
 Axialgelenk|Inneres Spurstangengelenk;inner tie rod
 Kupplung|Kupplungssatz;Kupplungsscheibe;clutch;clutch kit
@@ -51,6 +53,8 @@ Kupplungsaktuator|Kupplungssteller;Kupplung Aktuator;Kupplung Stellmotor;Aktuato
 Getriebesteuergerät|Getriebe Steuergerät;Getriebesteuerung;Automatik Steuergerät;Steuergerät Automatikgetriebe;Steuergerät Getriebe;Automatikgetriebesteuergerät;Getriebe Computer;Getriebe Steuerbox;Getriebe Elektronik;Getriebesteuermodul;Schaltcomputer;Automatik Schaltcomputer;EGS Steuergerät;EGS;transmission control unit;transmission control module;TCU;TCM
 Getriebemechatronik|DSG Mechatronik;Mechatronik Getriebe;Mechatronik;Getriebe Mechatronik
 Motorsteuergerät|Motor Steuergerät;Motorsteuerung;engine control unit;ECU
+Lenksäulenmodul|Lenksäulensteuergerät;CIM Modul;CIM Steuergerät;CIM unit;CIM unit module;Steuergerät Lenksäule;Column Integration Module;steering column module
+Lenkstockschalter|Lenkstock Schalter;Lenkradschalter Einheit;stalk switch;steering column switch
 Schwungrad|Zweimassenschwungrad;ZMS;flywheel
 Getriebeöl|Automatikgetriebeöl;transmission oil;gearbox oil
 Getriebefilter|Automatikgetriebefilter;transmission filter
@@ -75,6 +79,8 @@ Fensterheber|Fensterhebermechanismus;window regulator
 Fensterhebermotor|Fensterheber Motor;window motor
 Türschloss|Tür Schloss;door lock
 Klimakompressor|Klima Kompressor;air conditioning compressor;AC compressor
+Gebläsewiderstand|Gebläse Widerstand;Vorwiderstand Innenraumgebläse;Widerstand Innenraumgebläse;Vorwiderstand Gebläse;Gebläse Vorwiderstand;Heizungswiderstand;Innenheizungswiderstand;blower resistor;blower motor resistor
+Gebläseregler|Regler Innenraumgebläse;Gebläseendstufe;Gebläse Endstufe;blower control module
 Kompressor-Ansaugfilter|Kompressor Ansaugfilter
 Lambdasonde|Lambda Sonde;Sauerstoffsensor;oxygen sensor
 Luftmassenmesser|LMM;Luftmengenmesser;mass air flow sensor;MAF sensor
@@ -86,8 +92,10 @@ Auspuff|Sportauspuff;Schalldämpfer;exhaust
 Endschalldämpfer|Endtopf;Enddämpfer;final silencer;rear silencer;rear muffler;ESD
 Mittelschalldämpfer|Mitteltopf;middle silencer;centre silencer;center muffler;MSD
 Abgasanlage|Auspuffanlage;Sportauspuffanlage;Komplettanlage;cat back
+Heizbirne|Heizbirnen;Warmlufttauscher;Abgaswärmetauscher;Heizkasten für Auspuff;exhaust heat exchanger;heater box
 Einspritzdüsen|Einspritzdüse;Injektor;Injektoren;fuel injector
 Drosselklappe|Drosselklappenstutzen;throttle body
+Tankentlüftungsventil|Tankentlüftung Ventil;Aktivkohlefilterventil;EVAP Ventil;evap purge valve;purge valve
 Nockenwelle|Nockenwellen;Knockenwelle;Nokkenwelle;Nocken Welle;Nockenwellenmodul;Nockenwellen Satz;Nockenwellensatz;camshaft;camshafts;camshaft module;camshaft kit
 Nockenwellenversteller|Nockenwellen Versteller;Nockenwellenrad;Nockenwellensteller;camshaft adjuster;cam phaser
 Nockenwellenlager|Nockenwellen Lager;camshaft bearing
@@ -105,6 +113,7 @@ Hydrostößel|Hydrostössel;Hydraulikstößel;Ventilstößel;hydraulic lifter;ta
 Schlepphebel|Rollenschlepphebel;Kipphebel;rocker arm;finger follower
 Kurbelwellensensor|Kurbelwellen Sensor;crankshaft sensor
 Nockenwellensensor|Nockenwellen Sensor;camshaft sensor
+Exzenterwellensensor|Sensor Exzenterwelle;Valvetronic Exzenterwellensensor;eccentric shaft sensor
 Motortemperatursensor|Kühlmitteltemperatursensor;Temperatursensor Kühlmittel;coolant temperature sensor
 Motorlager|Motorhalter;Motor Gummilager;engine mount
 Domlager|Federbeinlager;strut mount
@@ -113,9 +122,10 @@ Elektromotor|E Motor;E-Motor;electric motor
 Hochvoltbatterie|Hochvolt Batterie;HV Batterie;Traktionsbatterie;Antriebsbatterie;traction battery
 Batteriemodul|Batterie Modul;battery module
 Batteriemanagementsystem|Batterie Management System;BMS;battery management system
-Onboard-Ladegerät|Onboard Charger;Onboard Ladegerät;Bordladegerät;OBC
+Onboard-Ladegerät|Onboard Charger;On Board Charger;Onboard Battery Charger;Onboard Ladegerät;Bordladegerät;Bordlader;Onboard Lader;OBC
 DC-DC-Wandler|DC DC Wandler;DCDC Wandler;Gleichspannungswandler
-Ladebuchse|Ladeanschluss;Ladeport;charging port
+Ladebuchse|Ladeanschluss;Ladesteckdose;Ladeport;charging port;charging inlet
+Ladebuchsenverriegelung|Stellelement Ladebuchse;Stellantrieb Ladebuchse;Ladesteckerverriegelung;CCS Verriegelung;charging port actuator;charging lock actuator
 Ladekabel|Ladeleitung;charging cable
 Batteriekühlung|Batterie Kühlung;battery cooling
 Wärmepumpe|Waermepumpe;heat pump
@@ -256,4 +266,22 @@ export function partAliases(name){
  const type=normal(name);
  return entries.filter(entry=>normal(entry.name)===type ||
   type==="auspuff"&&["Endschalldämpfer","Mittelschalldämpfer","Abgasanlage"].includes(entry.name)).flatMap(entry=>entry.aliases);
+}
+
+const retailerNames={
+ "abs hydraulikblock":"ABS Hydraulikaggregat",
+ geblasewiderstand:"Widerstand Innenraumgebläse",
+ lenksaulenmodul:"Lenksäulensteuergerät",
+ niveausensor:"Höhenstandssensor",
+ "onboard ladegerat":"Onboard Charger OBC",
+ ladebuchse:"Ladesteckdose",
+ tankentluftungsventil:"Aktivkohlefilterventil",
+ warmepumpe:"Heat Pump"
+};
+
+export function retailerPartQuery(term,category,make){
+ const name=normal(category);
+ const alternate=name==="lenksaulenmodul"&&normal(make)==="saab"?"CIM Modul":retailerNames[name];
+ return alternate && term.toLowerCase().startsWith(category.toLowerCase())
+  ? alternate+term.slice(category.length) : term;
 }

@@ -148,3 +148,95 @@ test("explicit literal search keeps the original wording and normal safety check
  const calls=stub();assert.equal((await handler(request({...vehicle,literal:"true"}))).status,422);assert.equal(calls.length,0);
  const conflict=await handler(request({...vehicle,part:"bremsbelege vorne hinten",details:{}}));assert.equal(conflict.status,422);
 });
+
+test("a rare part retries with its retailer name without accepting another generation or login pages",async()=>{
+ env.SERPER_API_KEY="serper-private-test";
+ const originalFetch=globalThis.fetch;
+ const defaultFetch=(() => {stub({electric:true});return globalThis.fetch;})();
+ const paid=[];
+ const name="Widerstand, Innenraumgebläse Ford Focus III";
+ globalThis.fetch=async(raw,options={})=>{
+  const url=new URL(raw);
+  if(url.hostname!=="google.serper.dev")return defaultFetch(raw,options);
+  const {q}=JSON.parse(options.body);paid.push([url.pathname,q]);
+  if (url.pathname==="/search")return Response.json({organic:[
+   {link:"https://shop.example/login",title:name,snippet:"Ersatzteil"},
+   {link:"https://shop.example/fahrzeuge/ford",title:"Ford Fahrzeugübersicht",snippet:name}
+  ]});
+  const listing={title:name,link:"https://shop.example/widerstand-342094",price:"29,90 €",imageUrl:"https://shop.example/342094.jpg",source:"Händler"};
+  return Response.json({shopping:q.startsWith("Widerstand Innenraumgebläse")?
+   [listing,{...listing,title:"Widerstand, Innenraumgebläse Ford Focus IV",link:"https://shop.example/focus-iv"}]:[]});
+ };
+ try{
+  const input={...vehicle,make:"Ford",model:"Focus",series:"Focus III",year:2014,engine:"",part:"geblaesewiederstand"};
+  const response=await handler(request(input));
+  const body=await response.json();
+  assert.equal(response.status,200);
+  assert.equal(body.understanding.query,"Gebläsewiderstand");
+  assert.equal(body.relaxed_shopping_status,"live");
+  assert.equal(body.products.length,1);
+  assert.equal(body.products[0].name,name);
+  assert.equal(body.products[0].fitment_status,"unconfirmed");
+  assert.equal(body.products[0].price,29.9);
+  assert.ok(body.search_plan.questions.find(q=>q.key==="engine")?.optional);
+  assert.deepEqual(body.results,[]);
+  assert.deepEqual(paid.map(([path])=>path),["/shopping","/search","/shopping"]);
+ }finally{globalThis.fetch=originalFetch;delete env.SERPER_API_KEY;}
+});
+
+test("the Saab retailer's scoped price and photo are read without promoting year conflicts",async()=>{
+ env.SERPER_API_KEY="serper-private-test";
+ const originalFetch=globalThis.fetch;
+ const defaultFetch=(() => {stub({electric:true});return globalThis.fetch;})();
+ const url="https://www.rbmsaabparts.com/saab-genuine-cim-unit-2629.html";
+ const name="SAAB genuine CIM unit module for saab 9.3 2005-2012";
+ globalThis.fetch=async(raw,options={})=>{
+  if(String(raw)===url)return new Response(`<article class="detail-produit" itemscope itemtype="http://data-vocabulary.org/Product">
+   <h1 itemprop="name">${name}</h1><img itemprop="image" src="/cim.jpg">
+   <p itemprop="description">For versions with ESP.</p><div itemprop="offerDetails" itemtype="http://data-vocabulary.org/Offer">
+   <meta itemprop="currency" content="EUR"><span itemprop="price" content="850.00">850,00 €</span></div></article>`,{headers:{"Content-Type":"text/html"}});
+  if(String(raw)==="https://google.serper.dev/shopping")return Response.json({shopping:[]});
+  if(String(raw)==="https://google.serper.dev/search")return Response.json({organic:[{link:url,title:name,snippet:"For versions with ESP."}]});
+  return defaultFetch(raw,options);
+ };
+ try{
+  const input={...vehicle,make:"Saab",model:"9-3",series:"9-3 Sport Sedan (2007)",year:2008,part:"CIM Modul"};
+  const result=await (await handler(request(input))).json();
+  assert.deepEqual(result.products.map(p=>[p.price,p.description,p.image,p.fitment_status]),[[850,"For versions with ESP.","https://www.rbmsaabparts.com/cim.jpg","unconfirmed"]]);
+  const wrong=await (await handler(request({...input,year:2003}))).json();
+  assert.deepEqual(wrong.products,[]);
+  assert.deepEqual(wrong.results,[]);
+ }finally{globalThis.fetch=originalFetch;delete env.SERPER_API_KEY;}
+});
+
+test("a valid model name with punctuation can use the fallback without a local catalogue",async()=>{
+ const calls=stub({electric:true});
+ const input={...vehicle,model:"e-up!",series:"e-up! (2019)",year:2020,engine:"Elektro 36,8 kWh",part:"ABS-Hydraulikblock"};
+ const response=await handler(request(input));
+ assert.equal(response.status,200);
+ const body=await response.json();
+ assert.equal(body.understanding.query,"ABS-Hydraulikblock");
+ assert.ok(calls.some(url=>url.includes("reserve_parts_merchant_lookup")));
+});
+
+test("a specialist category resolves only its actual unconfirmed offers, with merchant price and photo",async()=>{
+ env.SERPER_API_KEY="serper-private-test";
+ const originalFetch=globalThis.fetch;
+ const defaultFetch=(()=>{stub({electric:true});return globalThis.fetch;})();
+ const category="https://ovoko.de/autos-liste/mercedes-w221/niveausensor-hinten";
+ const url="https://ovoko.de/gebrauchte-ersatzteile/w221-niveausensor-hinten";
+ const title="Mercedes-Benz S W221 Niveausensor hinten";
+ globalThis.fetch=async(raw,options={})=>{
+  if(String(raw)===category)return new Response('<h1>'+title+'</h1><a href="'+url+'">Niveausensor hinten</a>',{headers:{"Content-Type":"text/html"}});
+  if(String(raw)===url)return html({...product,name:title+", 21,48 € | OVOKO",brand:undefined,mpn:"A0105427717",image:"https://images.ovoko.com/part.jpg",offers:{price:21.48,priceCurrency:"EUR",itemCondition:"UsedCondition"}});
+  if(String(raw)==="https://google.serper.dev/shopping")return Response.json({shopping:[]});
+  if(String(raw)==="https://google.serper.dev/search")return Response.json({organic:[{link:category,title}]});
+  return defaultFetch(raw,options);
+ };
+ try{
+  const input={...vehicle,make:"Mercedes-Benz",model:"S-Klasse",series:"W221",year:2010,engine:"S 500",part:"Niveauregulierungssensor hinten"};
+  const body=await (await handler(request(input))).json();
+  assert.deepEqual(body.products.map(p=>[p.name,p.price,p.facts.item_condition,p.fitment_status]),[[title,21.48,"used","unconfirmed"]],JSON.stringify(body));
+  assert.deepEqual(body.products.map(p=>p.image),["https://images.ovoko.com/part.jpg"]);
+ }finally{globalThis.fetch=originalFetch;delete env.SERPER_API_KEY;}
+});

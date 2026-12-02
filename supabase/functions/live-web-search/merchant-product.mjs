@@ -22,11 +22,14 @@ export function microdataProduct(doc, selector = '[itemprop="mainEntity"][itemty
   const product=products[0];
   const name=product.querySelector('h1[itemprop="name"]')?.textContent.trim() || property(product,"name");
   if (!name) return undefined;
-  const offerNodes=[...product.querySelectorAll('[itemprop="offers"][itemtype$="/Offer"]')]
+  const legacy=product.getAttribute("itemtype")==="http://data-vocabulary.org/Product";
+  const offerProperty=legacy?"offerDetails":"offers";
+  const offerNodes=[...product.querySelectorAll('[itemprop="'+offerProperty+'"][itemtype$="/Offer"]')]
     .filter(offer=>offer.parentElement?.closest('[itemtype$="/Product"]')===product);
   const offers=offerNodes.map(offer=>({
-    price:offerPrice(offer),priceCurrency:property(offer,"priceCurrency"),
-    url:property(offer,"url"),availability:property(offer,"availability"),itemCondition:property(offer,"itemCondition")
+    price:offerPrice(offer),priceCurrency:property(offer,legacy?"currency":"priceCurrency"),
+    url:property(offer,"url"),availability:legacy&&property(offer,"availability")==="in_stock"?"InStock":property(offer,"availability"),
+    itemCondition:legacy&&property(offer,"condition")==="new"?"NewCondition":property(offer,"itemCondition")
   }));
   return {
     "@type":"Product",name,offers,image:property(product,"image"),itemCondition:property(product,"itemCondition"),

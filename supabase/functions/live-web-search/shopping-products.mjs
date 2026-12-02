@@ -1,6 +1,6 @@
 import {merchantLink,merchantSearchLink} from "./product-link.mjs";
 import {money} from "./offer-facts.mjs";
-import {electricDrive,hasPartNumber,isInternalEnginePart,matchesPartText,matchesSelectedEngine,mechanicalEngineConflict,selectedEngineCode,seriesEvidence,variantConflict,words} from "./vehicle-fitment.mjs";
+import {electricDrive,hasPartNumber,isInternalEnginePart,marketVehicleTerms,matchesPartText,matchesSelectedEngine,mechanicalEngineConflict,modelInText,selectedEngineCode,seriesEvidence,variantConflict,words,yearConflict} from "./vehicle-fitment.mjs";
 import {safeSourceUrl} from "./search-providers.mjs";
 import {matchesRequestedReference} from "./search-guide.mjs";
 import {batteryCriteria,batterySearch,batterySpecifications,exhaustPart,requestedProduct} from "./product-kind.mjs";
@@ -8,32 +8,27 @@ import {batteryCriteria,batterySearch,batterySpecifications,exhaustPart,requeste
 export function shoppingQuery(vehicle,term,applications=[],details={}){
  const reference=details.oe_number||applications.find(part=>part.oe?.length)?.oe[0];
  if(reference)return [term,reference,vehicle.make,vehicle.model,details.transmission].filter(Boolean).join(" ");
- const series=String(vehicle.series||vehicle.model||"");
+ const identity=marketVehicleTerms(vehicle);
  if (batterySearch(term)) {
   const {technology,capacity,voltage}=batteryCriteria(term,details);
   if(electricDrive(vehicle)||technology||capacity||voltage)return batteryMarketQuery(vehicle,term,details);
  }
  if (exhaustPart(term)) {
-  const model=words(series).startsWith(words(vehicle.model))?"":vehicle.model;
   const engine=String(vehicle.engine||"").replace(/\b[4-9](?:mt|at)\b|\b(?:fwd|awd|rwd)\b/gi,"").trim();
-  return [term,vehicle.make,model,series,vehicle.year,engine].filter(Boolean).join(" ").replace(/\s+/g," ");
+  return [term,...identity,vehicle.year,engine].filter(Boolean).join(" ").replace(/\s+/g," ");
  }
- const label=String(vehicle.engine||"").split(/\s+[–—]\s+|\s+-\s+/)[0].replace(series,"").trim();
+ const label=String(vehicle.engine||"").split(/\s+[–—]\s+|\s+-\s+/)[0].trim();
+ const duplicate=identity.slice(1).reverse().find(name=>label.toLowerCase().startsWith(name.toLowerCase()+" "));
+ const motor=duplicate ? label.slice(duplicate.length).trim() : label;
  const mechanical=isInternalEnginePart(term);
- const engine=mechanical?selectedEngineCode(vehicle)||label:label.split(/\s+/).slice(0,2).join(" ");
- if(mechanical){
-  const model=words(series).startsWith(words(vehicle.model))?"":vehicle.model;
-  return [term,vehicle.make,model,series,engine,String(vehicle.year||"")].filter(Boolean).join(" ");
- }
- return [term,vehicle.make,series,engine,details.transmission].filter(Boolean).join(" ");
+ const engine=mechanical?selectedEngineCode(vehicle)||motor:motor.split(/\s+/).slice(0,2).join(" ");
+ return [term,...identity,engine,mechanical?vehicle.year:"",details.transmission].filter(Boolean).join(" ");
 }
 export function batteryMarketQuery(vehicle,term,details={}) {
- const series=String(vehicle.series||vehicle.model||"");
- const model=words(series).startsWith(words(vehicle.model))?"":vehicle.model;
  const {technology,capacity,voltage}=batteryCriteria(term,details);
  const auxiliary=electricDrive(vehicle) || voltage && voltage!=="12";
  const part=auxiliary?"Niedervolt Zusatzbatterie":"Starterbatterie Autobatterie";
- return [part,voltage?voltage+"V":auxiliary?"":"12V",vehicle.make,model,series,vehicle.year,
+ return [part,voltage?voltage+"V":auxiliary?"":"12V",...marketVehicleTerms(vehicle),vehicle.year,
   technology?.toUpperCase(),capacity&&capacity+"Ah"].filter(Boolean).join(" ");
 }
 export function shoppingPrice(raw){
@@ -45,7 +40,8 @@ export function shoppingPrice(raw){
 export function shoppingProducts(rows,vehicle,term,category,applications=[],details={},checked=new Date(),engineReferences=[],stalePrice=false){
  const products=new Map(), general=new Map();
  const mechanical=isInternalEnginePart(term,category),battery=batterySearch(term,category);
- const allowGeneral=!mechanical&&!details.oe_number&&(battery||!/\d/.test(term))&&!/steuergerat|mechatronik|hochvolt/.test(words(term))&&!applications.length;
+ const allowGeneral=!mechanical&&!exhaustPart(term,category)&&!details.oe_number&&(battery||!/\d/.test(term))&&
+  !/steuergerat|mechatronik|hochvolt|niveausensor|lenksaulenmodul|onboard ladegerat|warmepumpe|ladebuchs/.test(words(category||term))&&!applications.length;
  for(const row of Array.isArray(rows)?rows.slice(0,40):[]){
   if(/\bebay\b/i.test(String(row.source||"")+" "+String(row.title||"")))continue;
   const original=safeSourceUrl(row.link);
@@ -59,7 +55,7 @@ export function shoppingProducts(rows,vehicle,term,category,applications=[],deta
   const evidence=seriesEvidence(vehicle,identity);if(evidence==="conflict")continue;
   const article=applications.find(part=>hasPartNumber(identity,part.manufacturer_part_number)&&
     words(name).startsWith(words(part.manufacturer)+" "));
-  if (!article && variantConflict(vehicle, identity)) continue;
+  if (!article && (variantConflict(vehicle,identity)||yearConflict(vehicle,name))) continue;
   if (mechanical&&!article&&mechanicalEngineConflict(vehicle,identity)) continue;
   const engineEvidence=mechanical&&(matchesSelectedEngine(vehicle,identity) ||
     engineReferences.some(reference=>hasPartNumber(identity,reference)));
@@ -72,9 +68,8 @@ export function shoppingProducts(rows,vehicle,term,category,applications=[],deta
   const originalBrand=/^(?:original vw|vw original|volkswagen original|original volkswagen)\b/.test(words(name));
   const referenceArticle=!article&&originalBrand?applications.find(part=>(part.oe||[]).some(number=>hasPartNumber(identity,number))):undefined;
   const referenceNumber=referenceArticle?.oe.find(number=>hasPartNumber(identity,number));
-  const model=words(vehicle.model),text=words(identity);
-  const hasModel=!!model && (" "+text+" ").includes(" "+model+" ");
-  const generalCandidate=!article&&!referenceArticle&&evidence!=="match"&&!byReference&&!engineEvidence&&!hasModel;
+  const text=words(identity);
+  const generalCandidate=!article&&!referenceArticle&&evidence!=="match"&&!byReference&&!engineEvidence&&!modelInText(vehicle,identity);
   if (generalCandidate) {
    const otherVehicle=text.match(/\b(audi|bmw|citroen|ford|honda|hyundai|kia|mazda|mercedes|nissan|opel|peugeot|renault|seat|skoda|tesla|toyota|volkswagen|volvo|vw)\b/)?.[1];
    if(!allowGeneral || otherVehicle || battery&&electricDrive(vehicle))continue;
