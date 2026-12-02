@@ -74,6 +74,12 @@ function sciroccoRPages(vehicle:Vehicle,term:string,category:string):Page[] {
   });
   return pages;
 }
+function w221LevelSensorPages(vehicle:Vehicle,term:string,category:string):Page[] {
+  if(words(category)!=="niveausensor" || !/\bhinten\b/.test(words(term)) ||
+     !/^mercedes\b/.test(words(vehicle.make)) || !/\bw221\b/.test(words(vehicle.series)) ||
+     vehicle.year<2005 || vehicle.year>2013)return [];
+  return [{url:"https://ovoko.de/autos-liste/mercedes-benz--nrma/s-w221-2005-2013--weg5/hinterachse--sh1x/luftfederung-hinterachse--hewj/niveausensor-niveauregulierung-hinten--fr8k"}];
+}
 const s63Discs = [
   "https://"+frankfurt+"/BREMBO-Bremsscheibe-VORNE-MERCEDES-BENZ-S-KLASSE-W222-A217-C217-AMG",
   "https://"+kunzmann+"/shop/de-de/p/s63-s65-amg-bremsscheiben-satz-vorne-s-klasse-w222-original-mercedes-benz-33967.htm"
@@ -326,7 +332,7 @@ function recordFailure(failures:SourceFailure[], url:string, error:unknown) {
 
 export async function searchOffers(vehicle:Vehicle, term:string, category:string, articles:Article[]) {
   const pages:Page[] = is222Search(vehicle,term,category) ? s63Discs.map(url=>({url,reviewed222:true}))
-    : [...sciroccoRPages(vehicle,term,category),...reviewedMechanicalPages(vehicle,term,category)];
+    : [...sciroccoRPages(vehicle,term,category),...reviewedMechanicalPages(vehicle,term,category),...w221LevelSensorPages(vehicle,term,category)];
   const failures:SourceFailure[] = [];
   for (const article of articles.slice(0,3)) {
     for (const url of [...article.urls, ...(articlePages[partNumber(article.manufacturer_part_number)]||[])]) {

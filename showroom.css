@@ -5,9 +5,11 @@
 .showroom button:hover{background:#ffffff21}
 .showroom button:focus-visible,.showroom iframe:focus-visible,.showroom a:focus-visible{outline:2px solid #f0927b;outline-offset:2px}
 .showroom [data-car-pause]{min-width:64px}
-.showroom-stage{position:relative;aspect-ratio:16/9;min-height:245px;background:#1e2833;border-block:1px solid #ffffff21}
+.showroom-stage{position:relative;overflow:hidden;aspect-ratio:16/9;min-height:245px;background:#1e2833;border-block:1px solid #ffffff21}
 .showroom-stage img,.showroom-viewer,.showroom-viewer iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 .showroom-stage img{object-fit:cover;color:#cbd6df;text-align:center}
+.showroom[data-car=w221] [data-car-poster]{transform:scale(1.65) translateX(5%);transform-origin:42% 42%}
+.showroom[data-car=m3] [data-car-poster]{transform:scale(1.32);transform-origin:50% 49%}
 .showroom-viewer:empty{display:none}
 .showroom-viewer iframe{display:block;background:#1e2833}
 .showroom button.showroom-load{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);white-space:nowrap;background:#131e29;color:#fff;border-color:#e4edf0ab;box-shadow:0 3px 20px #0006;min-height:44px;padding-inline:16px}

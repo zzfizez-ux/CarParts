@@ -60,6 +60,7 @@ export function startShowroom(root) {
   function select(next) {
     index = (next + cars.length) % cars.length;
     const car = cars[index];
+    root.dataset.car = car.key;
     title.textContent = car.name;
     subtitle.textContent = car.series;
     poster.alt = "Vorschau · " + car.name;
