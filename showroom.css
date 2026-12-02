@@ -3,15 +3,19 @@
 .showroom-controls{display:flex;gap:6px;align-items:center}
 .showroom button{border:1px solid #ffffff36;color:#f5f8fa;background:#ffffff0b;border-radius:9px;min-width:38px;min-height:38px;padding:5px 10px;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
 .showroom button:hover{background:#ffffff21}
-.showroom button:focus-visible,.showroom model-viewer:focus-visible,.showroom a:focus-visible{outline:2px solid #f0927b;outline-offset:2px}
+.showroom button:focus-visible,.showroom model-viewer:focus-visible,.showroom canvas:focus-visible,.showroom a:focus-visible{outline:2px solid #f0927b;outline-offset:2px}
 .showroom [data-car-pause]{min-width:64px}
 .showroom-stage{position:relative;overflow:hidden;aspect-ratio:16/9;min-height:245px;background:radial-gradient(ellipse at 50% 35%,#3d4c61,#1e2833 80%);border-block:1px solid #ffffff21}
-.showroom-stage img,.showroom-viewer,.showroom-viewer model-viewer{position:absolute;inset:0;width:100%;height:100%;border:0}
+.showroom-stage img,.showroom-viewer,.showroom-viewer model-viewer,.showroom-viewer canvas{position:absolute;inset:0;width:100%;height:100%;border:0}
 .showroom-stage img{object-fit:cover;color:#cbd6df;text-align:center}
 .showroom-viewer:empty{display:none}
 .showroom-viewer{opacity:0;pointer-events:none}
 .showroom[data-ready=true] .showroom-viewer{opacity:1;pointer-events:auto}
 .showroom[data-ready=true] [data-car-poster]{visibility:hidden}
+.showroom-viewer canvas{object-fit:cover;cursor:grab;touch-action:pan-y}
+.showroom-viewer canvas:active{cursor:grabbing}
+.showroom-turntable-tools{position:absolute;right:9px;bottom:9px;display:flex;gap:6px}
+.showroom-turntable-tools button{background:#131e29;color:#fff;min-height:40px;min-width:40px}
 .showroom button.showroom-load{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);white-space:nowrap;background:#131e29;color:#fff;border-color:#e4edf0ab;box-shadow:0 3px 20px #0006;min-height:44px;padding-inline:16px}
 .showroom button.showroom-load:hover{background:#263646}
 .showroom-bottom{padding:16px 18px 18px}

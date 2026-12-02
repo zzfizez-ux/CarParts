@@ -15,6 +15,60 @@ function prepareViewer() {
   return viewerModule;
 }
 
+function webglAvailable() {
+  try {
+    const context=document.createElement("canvas").getContext("webgl2");
+    context?.getExtension("WEBGL_lose_context")?.loseContext();
+    return !!context;
+  } catch { return false; }
+}
+
+function turntable(image,car) {
+  const canvas=document.createElement("canvas");
+  canvas.width=416;
+  canvas.height=234;
+  canvas.tabIndex=0;
+  canvas.setAttribute("role","img");
+  canvas.setAttribute("aria-label",car.name+" in der 360°-Ansicht. Mit den Pfeiltasten drehen.");
+  const context=canvas.getContext("2d");
+  let frame=0, dragStart;
+  function rotate(step) {
+    frame=(frame+step+24)%24;
+    context.drawImage(image,frame%6*416,Math.floor(frame/6)*234,416,234,0,0,416,234);
+    canvas.dataset.angle=String(frame*15);
+  }
+  const controls=document.createElement("div");
+  controls.className="showroom-turntable-tools";
+  for(const [step,label,sign] of [[-1,"Nach links drehen","←"],[1,"Nach rechts drehen","→"]]) {
+    const button=document.createElement("button");
+    button.type="button";
+    button.textContent=sign;
+    button.setAttribute("aria-label",label);
+    button.onclick=()=>rotate(step);
+    controls.append(button);
+  }
+  canvas.onkeydown=event=>{
+    if(event.key!=="ArrowLeft"&&event.key!=="ArrowRight")return;
+    event.preventDefault();
+    rotate(event.key==="ArrowLeft"?-1:1);
+  };
+  canvas.onpointerdown=event=>{
+    if(event.button!==0)return;
+    dragStart=event.clientX;
+    canvas.setPointerCapture(event.pointerId);
+  };
+  canvas.onpointermove=event=>{
+    if(dragStart===undefined)return;
+    const step=Math.trunc((dragStart-event.clientX)/12);
+    if(!step)return;
+    rotate(step%24);
+    dragStart-=step*12;
+  };
+  canvas.onlostpointercapture=()=>{dragStart=undefined;};
+  rotate(0);
+  return [canvas,controls];
+}
+
 export function startShowroom(root) {
   if (!root) return;
   const stage = root.querySelector(".showroom-stage");
@@ -33,6 +87,7 @@ export function startShowroom(root) {
   let index = Math.floor(Math.random() * cars.length);
   let active = false;
   let autoStarted = false;
+  let supports3D;
   let visible = !window.IntersectionObserver;
   let timer;
   let viewerGeneration=0;
@@ -56,6 +111,7 @@ export function startShowroom(root) {
 
   async function mountViewer(car) {
     const generation=++viewerGeneration;
+    let fallbackStarted=false;
     viewer.replaceChildren();
     root.dataset.ready="false";
     status.textContent="3D-Modell wird geladen …";
@@ -69,8 +125,27 @@ export function startShowroom(root) {
       status.textContent="3D gerade nicht verfügbar. Die Fahrzeugvorschau bleibt sichtbar.";
       schedule();
     };
-    const timeout=setTimeout(unavailable,22000);
-    try { await prepareViewer(); } catch { clearTimeout(timeout); unavailable(); return; }
+    async function showTurntable() {
+      if(generation!==viewerGeneration||fallbackStarted)return;
+      fallbackStarted=true;
+      supports3D=false;
+      viewer.replaceChildren();
+      status.textContent="360°-Ansicht wird geladen …";
+      const image=new Image();
+      image.src=new URL(car.key+"-360.webp",assets).href;
+      try {
+        await image.decode();
+        if(generation!==viewerGeneration)return;
+        viewer.replaceChildren(...turntable(image,car));
+      } catch {unavailable();return;}
+      root.dataset.ready="true";
+      status.textContent="360°-Ansicht. Ziehen oder Pfeiltasten zum Drehen.";
+      schedule();
+    }
+    supports3D??=webglAvailable();
+    if(!supports3D){await showTurntable();return;}
+    const timeout=setTimeout(showTurntable,22000);
+    try { await prepareViewer(); } catch { clearTimeout(timeout);await showTurntable();return; }
     if(generation!==viewerGeneration){clearTimeout(timeout);return;}
     const model=document.createElement("model-viewer");
     for (const [attribute,value] of Object.entries({alt:car.name+" von allen Seiten", "camera-controls":"", "touch-action":"pan-y",
@@ -80,13 +155,13 @@ export function startShowroom(root) {
     model.toggleAttribute("auto-rotate",automatic);
     model.addEventListener("load",()=>{
       clearTimeout(timeout);
-      if(generation!==viewerGeneration)return;
+      if(generation!==viewerGeneration||fallbackStarted)return;
       root.dataset.ready="true";
       status.textContent="Ziehen zum Drehen. Mit Mausrad oder zwei Fingern zoomen.";
       schedule();
     },{once:true});
-    model.addEventListener("error",()=>{clearTimeout(timeout);unavailable();},{once:true});
-    model.src=new URL("models/"+car.key+".glb",assets).href;
+    model.addEventListener("error",()=>{clearTimeout(timeout);showTurntable();},{once:true});
+    model.setAttribute("src",new URL("models/"+car.key+".glb",assets).href);
     viewer.append(model);
   }
 
