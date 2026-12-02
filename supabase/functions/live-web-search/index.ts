@@ -1,6 +1,6 @@
 // Source-backed search. Price and fitment evidence come from their respective sources.
 import {catalogueEngines, catalogueParts} from "./catalogue.mjs";
-import {offersFromWeb, searchOffers} from "./offers.ts";
+import {offersFromWeb,searchOffers,specialistSources} from "./offers.ts";
 import type {Article, Vehicle} from "./offers.ts";
 import {hasPartNumber,isInternalEnginePart,matchesPartText,matchesSelectedEngine,mechanicalEngineConflict,modelInText,selectedEngineCode,seriesEvidence,variantConflict,yearConflict} from "./vehicle-fitment.mjs";
 import {siteRequest} from "../_shared/site-config.mjs";
@@ -251,9 +251,11 @@ async function research(vehicle:Vehicle, term:string, category:string, key:strin
   }
   const failures = [...direct.failures,...fallback.failures];
   for (const {merchant,reason} of failures) console.warn("PartKryx merchant",merchant,reason);
+  const sources=products.length||details.oe_number||details.transmission?[]:specialistSources(vehicle,term,category);
+  const results=[...new Map([...sources,...web.results].map(row=>[row.url,row])).values()];
   const payload = {
     products, search_plan:plan, shopping_status:shopping.status, relaxed_shopping_status:alternateStatus,
-    results:reviewedCamshaft?[]:web.results, references:reviewedCamshaft?[]:references, web_status:web.status,
+    results:reviewedCamshaft?[]:results, references:reviewedCamshaft?[]:references, web_status:web.status,
     merchant_status:merchantClaim==="reserved"?(failures.length?"partial":"searched"):merchantClaim,
     merchant_failures:failures,
     provider:web.provider || (Deno.env.get("SERPER_API_KEY") ? "serper" : "none"),
@@ -321,7 +323,7 @@ Deno.serve(async (request:Request)=>{
     if (plan.requires_catalogue_match && plan.status==="needs_details") {
       return json({status:"needs_fitment_details",search_plan:plan,understanding,products:[],results:[],references:[],provider:"none"});
     }
-    const version=plan.requires_catalogue_match?"bmw-camshaft-v3":"market-search-v12";
+    const version=plan.requires_catalogue_match?"bmw-camshaft-v3":specialistSources(vehicle,term,category).length?"market-specialist-v1":"market-search-v12";
     const key = await hashKey([version,Boolean(Deno.env.get("SERPER_API_KEY")),vehicle,term,category,details,p.literal===true]);
     return json({...await research(vehicle,term,category,key,details),understanding});
   } catch (error) {

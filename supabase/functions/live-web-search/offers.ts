@@ -74,11 +74,16 @@ function sciroccoRPages(vehicle:Vehicle,term:string,category:string):Page[] {
   });
   return pages;
 }
-function w221LevelSensorPages(vehicle:Vehicle,term:string,category:string):Page[] {
-  if(words(category)!=="niveausensor" || !/\bhinten\b/.test(words(term)) ||
-     !/^mercedes\b/.test(words(vehicle.make)) || !/\bw221\b/.test(words(vehicle.series)) ||
-     vehicle.year<2005 || vehicle.year>2013)return [];
-  return [{url:"https://ovoko.de/autos-liste/mercedes-benz--nrma/s-w221-2005-2013--weg5/hinterachse--sh1x/luftfederung-hinterachse--hewj/niveausensor-niveauregulierung-hinten--fr8k"}];
+export function specialistSources(vehicle:Vehicle,term:string,category:string) {
+  const make=words(vehicle.make),type=words(category);
+  if(make==="saab" && words(vehicle.model)==="9 3" && type==="lenksaulenmodul" && vehicle.year>=2005 && vehicle.year<=2012)
+    return [{url:"https://www.rbmsaabparts.com/saab-genuine-cim-unit-module-for-saab-9-3-2005-2012-_l_EN_r_79_p_1v10_i_2629.html",
+      title:"Saab 9-3 Lenksäulenmodul (CIM) 2005–2012",merchant:"RBM Performance",snippet:"Der Anbieter nennt Fahrzeuge mit ESP."}];
+  if(/^mercedes\b/.test(make) && /\bw221\b/.test(words(vehicle.series)) && type==="niveausensor" &&
+      /\bhinten\b/.test(words(term)) && vehicle.year>=2005 && vehicle.year<=2013)
+    return [{url:"https://ovoko.de/autos-liste/mercedes-benz--nrma/s-w221-2005-2013--weg5/hinterachse--sh1x/luftfederung-hinterachse--hewj/niveausensor-niveauregulierung-hinten--fr8k",
+      title:"Mercedes-Benz W221 Niveauregulierung hinten",merchant:"Ovoko",snippet:"Händlerübersicht für gebrauchte Niveausensoren an der Hinterachse."}];
+  return [];
 }
 const s63Discs = [
   "https://"+frankfurt+"/BREMBO-Bremsscheibe-VORNE-MERCEDES-BENZ-S-KLASSE-W222-A217-C217-AMG",
@@ -332,7 +337,7 @@ function recordFailure(failures:SourceFailure[], url:string, error:unknown) {
 
 export async function searchOffers(vehicle:Vehicle, term:string, category:string, articles:Article[]) {
   const pages:Page[] = is222Search(vehicle,term,category) ? s63Discs.map(url=>({url,reviewed222:true}))
-    : [...sciroccoRPages(vehicle,term,category),...reviewedMechanicalPages(vehicle,term,category),...w221LevelSensorPages(vehicle,term,category)];
+    : [...sciroccoRPages(vehicle,term,category),...reviewedMechanicalPages(vehicle,term,category),...specialistSources(vehicle,term,category)];
   const failures:SourceFailure[] = [];
   for (const article of articles.slice(0,3)) {
     for (const url of [...article.urls, ...(articlePages[partNumber(article.manufacturer_part_number)]||[])]) {
