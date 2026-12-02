@@ -1,13 +1,19 @@
 const cars = [
-  {key:"x5",name:"BMW X5 M",series:"G05 · SUV",author:"Mona x Supercars",
-    slug:"bmw-x5-m-g05",uid:"4abeaa4dfee24ae5a49e12b624882e1b"},
-  {key:"cls",name:"Mercedes-AMG CLS 63 S",series:"C218 · Viertüriges Coupé",author:"DR1KING100K",
-    slug:"mercedes-benz-cls-63s-amg",uid:"99257cb901674b98998038d7922cbb03"},
-  {key:"w221",name:"Mercedes-Benz S-Klasse",series:"W221 · Limousine",author:"Jean Wally’s™",
-    slug:"mersedes-benz-s-class-w2211",uid:"bc5089ba566642f5b0cf6c793470bb37"},
-  {key:"m3",name:"BMW M3 Competition",series:"G80 · Sportlimousine",author:"Cherk",
-    slug:"bmw-m3-g80",uid:"e7d8be35e2f34b7f84e0543fff7fda27"}
+  {key:"x5",name:"BMW X5",series:"G05 · SUV",author:"BMW Car IT",source:"https://github.com/bmwcarit/digital-car-3d"},
+  {key:"m3",name:"BMW M3 Competition",series:"G80 · Sportlimousine",author:"Drifter Models",
+    source:"https://sketchfab.com/3d-models/bmw-m3-g80-2025-bb30c32dc0624ca89bd865aed5214ca3"},
+  {key:"model3",name:"Tesla Model 3",series:"Highland · Elektro-Limousine",author:"RBLXSupercars / brandonleong28",
+    source:"https://sketchfab.com/3d-models/tesla-model-3-2024-36c52f3f89f6439c90310f14e8ff33f2"}
 ];
+
+const assets = new URL("./data/showroom/", import.meta.url);
+let viewerModule;
+function prepareViewer() {
+  if (!viewerModule) viewerModule = import(new URL("vendor/model-viewer.min.js",assets).href).then(({ModelViewerElement}) => {
+    ModelViewerElement.meshoptDecoderLocation = new URL("vendor/meshopt_decoder.module.js",assets).href;
+  }).catch(error => { viewerModule=undefined; throw error; });
+  return viewerModule;
+}
 
 export function startShowroom(root) {
   if (!root) return;
@@ -26,8 +32,10 @@ export function startShowroom(root) {
   let automatic = !motion.matches;
   let index = Math.floor(Math.random() * cars.length);
   let active = false;
+  let autoStarted = false;
   let visible = !window.IntersectionObserver;
   let timer;
+  let viewerGeneration=0;
 
   function schedule() {
     clearTimeout(timer);
@@ -35,26 +43,51 @@ export function startShowroom(root) {
     timer = setTimeout(() => {
       if (stage.matches(":hover") || (active && viewer.contains(document.activeElement))) schedule();
       else select(index + 1);
-    }, active ? 35000 : 14000);
+    }, active ? 25000 : 14000);
   }
 
   function updatePause() {
     pause.textContent = automatic ? "Pause" : "Weiter";
     pause.setAttribute("aria-label", automatic ? "Automatischen Fahrzeugwechsel pausieren" : "Automatischen Fahrzeugwechsel starten");
     pause.setAttribute("aria-pressed", String(!automatic));
+    viewer.firstElementChild?.toggleAttribute("auto-rotate",automatic);
     schedule();
   }
 
-  function mountViewer(car) {
-    const frame = document.createElement("iframe");
-    const url = new URL("https://sketchfab.com/models/" + car.uid + "/embed");
-    url.search = new URLSearchParams({autostart:"1", scrollwheel:"0"}).toString();
-    frame.title = "Interaktive 3D-Ansicht · " + car.name;
-    frame.referrerPolicy = "no-referrer";
-    frame.allow = "autoplay; fullscreen";
-    frame.allowFullscreen = true;
-    frame.src = url.href;
-    viewer.replaceChildren(frame);
+  async function mountViewer(car) {
+    const generation=++viewerGeneration;
+    viewer.replaceChildren();
+    root.dataset.ready="false";
+    status.textContent="3D-Modell wird geladen …";
+    const unavailable=()=>{
+      if(generation!==viewerGeneration)return;
+      ++viewerGeneration;
+      viewer.replaceChildren();
+      active=false;
+      stop.hidden=true;
+      start.hidden=false;
+      status.textContent="3D gerade nicht verfügbar. Die Fahrzeugvorschau bleibt sichtbar.";
+      schedule();
+    };
+    const timeout=setTimeout(unavailable,22000);
+    try { await prepareViewer(); } catch { clearTimeout(timeout); unavailable(); return; }
+    if(generation!==viewerGeneration){clearTimeout(timeout);return;}
+    const model=document.createElement("model-viewer");
+    for (const [attribute,value] of Object.entries({alt:car.name+" von allen Seiten", "camera-controls":"", "touch-action":"pan-y",
+      "interaction-prompt":"none","rotation-per-second":"11deg","shadow-intensity":"1", "shadow-softness":"0.85",
+      "environment-image":"neutral","camera-orbit":"35deg 73deg 108%","min-camera-orbit":"auto 22deg 75%","max-camera-orbit":"auto 87deg 200%"}))
+      model.setAttribute(attribute,value);
+    model.toggleAttribute("auto-rotate",automatic);
+    model.addEventListener("load",()=>{
+      clearTimeout(timeout);
+      if(generation!==viewerGeneration)return;
+      root.dataset.ready="true";
+      status.textContent="Ziehen zum Drehen. Mit Mausrad oder zwei Fingern zoomen.";
+      schedule();
+    },{once:true});
+    model.addEventListener("error",()=>{clearTimeout(timeout);unavailable();},{once:true});
+    model.src=new URL("models/"+car.key+".glb",assets).href;
+    viewer.append(model);
   }
 
   function select(next) {
@@ -66,27 +99,29 @@ export function startShowroom(root) {
     poster.alt = "Vorschau · " + car.name;
     poster.src = "data/showroom/" + car.key + ".jpg";
     source.textContent = car.author;
-    source.href = "https://sketchfab.com/3d-models/" + car.slug + "-" + car.uid;
+    source.href = car.source;
     tabs.forEach((button, i) => button.setAttribute("aria-pressed", String(index === i)));
     if (active) mountViewer(car);
     schedule();
   }
 
-  start.onclick = () => {
+  function beginViewing() {
+    autoStarted=true;
     active = true;
     start.hidden = true;
     stop.hidden = false;
-    status.textContent = "Im 3D-Fenster ziehen zum Drehen, mit zwei Fingern zoomen.";
     mountViewer(cars[index]);
     schedule();
-    stop.focus();
-  };
+  }
+  start.onclick = () => {beginViewing(); stop.focus();};
   stop.onclick = () => {
     active = false;
+    ++viewerGeneration;
     viewer.replaceChildren();
+    root.dataset.ready="false";
     stop.hidden = true;
     start.hidden = false;
-    status.textContent = "Die interaktive Ansicht wird von Sketchfab geladen.";
+    status.textContent = "Fahrzeugvorschau";
     schedule();
     start.focus();
   };
@@ -96,12 +131,17 @@ export function startShowroom(root) {
   tabs.forEach((button, i) => button.onclick = () => { if (index !== i) select(i); });
   motion.addEventListener("change", event => { automatic = !event.matches; updatePause(); });
   document.addEventListener("visibilitychange", schedule);
+  function autoLoad() {
+    if(visible && !autoStarted && !motion.matches && !navigator.connection?.saveData) beginViewing();
+    else schedule();
+  }
   if (window.IntersectionObserver) {
-    const observer = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; schedule(); }, {threshold:0.15});
+    const observer = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; autoLoad(); }, {threshold:0.15});
     observer.observe(root);
   }
   select(index);
   updatePause();
+  if(visible)autoLoad();
 }
 
 if (typeof document !== "undefined") startShowroom(document.querySelector("[data-showroom]"));
