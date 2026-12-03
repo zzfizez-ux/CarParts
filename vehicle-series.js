@@ -26,7 +26,7 @@ const localSeries = {
     "Transit Custom": "Transit Custom I:2012-2023,Transit Custom II:2023-"
   },
   "Mercedes-Benz": {
-    "S-Klasse": "W116:1972-1980,W126:1979-1991,W140:1991-1998,V140:1991-1998,W220:1998-2005,W221:2005-2013,W222:2013-2020,W223:2020-",
+    "S-Klasse": "W116:1972-1980,W126:1979-1991,W140:1991-1998,V140:1991-1998,W220:1998-2005,W221:2005-2013,V221:2005-2013,W222:2013-2020,W223:2020-",
     "E-Klasse": "W124:1993-1995,W210:1995-2002,W211:2002-2009,W212:2009-2016,W213:2016-2023,W214:2023-",
     "C-Klasse": "W202:1993-2000,W203:2000-2007,W204:2007-2014,W205:2014-2021,W206:2021-",
     "A-Klasse": "W168:1997-2004,W169:2004-2012,W176:2012-2018,W177:2018-",
@@ -97,7 +97,7 @@ const bmwPhases = {
   E53: ['X5',2000,2003], E70: ['X5',2007,2010], F15: ['X5',2014], G05: ['X5',2018,2023]
 };
 const mercedesPhases = {
-  W116:[1972], W126:[1979], W140:[1991,1994], V140:[1991,1994], W220:[1998,2002], W221:[2005,2009],
+  W116:[1972], W126:[1979], W140:[1991,1994], V140:[1991,1994], W220:[1998,2002], W221:[2005,2009], V221:[2005,2009],
   W222:[2013,2017], W223:[2020,2026], W124:[1993], W210:[1995,1999], W211:[2002,2006],
   W212:[2009,2013], W213:[2016,2020], W214:[2023], W202:[1993,1997], W203:[2000,2004],
   W204:[2007,2011], W205:[2014,2018], W206:[2021,2026], W168:[1997,2001], W169:[2004,2008],
@@ -155,7 +155,13 @@ function enginePhaseMatches(make, model, code, name, start) {
 }
 
 export async function seriesEngines(make, model, code, year) {
-  if (!make || !model || !code || !Number(year)) return [];
+  year=Number(year);
+  if (!make || !model || !code || !Number.isInteger(year) || year<1885) return [];
+  const known=knownSeries(make,model).find(row=>row.name===code);
+  if(known&&(year<known.start||known.end&&year>known.end))return [];
+  // Capture the model-specific source before awaiting, so a later selection cannot supply its engines.
+  const fallback=seriesVehicle.make===make&&seriesVehicle.model===model
+    ? seriesRows.find(row=>row.name===code&&row.start&&year>=row.start&&(!row.end||year<=row.end)) : undefined;
   // Mercedes changed the W140 sales designations in 1993.
   if (make === 'Mercedes-Benz' && model === 'S-Klasse' && code === 'W140') {
     const designations = [
@@ -165,6 +171,14 @@ export async function seriesEngines(make, model, code, year) {
       ['S 350 Turbodiesel',1993,1996],['S 300 Turbodiesel',1996,1998]
     ];
     return designations.filter(([,from,to])=>year>=from && year<=to).map(([name])=>name);
+  }
+  if (make === 'Mercedes-Benz' && model === 'S-Klasse' && code === 'V140') {
+    // Mercedes model designations for the long-wheelbase sedan.
+    const designations=[
+      ['300 SEL',1991,1993],['400 SEL',1991,1993],['500 SEL',1991,1993],['600 SEL',1991,1993],
+      ['S 320 lang',1993,1998],['S 420 lang',1993,1998],['S 500 lang',1993,1998],['S 600 lang',1993,1998]
+    ];
+    return designations.filter(([,from,to])=>year>=from&&year<=to).map(([name])=>name);
   }
   if (make === 'Tesla' && model === 'Model 3' && code === 'Model 3 (2023)' && year>=2023) {
     // German-market facelift dates documented by ADAC and Tesla.
@@ -176,19 +190,44 @@ export async function seriesEngines(make, model, code, year) {
     const phase=knownSeries(make,model).find(row=>row.name===code && year>=row.start && year<=row.end);
     if (phase) return [phase.start===2009 ? "R 2.0 TSI 265 PS (195 kW)" : "R 2.0 TSI 280 PS (206 kW)"];
   }
+  // Manufacturer launch documents distinguish these engine lineups from later variants.
+  if(make==='Volkswagen'&&model==='Golf'&&code==='Golf VII'&&year===2012)
+    return ['1.2 TSI 85 PS','1.2 TSI 105 PS','1.4 TSI 122 PS','1.4 TSI ACT 140 PS','1.6 TDI 105 PS','2.0 TDI 150 PS'];
   const source = await loadEngineRows(make,model).catch(()=>[]);
-  const labels = source.filter(([name,start,end]) => year>=start && (!end || year<=end) &&
-    enginePhaseMatches(make,model,code,name,start)).flatMap(([, , , labels]) => labels);
-  const fallback = seriesRows.find(row=>row.name===code && row.start && year>=row.start && (!row.end || year<=row.end));
+  const exact=source.filter(([name])=>name===code);
+  const labels=(exact.length?exact:source).filter(([name,start,end])=>year>=start&&(!end||year<=end)&&
+    enginePhaseMatches(make,model,code,name,start)).flatMap(([, , , engines])=>engines);
   const prefix = make === 'Mercedes-Benz' && /^(S|E|C|A|B)-Klasse$/.test(model) ? model[0]+' ' : '';
-  let variants=labels.length ? labels : fallback?.engines || [];
-  if (make === 'Mercedes-Benz' && model === 'S-Klasse' && code === 'W221' && year>=2005 && year<=2013) {
-    // The open source mislabels this V12 as a V8. Use the Mercedes specification.
-    variants=[...variants.filter(label=>!/^(?:S\s*)?600\b/i.test(label)),"S 600 5,5 V12 517 PS (M275.953) – Langversion"];
+  let variants=labels.length||exact.length ? labels : fallback?.engines || [];
+  if(make==='BMW'&&model==='3er'&&code==='E92'&&year===2006)
+    variants=variants.filter(label=>/^(?:325i|330i|330d|335d|335i) 6(?:MT|AT) RWD \(/.test(label));
+  if(make==='BMW'&&model==='3er'&&['G20','G21'].includes(code))
+    variants=variants.filter(label=>!/^320d\b.*\(265 HP\)|^330e\b.*\bFWD\b/.test(label));
+  if(make==='Ford'&&model==='Focus'&&/^Focus (?:III|[35] Doors \(201[14]\)|Sedan \(201[14]\)|Wagon \(201[14]\))$/.test(code)){
+    variants=variants.filter(label=>!/^2\.0L Ti-VCT I-4.*160 HP/.test(label));
+    if(code==='Focus III'&&year>=2012&&year<=2014)
+      variants.push('1.0L EcoBoost 5MT FWD (100 HP)','1.0L EcoBoost 6MT FWD (125 HP)');
   }
-  return [...new Set(variants.map(label =>
-    prefix && /^\d{3}(?:[a-z]|\s|$)/i.test(label) ? prefix+label : label
-  ))].sort((a,b)=>a.localeCompare(b,'de',{numeric:true}));
+  if(make==='Mercedes-Benz'&&model==='S-Klasse'&&['W221','V221'].includes(code)) {
+    variants=variants.filter(label=>!/^(?:S\s*)?600\b/i.test(label)&&/\b(?:lang|long|lwb)\b/i.test(label)===(code==='V221'));
+    variants=variants.filter(label=>!/^450\b.*\bCDI\b.*\(420 HP\)/i.test(label));
+    if(year<2010)variants=variants.filter(label=>!/^250\b|\bBlueTEC\b|\((?:306|435) HP\)/i.test(label));
+    if(year===2005)variants=variants.filter(label=>/^(?:S\s*)?(?:350|500)\b/.test(label));
+    if(year===2009||year===2010)variants.push("S 450 CDI 320 PS"+(code==='V221'?" – Langversion":""));
+    if(code==='V221'&&year>=2006)variants.push("S 600 5,5 V12 517 PS (M275.953) – Langversion");
+  }
+  const distinct=new Map();
+  for(const label of variants){
+    const shown=prefix&&/^\d{3}(?:[a-z]|\s|$)/i.test(label)?prefix+label:label;
+    distinct.set(shown.toLowerCase(),shown);
+  }
+  return [...distinct.values()].sort((a,b)=>a.localeCompare(b,'de',{numeric:true}));
+}
+
+export function listedCatalogueEngines(make,model,code,year,rows) {
+  // The first production Focus RS left the factory in January 2016.
+  return rows.filter(row=>!(make==='Ford'&&model==='Focus'&&code==='Focus III'&&Number(year)<2016&&
+    /\b2[.,]3\s+RS\b/i.test(row.designation)));
 }
 function loadBrandSeries(make) {
   const entry = sourceIndex[make];
@@ -205,6 +244,7 @@ function loadBrandSeries(make) {
 }
 
 let seriesRows = [];
+let seriesVehicle = {};
 let seriesRequest = 0;
 export function availableSeries() {
   return seriesRows.map(row=>row.name);
@@ -225,7 +265,7 @@ function paintSeries(preferred, pending) {
     const chassisLabel = make === 'Volkswagen' && model === 'Polo' ?
       ({'Polo IV':'Polo IV · 9N','Polo V':'Polo V · 6R/6C','Polo VI':'Polo VI · AW'}[chassis] || chassis) : chassis;
     const code = chassisLabel && chassisLabel !== row.name ? ' · '+chassisLabel : '';
-    options.push(new Option(row.name+code+({W140:" · Limousine",V140:" · Langversion"}[row.name] || "")+range, row.name));
+    options.push(new Option(row.name+code+({W140:" · Limousine",V140:" · Langversion",W221:" · Limousine",V221:" · Langversion"}[row.name] || "")+range, row.name));
   }
   if (model) options.push(new Option('Andere Baureihe eingeben / Enter series manually', '__other'));
   select.replaceChildren(...options);
@@ -245,6 +285,7 @@ export function updateSeriesYears(preferredYear) {
 export async function loadSeries(preferred = '', preferredYear = '') {
   const make = $('make').value, model = $('model').value;
   const request = ++seriesRequest;
+  seriesVehicle={make,model};
   const local = knownSeries(make, model);
   const supplemental = catalogueSeriesNames(make,model)
     .filter(name=>!local.some(row=>row.name===name))

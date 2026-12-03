@@ -6,7 +6,7 @@ import {effectiveVehicle, searchPlan, validateSearchDetails} from "./supabase/fu
 import {renderOfferComparison} from "./offer-comparison-ui.js?v=59";
 import {renderSearchGuide} from "./search-guide-ui.js?v=53";
 import "./supabase-catalog.js?v=60";
-import {availableSeries, displayModel, loadSeries, selectedSeries, seriesEngines, updateSeriesYears, years} from "./vehicle-series.js?v=60";
+import {availableSeries, displayModel, listedCatalogueEngines, loadSeries, selectedSeries, seriesEngines, updateSeriesYears, years} from "./vehicle-series.js?v=63";
 import {electricDrive,marketVehicleTerms,seriesEvidence} from "./supabase/functions/live-web-search/vehicle-fitment.mjs?v=60";
 
 const API="https://vpic.nhtsa.dot.gov/api/vehicles";
@@ -122,7 +122,8 @@ function loadEngines(preferred){
  ]).then(([source,verified])=>{
   if(request!==engineRequest||$("make").value!==make||$("model").value!==model||
     $("year").value!==year||selectedSeries()!==series)return;
-  const catalogue=verified.status==="fulfilled"?[...new Set((verified.value||[]).map(row=>row.designation))]:[];
+  const catalogue=verified.status==="fulfilled"?
+   [...new Set(listedCatalogueEngines(make,model,series,year,verified.value||[]).map(row=>row.designation))]:[];
   const listed=source.status==="fulfilled"?source.value.filter(label=>!catalogue.includes(label)):[];
   const current=chosenEngine();
   paint(catalogue,listed,current,el.value===MANUAL_ENGINE,false);
@@ -680,7 +681,8 @@ async function renderSupabaseResults(term,requestId){
   }
   return false;
  }
- const engines=await db.getEngines(current.make,current.model,current.year,current.series).catch(()=>[]);
+ const engines=listedCatalogueEngines(current.make,current.model,current.series,current.year,
+  await db.getEngines(current.make,current.model,current.year,current.series).catch(()=>[]));
  if(requestId!==catalogRequest)return false;
  const category=literalSearch?"":db.researchCategory(term)||"";
  const preflight=searchPlan(current,term,category,searchDetails,engines,[],{preflight:true});
