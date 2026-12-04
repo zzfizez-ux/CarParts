@@ -201,8 +201,10 @@ body.dark .hero { background: radial-gradient(ellipse at 82% 48%, #223040, trans
 .how-fitment { margin-top: 12px; padding-top: 11px; border-top: 1px solid var(--line); font-size: 13px; }
 .how-fitment summary { cursor: pointer; font-weight: 700; }
 .how-fitment p { overflow-wrap: anywhere; }
-.site-footer { grid-template-columns: auto 1fr; gap: 14px 18px; padding-block: 26px; }
+.site-footer { grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px 18px; padding-block: 26px; }
 .site-footer .brand { justify-self: start; }
+.site-footer .footer-links { min-width: 0; }
+.site-footer .footer-links a { display: inline-flex; align-items: center; min-height: 36px; font-size: 13px; text-underline-offset: 3px; }
 .site-footer small { color: var(--soft-text); }
 .site-footer .source-credits { grid-column: 1 / -1; color: var(--soft-text); line-height: 1.65; }
 .site-footer .site-version { grid-column: 1 / -1; margin: 0; }
