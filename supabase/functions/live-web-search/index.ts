@@ -2,7 +2,7 @@
 import {catalogueEngines, catalogueParts} from "./catalogue.mjs";
 import {offersFromWeb,searchOffers,specialistSources} from "./offers.ts";
 import type {Article, Vehicle} from "./offers.ts";
-import {hasPartNumber,isInternalEnginePart,matchesPartText,matchesSelectedEngine,mechanicalEngineConflict,modelInText,selectedEngineCode,seriesEvidence,variantConflict,yearConflict} from "./vehicle-fitment.mjs";
+import {hasPartNumber,isInternalEnginePart,matchesPartText,matchesSelectedEngine,mechanicalEngineConflict,modelInText,selectedEngineCode,seriesEvidence,variantConflict,words,yearConflict} from "./vehicle-fitment.mjs";
 import {siteRequest} from "../_shared/site-config.mjs";
 import {JsonBodyError, readJson} from "../_shared/read-json.mjs";
 import {conflictsWithApplications, effectiveVehicle, filterApplications, filterProducts, matchesRequestedReference, searchPlan, searchTerm, validateSearchDetails} from "./search-guide.mjs";
@@ -108,17 +108,26 @@ async function manufacturerReferences(vehicle:Vehicle, category:string) {
   return rows.filter((row:{source_vehicle_variant:string})=>seriesEvidence(vehicle,row.source_vehicle_variant)!=="conflict");
 }
 
-async function webResearch(key:string, vehicle:Vehicle, term:string, category:string, details:any, applications:any[], excluded:any[]) {
-  if(!Deno.env.get("SERPER_API_KEY")) return {status:"not_configured",provider:"none",results:[]};
-  const claim = await database("rpc/reserve_parts_web_lookup",{},{key_hash:key});
-  if (claim!=="reserved") return {status:claim,provider:Deno.env.get("SERPER_API_KEY") ? "serper" : "none",results:[]};
+async function webResearch(secret:string|undefined, vehicle:Vehicle, term:string, category:string, details:any, applications:any[], excluded:any[]) {
+  if(!secret) return {status:"not_configured",provider:"none",results:[]};
   const reference=details.oe_number || applications[0]?.manufacturer_part_number;
   const phrase=reference
     ? [term,reference,applications[0]?.manufacturer,vehicle.make,vehicle.model,details.transmission].filter(Boolean).join(" ")
     : batterySearch(term,category) ? batteryMarketQuery(vehicle,term,details)
     : organicPartsQuery(vehicle,retailerPartQuery(term,category,vehicle.make),category,details);
-  const web = await lookupSerper(phrase+" Ersatzteil kaufen -site:ebay.de -site:ebay.com",Deno.env.get("SERPER_API_KEY"));
-  if (web.status!=="live") return web;
+  const query=phrase+" Ersatzteil kaufen -site:ebay.de -site:ebay.com";
+  const key=await hashKey(["serper-organic-v1",normalize(query)]);
+  const snapshot=await savedResearch(key).catch(()=>null);
+  let web;
+  if (Array.isArray(snapshot?.organic)) {
+    web={status:"cached",provider:"serper",results:snapshot.organic};
+  } else {
+    const claim=await database("rpc/reserve_parts_web_lookup",{},{key_hash:key}).catch(()=>"provider_error");
+    if (claim!=="reserved") return {status:claim,provider:"serper",results:[]};
+    web=await lookupSerper(query,secret);
+    if (web.status!=="live") return web;
+    await saveResearch(key,{organic:web.results},web.results.length?60:5);
+  }
   try {
     const links = new Map();
     const mechanical=isInternalEnginePart(term,category);
@@ -144,7 +153,7 @@ async function webResearch(key:string, vehicle:Vehicle, term:string, category:st
       links.set(link.href,{title:row.title.slice(0,140),snippet,url:link.href,merchant:link.hostname});
       if (links.size===8) break;
     }
-    return {status:"live",provider:web.provider,results:[...links.values()]};
+    return {status:web.status,provider:web.provider,results:[...links.values()]};
   } catch { return {status:"provider_error",provider:web.provider,results:[]}; }
 }
 
@@ -221,14 +230,17 @@ async function research(vehicle:Vehicle, term:string, category:string, key:strin
       market=[...specific,...combined.filter(product=>product.general_candidate).slice(0,Math.max(0,8-specific.length))];
     }
   }
-  const hasComplete=[...direct.products,...market].some(product=>product.price!==null && product.image && !product.general_candidate && !product.stale_price);
-  const web = hasComplete || repeatedShopping ? {status:"skipped",provider:"",results:[]} : await webResearch(key,vehicle,term,category,details,foundParts,excluded);
-  const fallback = merchantClaim==="reserved" && !hasComplete && web.results.length
+  const complete=filterProducts(combineProducts([...market,...direct.products]),foundParts,term,details,excluded)
+    .filter(product=>isMatched(product)&&product.price!==null&&product.image&&!product.general_candidate&&!product.stale_price);
+  const sellers=new Set(complete.map(product=>words(product.merchant.replace(/^www\./i,"").replace(/\.[a-z.]+$/i,"")).replaceAll(" ","")).filter(Boolean));
+  const enough=reviewedCamshaft?complete.length>0:sellers.size>=2;
+  const web = enough || repeatedShopping ? {status:"skipped",provider:"",results:[]} : await webResearch(secret,vehicle,term,category,details,foundParts,excluded);
+  const fallback = merchantClaim==="reserved" && web.results.length
     ? await offersFromWeb(web.results,vehicle,term,category,articles) : {products:[],failures:[]};
   const alternateTerm=retailerPartQuery(term,category,vehicle.make);
   let alternateStatus="skipped";
   if (secret && alternateTerm!==term && !details.oe_number && !foundParts.length &&
-      ["live","cached"].includes(shopping.status) && web.status==="live" &&
+      ["live","cached"].includes(shopping.status) && ["live","cached"].includes(web.status) &&
       ![...market,...direct.products,...fallback.products].some(product=>product.price!==null && !product.general_candidate)) {
     const widerPhrase=organicPartsQuery(vehicle,alternateTerm,category,details);
     if (widerPhrase!==phrase) {
@@ -323,7 +335,7 @@ Deno.serve(async (request:Request)=>{
     if (plan.requires_catalogue_match && plan.status==="needs_details") {
       return json({status:"needs_fitment_details",search_plan:plan,understanding,products:[],results:[],references:[],provider:"none"});
     }
-    const version=plan.requires_catalogue_match?"bmw-camshaft-v3":specialistSources(vehicle,term,category).length?"market-specialist-v1":"market-search-v12";
+    const version=plan.requires_catalogue_match?"bmw-camshaft-v3":specialistSources(vehicle,term,category).length?"market-specialist-v2":"market-search-v13";
     const key = await hashKey([version,Boolean(Deno.env.get("SERPER_API_KEY")),vehicle,term,category,details,p.literal===true]);
     return json({...await research(vehicle,term,category,key,details),understanding});
   } catch (error) {

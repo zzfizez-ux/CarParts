@@ -1,75 +1,85 @@
-#accountDialog{width:min(26rem,calc(100% - 2rem));margin:auto;padding:1.75rem;border:1px solid var(--line);border-radius:1rem;background:var(--card,#fff);color:var(--ink,#15222e)}
-#accountDialog::backdrop{background:rgb(10 18 24 / .68)}
-#accountDialog [hidden]{display:none!important}
-#accountDialog h2{margin:0 2rem 1.25rem 0}#accountDialog p{overflow-wrap:anywhere}
-#accountDialog label{display:grid;gap:.35rem;margin:.85rem 0;font-weight:600}
-#accountDialog input{padding:.75rem;font:inherit;border:1px solid var(--line,#aaa);border-radius:.5rem;background:var(--card,#fff);color:inherit;width:100%;box-sizing:border-box}
-#accountDialog [data-close]{position:absolute;right:1rem;top:.75rem;font-size:1.5rem}
-#accountDialog button:not(.primary-btn){border:none;background:transparent;color:inherit;cursor:pointer}
-#accountDialog [data-go]{text-decoration:underline;padding:.5rem .5rem .5rem 0}
-#accountDialog [role=status]{margin:.75rem 0;font-size:.95rem}
-#accountDialog .primary-btn{width:100%;justify-content:center}
+#accountDialog {
+  width: min(440px, calc(100% - 24px));
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+  padding: clamp(18px, 5vw, 29px);
+  border: 1px solid var(--line);
+  border-radius: 17px;
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  overscroll-behavior: contain;
+}
+#accountDialog h2 { font: 800 26px/1.2 Manrope, sans-serif; margin: 0 42px 8px 0; }
+#accountDialog p { overflow-wrap: anywhere; color: var(--soft-text); font-size: 14px; line-height: 1.55; }
+#accountDialog p:empty { display: none; }
+#accountDialog [data-identity] { margin: 10px 0; font-weight: 700; }
+#accountDialog label { display: grid; gap: .35rem; margin-top: 15px; font-size: 14px; font-weight: 700; }
+#accountDialog input {
+  min-height: 46px; padding: 10px 11px; font-size: 16px;
+  border: 1px solid var(--line); border-radius: 9px;
+  background: var(--surface); color: inherit; width: 100%;
+}
+#accountDialog [data-close] { width: 40px; height: 40px; line-height: 1; }
+#accountDialog [data-password-toggle], #accountDialog [data-go] {
+  border: 0; background: transparent; color: var(--ink);
+  padding: 7px 0; min-height: 36px; text-decoration: underline; text-underline-offset: 3px;
+  font-size: 13px; font-weight: 700;
+}
+#accountDialog button:disabled { opacity: .65; cursor: default; }
+#accountDialog [data-password-toggle] { display: block; margin-left: auto; }
+#accountDialog .account-navigation { display: flex; flex-wrap: wrap; gap: 0 15px; margin-top: 11px; }
+#accountDialog .account-navigation:not(:has(button:not([hidden]))) { display: none; }
+#accountDialog [role=status] { padding: 10px 11px; margin: 14px 0 0; border-radius: 9px; background: var(--surface); }
+#accountDialog .account-error { color: var(--accent); font-weight: 700; }
+#accountDialog .primary-btn { min-height: 46px; width: 100%; margin-top: 15px; }
 
 .nav {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto auto;
   align-items: center;
-  gap: .5rem;
-  min-height: 78px;
-  padding-block: .65rem;
+  gap: 8px;
+  min-height: 66px;
+  padding: 9px var(--shell);
 }
+.nav-links { justify-self: center; gap: 23px; font-weight: 650; }
+.nav-links a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.brand { white-space: nowrap; }
+.brand-mark { background: #192330; color: #fff; }
+body.dark .brand-mark { background: #243444; }
 
-.nav-links { justify-self: center; }
-
-.nav-tools > button,
-.nav #accountButton {
+.nav-tools > button, .nav #accountButton {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: .4rem;
+  gap: 5px;
   min-height: 42px;
   white-space: nowrap;
 }
-
-.nav #accountButton {
-  padding: .55rem .9rem;
-  border: 1px solid var(--line);
-  font-size: .875rem;
-}
-
-.nav button:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
+.nav #accountButton { padding: 8px 13px; border: 1px solid transparent; font-size: 14px; }
+.nav :is(.ghost-btn,.tool-btn):hover { border-color: var(--accent); }
+.nav button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 #garageCount {
-  display: inline-grid;
-  place-items: center;
-  min-width: 1.4rem;
-  min-height: 1.4rem;
-  padding: 0 .35rem;
-  border-radius: 1rem;
-  background: var(--surface);
-  font-size: .7rem;
+  display: inline-grid; place-items: center; min-width: 22px; min-height: 22px;
+  padding: 0 5px; border-radius: 20px; background: var(--surface); font-size: 11px;
 }
+#saveGarageBtn { flex: none; white-space: nowrap; }
+#saveGarageBtn:disabled { opacity: .65; cursor: default; }
 
-#garageCount[hidden] { display: none; }
-#saveGarageBtn{flex:none;white-space:nowrap}
-#saveGarageBtn:disabled{opacity:.55;cursor:default}
-
-@media (max-width: 1000px) {
+@media (max-width: 920px) {
   .nav { grid-template-columns: minmax(0, 1fr) auto auto; }
   .nav-links { display: none; }
 }
-
 @media (max-width: 600px) {
   .vehicle-confirm { flex-wrap: wrap; }
 }
-
-@media (max-width: 560px) {
-  .nav { grid-template-columns: minmax(0, 1fr) auto; }
-  .nav .brand { grid-area: 1 / 1; justify-self: start; }
+@media (max-width: 470px) {
+  .nav { grid-template-columns: minmax(0, 1fr) auto; gap: 5px; min-height: 98px; }
+  .nav .brand { grid-area: 1 / 1; justify-self: start; font-size: 19px; }
   .nav #accountButton { grid-area: 1 / 2; justify-self: end; }
-  .nav .nav-tools { grid-area: 2 / 1 / 3 / -1; justify-self: end; }
+  .nav .nav-tools { grid-area: 2 / 1 / 3 / -1; }
+  .nav-tools > button { min-height: 34px; padding-block: 4px; }
+  .nav #garageBtn { margin-left: auto; }
+  #finder, #parts, #how { scroll-margin-top: 119px; }
+  :where(button, a, input, select, summary) { scroll-margin-block-start: 120px; }
 }
-

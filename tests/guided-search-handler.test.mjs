@@ -12,7 +12,7 @@ const application={id:11,engine_id:7,series_keys:["golf vii"],source_url:"https:
 const product={"@type":"Product",name:"MANN-FILTER Ölfilter HU 7020 z Golf VII",brand:{name:"MANN-FILTER"},mpn:"HU 7020 z",description:"<b>Ölfiltereinsatz</b> für die dokumentierte Anwendung.",image:"https://levoil.de/hu7020z.jpg",offers:{price:"12.90",priceCurrency:"EUR"}};
 const html=p=>new Response('<html><h1>'+p.name+'</h1><script type="application/ld+json">'+JSON.stringify(p)+'</script></html>',{headers:{"Content-Type":"text/html"}});
 function request(body,key="public-test"){return new Request("https://test.supabase.co/functions/v1/live-web-search",{method:"POST",headers:{apikey:key,Origin:"https://zzfizez-ux.github.io","Content-Type":"application/json"},body:JSON.stringify(body)});}
-function stub({electric=false,directUnavailable=false,equipmentCase=false,partialDirect=false}={}){
+function stub({electric=false,directUnavailable=false,equipmentCase=false,partialDirect=false,secondMerchant=false,twoShoppingSellers=false}={}){
  const calls=[];
  globalThis.fetch=async(raw,options={})=>{
   const u=new URL(raw);calls.push(u.href);
@@ -26,12 +26,18 @@ function stub({electric=false,directUnavailable=false,equipmentCase=false,partia
   }
   if(u.hostname==="google.serper.dev"){
    assert.equal(options.headers["X-API-KEY"],"serper-private-test");
-   if(u.pathname==="/shopping")return Response.json({shopping:electric?[{title:"Inverter Tesla Model 3 (2023)",link:"https://levoil.de/tesla-inverter/",source:"levoil",price:"12,90 €",imageUrl:"https://levoil.de/inverter.jpg"}]:[]});
+   if(u.pathname==="/shopping"){
+    const offers=electric?[{title:"Inverter Tesla Model 3 (2023)",link:"https://levoil.de/tesla-inverter/",source:"levoil",price:"12,90 €",imageUrl:"https://levoil.de/inverter.jpg"}]:[];
+    if(twoShoppingSellers)offers.push({...offers[0],source:"Zweites Fachgeschäft",link:"https://example.com/tesla-inverter/"});
+    return Response.json({shopping:offers});
+   }
+   if(secondMerchant)return Response.json({organic:[{link:"https://www.motointegrator.de/artikel/hu-7020-z",title:"MANN-FILTER HU 7020 z Ölfilter",snippet:"Ölfilter HU 7020 z online kaufen"}]});
    if(directUnavailable||equipmentCase||partialDirect)return Response.json({organic:[{link:"https://levoil.de/sourced-filter/",title:"MANN-FILTER HU 7020 z Ölfilter",snippet:"Ölfilter HU 7020 z online kaufen"}]});
    return Response.json({organic:[{link:"https://levoil.de/tesla-inverter/",title:"Inverter Tesla Model 3 (2023)",snippet:"Inverter Elektro Long Range"}]});
   }
   if(u.pathname==="/tesla-inverter/")return html({...product,name:"Inverter Tesla Model 3 (2023)",mpn:"INV123",brand:"Tesla",description:"Inverter für Elektroantrieb",image:"https://levoil.de/inverter.jpg"});
   if(u.pathname==="/sourced-filter/")return html({...product,name:"MANN-FILTER HU 7020 z Ölfilter"});
+  if(u.pathname==="/artikel/hu-7020-z")return html({...product,offers:{price:"11.75",priceCurrency:"EUR"}});
   if(u.pathname.startsWith("/produkt/")&&!directUnavailable)return html(partialDirect?{...product,image:undefined}:product);
   return new Response('<html></html>',{headers:{"Content-Type":"text/html"}});
  };
@@ -64,8 +70,29 @@ test("Serper finds a complete EV product, which remains unconfirmed without manu
  assert.equal(body.search_plan.status,"needs_source");
  assert.ok(body.search_plan.questions.every(q=>q.optional));
  assert.ok(body.search_plan.questions.some(q=>q.key==="oe_number"));
- assert.equal(calls.filter(url=>url.includes("google.serper.dev")).length,1);
+ assert.equal(calls.filter(url=>url.includes("google.serper.dev")).length,2);
  delete env.SERPER_API_KEY;
+});
+
+test("one complete offer triggers discovery of a second seller for the same article",async(t)=>{
+ env.SERPER_API_KEY="serper-private-test";
+ t.after(()=>delete env.SERPER_API_KEY);
+ const calls=stub({secondMerchant:true});
+ const body=await (await handler(request({...vehicle,details:{oe_number:"03N115562"}}))).json();
+ assert.deepEqual(body.products.map(item=>item.price).sort((a,b)=>a-b),[11.75,12.9]);
+ assert.equal(new Set(body.products.map(item=>item.merchant)).size,2);
+ assert.ok(body.products.every(item=>item.fitment_status==="reference_match"));
+ assert.equal(calls.filter(url=>url.includes("google.serper.dev")).length,2);
+});
+
+test("two shopping sellers with vehicle-related priced photos need no further paid query",async(t)=>{
+ env.SERPER_API_KEY="serper-private-test";
+ t.after(()=>delete env.SERPER_API_KEY);
+ const calls=stub({electric:true,twoShoppingSellers:true});
+ const body=await (await handler(request({...vehicle,make:"Tesla",model:"Model 3",series:"Model 3 (2023)",year:2024,engine:"Elektro Long Range",part:"Inverter",category:"Inverter"}))).json();
+ assert.equal(body.products.length,2);
+ assert.equal(body.web_status,"skipped");
+ assert.equal(calls.filter(url=>url.includes("google.serper.dev")).length,1);
 });
 
 test("invalid answers are rejected before provider calls; a wrong reference cannot produce a match",async()=>{

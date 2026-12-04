@@ -1,9 +1,9 @@
 import {offerOpeningLink} from "./supabase/functions/live-web-search/product-link.mjs?v=51";
-import {garageItem,garagePrice,garageVehicle,garageVehicleKey,readGarageParts} from "./garage-parts.js?v=56";
+import {garageItem,garagePrice,garageTotals,garageVehicle,garageVehicleKey,readGarageParts} from "./garage-parts.js?v=64";
 import {understandPartQuery} from "./supabase/functions/live-web-search/part-search.mjs?v=60";
 import {bindPartSearchHints,renderQueryUnderstanding} from "./smart-search-ui.js?v=60";
 import {effectiveVehicle, searchPlan, validateSearchDetails} from "./supabase/functions/live-web-search/search-guide.mjs?v=60";
-import {renderOfferComparison} from "./offer-comparison-ui.js?v=59";
+import {renderOfferComparison} from "./offer-comparison-ui.js?v=64";
 import {renderSearchGuide} from "./search-guide-ui.js?v=53";
 import "./supabase-catalog.js?v=60";
 import {availableSeries, displayModel, listedCatalogueEngines, loadSeries, selectedSeries, seriesEngines, updateSeriesYears, years} from "./vehicle-series.js?v=63";
@@ -21,10 +21,19 @@ function preference(key,fallback=""){
 function storePreference(key,value){
  try{localStorage.setItem(key,value);return true}catch{return false}
 }
-const state={mode:"value",lang:preference("cp-lang")==="en"?"en":"de",vehicle:null,garage:(()=>{try{return JSON.parse(preference("cp-garage","[]"))}catch{return []}})()};
+const vehicleStorageKey="cp-garage";
+function readGarageVehicles(raw){
+ try{
+  const vehicles=JSON.parse(raw);
+  if(!Array.isArray(vehicles))return [];
+  return [...new Map(vehicles.map(garageVehicle).filter(Boolean).map(vehicle=>[garageVehicleKey(vehicle),vehicle])).values()];
+ }catch{return [];}
+}
+const storedVehicles=preference(vehicleStorageKey,"[]");
+const state={mode:"value",lang:preference("cp-lang")==="en"?"en":"de",vehicle:null,garage:readGarageVehicles(storedVehicles)};
 // Never persist VINs: remove any VIN previously saved by older PartKryx versions.
-state.garage=Array.isArray(state.garage)?state.garage.map(garageVehicle).filter(Boolean):[];
-storePreference("cp-garage",JSON.stringify(state.garage));
+const sanitizedVehicles=JSON.stringify(state.garage);
+if(sanitizedVehicles!==storedVehicles)storePreference(vehicleStorageKey,sanitizedVehicles);
 const $=id=>document.getElementById(id),toastEl=$("toast");
 function show(m){toastEl.textContent=m;toastEl.classList.add("show");clearTimeout(window.__t);window.__t=setTimeout(()=>toastEl.classList.remove("show"),3000)}
 function api(path){return fetch(API+path,{signal:AbortSignal.timeout(8000)}).then(r=>{if(!r.ok)throw Error("API");return r.json()})}
@@ -287,9 +296,11 @@ function vehicleChanged(){
    "VIN-Stammdaten abgeglichen. Exakte Teilepassung und Motor-/PR-Code weiter prüfen.":
    engine||"Motor bei Bedarf ergänzen.";
   $("saveGarageBtn").disabled=vinResult.status==="mismatch";
+  $("vehicleConfirm").dataset.state=vinResult.status==="mismatch"?"warning":"ready";
   renderResults();
  }else{
   $("saveGarageBtn").disabled=true;
+  $("vehicleConfirm").dataset.state="idle";
   state.vehicle=null;
   $("confirmTitle").textContent="Noch kein Fahrzeug ausgewählt";
   $("confirmText").textContent="Wähle Marke, Modell, Baureihe und Baujahr.";
@@ -301,6 +312,11 @@ function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&l
 
 function setCatalogStatus(status){
  const el=$("catalogStatus");if(!el)return;
+ el.dataset.state=status;
+ const searchButton=$("searchBtn");
+ searchButton.disabled=status==="loading";
+ searchButton.setAttribute("aria-busy",String(searchButton.disabled));
+ searchButton.textContent=searchButton.disabled?(state.lang==="de"?"Suche …":"Searching …"):T[state.lang].search;
  el.classList.toggle("live",status==="ready");
  const label=el.querySelector("span:last-child");if(!label)return;
  label.textContent=status==="ready"?"Artikel mit Quellenbeleg · Ausstattung prüfen":
@@ -335,9 +351,10 @@ function inlineCatalogEmpty(term,unavailable=false){
   "Teile des Katalogs waren gerade nicht erreichbar. Probier es in Kürze erneut.":
   "Die verfügbaren Quellen liefern gerade keinen passenden Treffer. Ergänze bekannte Fahrzeugdaten oder probier eine andere Teilebezeichnung.";
  $("resultsTitle").textContent="Teilesuche · "+(state.vehicle?vehicleLabel(state.vehicle):"PartKryx");
- $("resultsGrid").innerHTML='<div class="catalog-empty"><div class="catalog-empty-icon">⌕</div><h3>'+title+
+ $("resultsGrid").innerHTML='<div class="catalog-empty"><div class="catalog-empty-icon" aria-hidden="true">⌕</div><h3>'+title+
   '</h3><p>'+details+'</p><div class="catalog-empty-query">Suchbegriff: <strong>'+esc(term)+
-  '</strong></div></div>';
+  '</strong></div><button id="emptySearchAction" type="button" class="outline-btn">'+(unavailable?"Erneut suchen":"Suchbegriff ändern")+'</button></div>';
+ $("emptySearchAction").onclick=()=>unavailable?search({literal:literalSearch}):$("partSearch").focus();
  setCatalogStatus(unavailable?"error":"empty");
 }
 function clearOfferComparison(){const node=$("offerComparison");if(node){node.replaceChildren();node.hidden=true;}}
@@ -345,11 +362,10 @@ function renderResultsInternal(term){
  $("searchUnderstanding")?.replaceChildren();if($("searchUnderstanding"))$("searchUnderstanding").hidden=true;
  clearOfferComparison();
  $("sharedResearch")?.replaceChildren();
- $("resultsTitle").textContent=state.vehicle?"Teile im PartKryx-Katalog für "+vehicleLabel(state.vehicle):
-  "Wähle zuerst ein Fahrzeug";
+ $("resultsTitle").textContent=state.vehicle?"Suchergebnisse für "+vehicleLabel(state.vehicle):"Suchergebnisse";
  $("resultsGrid").innerHTML='<div class="empty-results">'+(state.vehicle?
-  "Suche nach einem Ersatzteil. Gefundene geprüfte Artikel erscheinen hier direkt mit Foto, Preis und Quelle, soweit diese Daten vorliegen.":
-  "Wähle Marke, Modell, Baureihe und Baujahr, um Ersatzteile auf dieser Seite zu suchen.")+'</div>';
+  "Gib oben ein Teil ein, um Händlerangebote zu vergleichen.":
+  "Sobald du ein Fahrzeug und ein Ersatzteil ausgewählt hast, siehst du hier deine Treffer.")+'</div>';
  setCatalogStatus("initial");
 }
 let catalogRequest=0;
@@ -727,7 +743,7 @@ async function renderSupabaseResults(term,requestId){
   return true;
  }
  if(shown)return true;
- inlineCatalogEmpty(term,unavailable);
+ inlineCatalogEmpty(term,unavailable||sources.busy);
 
  return true;
 }
@@ -816,9 +832,16 @@ async function browseCatalogue(){
 function searchOriginalQuery(term){$("partSearch").value=term;return search({literal:true});}
 async function search(options={}){
  let q=$("partSearch").value.trim();
- if(q.length>80){show("Bitte kürze den Suchbegriff auf höchstens 80 Zeichen.");return;}
- if(!state.vehicle){show("Bitte zuerst Marke, Modell, Baureihe und Baujahr wählen.");$("finder").scrollIntoView({behavior:"smooth"});return}
- if(!q){show("Bitte Teilebezeichnung oder Artikelnummer eingeben.");return}
+ const feedback=$("searchFeedback");
+ feedback.hidden=true;
+ const explain=(message,field)=>{feedback.textContent=message;feedback.hidden=false;field?.focus();};
+ if(q.length>80){explain("Bitte kürze den Suchbegriff auf höchstens 80 Zeichen.",$("partSearch"));return;}
+ if(!state.vehicle){
+  const missing=["make","model","series","customSeries","year"].map($).find(field=>!field.value&&!field.hidden&&!field.disabled);
+  explain("Wähle zuerst Marke, Modell, Baureihe und Baujahr.",missing);
+  return;
+ }
+ if(!q){explain("Gib einen Teilenamen oder eine Artikelnummer ein.",$("partSearch"));return;}
  const typed=window.CarPartsVIN.check($("vin").value);
  if(typed.vin&&["invalid","mismatch","checking"].includes(vinResult.status)){
   show("VIN-Prüfung enthält einen Fehler. Bitte die VIN/Fahrzeugauswahl korrigieren.");
@@ -833,10 +856,12 @@ async function search(options={}){
   ++catalogRequest;clearOfferComparison();$("sharedResearch").replaceChildren();$("resultsGrid").replaceChildren();
   $("searchGuide").replaceChildren();$("searchGuide").hidden=true;
   $("resultsTitle").textContent="Suchbegriff für "+vehicleLabel(state.vehicle)+" präzisieren";
-  setCatalogStatus("research");$("parts").scrollIntoView({behavior:"smooth"});return;
+  setCatalogStatus("research");$("resultsTitle").focus?.({preventScroll:true});$("parts").scrollIntoView();return;
  }
  q=understanding.query;
- $("parts").scrollIntoView({behavior:"smooth"});
+ $("resultsTitle").textContent="Suche für "+vehicleLabel(state.vehicle)+" · "+state.vehicle.year;
+ $("resultsTitle").focus?.({preventScroll:true});
+ $("parts").scrollIntoView();
  const searchedVehicle=state.vehicle;
  const searchId=catalogRequest+1;
  await renderLiveResults(q);
@@ -874,7 +899,6 @@ async function search(options={}){
    "Teilesuche anhand der Fahrzeugauswahl. Für einen VIN-Abgleich klicke bei den Fahrzeugangaben auf „VIN jetzt prüfen“.";
   panel.insertAdjacentHTML("afterbegin",'<div class="vin-results-disclaimer">'+esc(message)+'</div>');
  }
- $("parts").scrollIntoView({behavior:"smooth"});
 }
 function clearEngine(){ $("engine").value=""; $("engineCustom").value=""; }
 function modelChanged(){
@@ -915,15 +939,74 @@ function choosePartSuggestion(suggestion){
  if(state.vehicle)search();else $("partSearch").focus();
 }
 const partSearchHints=bindPartSearchHints($("partSearch"),$("partSearchHints"),choosePartSuggestion);
-$("searchBtn").onclick=search;$("partSearch").addEventListener("keydown",e=>{if(e.key==="Enter")search()});document.querySelectorAll(".quick-tags button").forEach(b=>b.onclick=()=>{$("partSearch").value=b.dataset.part;search()});
+$("partSearchForm").onsubmit=event=>{event.preventDefault();search();};
+$("partSearch").addEventListener("input",()=>{$("searchFeedback").hidden=true;});
+$("finder").addEventListener("change",()=>{$("searchFeedback").hidden=true;});
+document.querySelectorAll(".quick-tags button").forEach(b=>b.onclick=()=>{$("partSearch").value=b.dataset.part;search()});
 $("browseCatalogueBtn").onclick=browseCatalogue;
 document.querySelectorAll(".quality-toggle button").forEach(b=>b.onclick=()=>{document.querySelectorAll(".quality-toggle button").forEach(x=>x.classList.remove("active"));b.classList.add("active");state.mode=b.dataset.mode;const q=$("partSearch").value.trim();if(q&&state.vehicle)renderLiveResults(q);else renderResults()});
-$("themeBtn").onclick=()=>{document.body.classList.toggle("dark");storePreference("cp-dark",document.body.classList.contains("dark"));$("themeBtn").firstChild.textContent=document.body.classList.contains("dark")?"☀ ":"☾ ";$("themeBtn").lastChild.textContent=state.lang==="de"?(document.body.classList.contains("dark")?"Hell":"Dunkel"):(document.body.classList.contains("dark")?"Light":"Dark")};
-if(preference("cp-dark")==="true"){document.body.classList.add("dark");$("themeBtn").firstChild.textContent="☀ "}
-
-const T={en:{series:"Generation / chassis code",how:"How it works",browse:"Browse parts",why:"Why PartKryx",dark:"Dark",garage:"My garage",saveGarage:"Save vehicle",smart:"Smart vehicle parts search",heroTitle:"Find parts.<br><em>Compare prices.</em>",heroText:"Choose your car, compare offers and save parts in your garage.",findPart:"Find a part <span>→</span>",seeHow:"See how it works",compat:"compatibility focused",after:"and aftermarket",data:"vehicle data assisted",yourVehicle:"YOUR VEHICLE",ready:"READY",change:"Change",exactFit:"Vehicle check",finder:"PART FINDER",startKnow:"Find parts",finderText:"Choose your vehicle and enter the part you need.",uploadTitle:"Upload a vehicle photo",uploadText:"Choose a photo with a readable VIN, such as a picture of your registration document.",choose:"Choose file",vehicleDetails:"VEHICLE DETAILS",make:"Brand",model:"Model",year:"Year",engine:"Engine",body:"Body / variant",need:"What do you need?",search:"Search",partPlaceholder:"e.g. front brake pads, oil filter…",matched:"PARTS ON PARTKRYX",best:"Best value",premium:"Premium",oem:"OEM",noGuess:"NO GUESSING",confidenceTitle:"Not enough information? We'll tell you exactly what to check.",confidenceText:"If more than one variant is possible, PartKryx will not pretend the fit is certain. We'll explain what is missing — such as VIN, engine code, OEM number, dimensions or a clearer photo.",example:"See an example →",howIt:"HOW IT WORKS",howTitle:"Parts shopping, without the parts knowledge.",howText:"Select your vehicle, then see available source-backed parts directly on PartKryx. Exact fitment requires checking the manufacturer details.",step1:"Identify your vehicle",step1p:"Use the live vehicle database, a VIN, or choose a photo to read the VIN.",step2:"Tell us what you need",step2p:"Search by part name. PartKryx keeps the selected vehicle attached to the search.",step3:"Choose your match",step3p:"See sourced articles and current merchant offers when available, with missing prices clearly indicated.",built:"BUILT DIFFERENT",builtTitle:"The simple way to find vehicle parts.",f1:"Vehicle-first search",f1p:"Vehicle selection comes before part matching, reducing generic and incorrect results.",f2:"Clear compatibility",f2p:"No fake certainty. Missing fitment information is called out and explained.",f3:"Your preference, your price",f3p:"Find the cheapest good option, best value, premium quality or original parts."},de:{series:"Baureihe / Typcode",how:"So funktioniert's",browse:"Teile finden",why:"Warum PartKryx",dark:"Dunkel",garage:"Meine Garage",saveGarage:"Fahrzeug speichern",smart:"Intelligente Teilesuche",heroTitle:"Teile finden.<br><em>Preise vergleichen.</em>",heroText:"Wähle dein Auto, vergleiche Händlerangebote und speichere die passenden Teile in deiner Garage.",findPart:"Teil finden <span>→</span>",seeHow:"So funktioniert's",compat:"auf Kompatibilität fokussiert",after:"OEM & Zubehör",data:"mit Fahrzeugdaten",yourVehicle:"DEIN FAHRZEUG",ready:"BEREIT",change:"Ändern",exactFit:"Fahrzeugabgleich",finder:"TEILEFINDER",startKnow:"Teilesuche",finderText:"Wähle dein Fahrzeug und gib ein, welches Teil du suchst.",uploadTitle:"Fahrzeugfoto hochladen",uploadText:"Wähle ein Foto mit lesbarer VIN, etwa ein Bild vom Fahrzeugschein.",choose:"Datei wählen",vehicleDetails:"FAHRZEUGDATEN",make:"Marke",model:"Modell",year:"Baujahr",engine:"Motor",body:"Karosserie / Variante",need:"Was brauchst du?",search:"Suchen",partPlaceholder:"z. B. Bremsbeläge vorne, Ölfilter…",matched:"ERSATZTEILE AUF PARTKRYX",best:"Preis-Leistung",premium:"Premium",oem:"OEM",noGuess:"KEIN RATESPIEL",confidenceTitle:"Nicht genug Informationen? Wir sagen dir genau, was noch fehlt.",confidenceText:"Wenn mehrere Varianten möglich sind, behauptet PartKryx nicht einfach, dass das Teil passt. Wir zeigen dir, ob VIN, Motorkennbuchstabe, OEM-Nummer, Maße oder ein klareres Foto fehlt.",example:"Beispiel ansehen →",howIt:"SO FUNKTIONIERT'S",howTitle:"Teilesuche ohne Fachwissen.",howText:"Wähle dein Fahrzeug und sieh dir belegte Ersatzteile direkt auf PartKryx an. Prüfe vor dem Kauf die genaue Herstellerausführung.",step1:"Fahrzeug bestimmen",step1p:"Nutze die Live-Fahrzeugdatenbank, eine VIN oder wähle ein Foto, um die VIN zu erkennen.",step2:"Teil angeben",step2p:"Suche nach dem Namen des Teils. Dein Fahrzeug bleibt mit der Suche verknüpft.",step3:"Passendes Teil wählen",step3p:"Vergleiche Preis-Leistung, Premium und OEM — mit klarer Kennzeichnung bei Unsicherheit.",built:"ANDERS GEDACHT",builtTitle:"Die einfache Art, Fahrzeugteile zu finden.",f1:"Fahrzeug zuerst",f1p:"Die Fahrzeugauswahl kommt vor der Teilesuche und reduziert allgemeine Fehlresultate.",f2:"Klare Kompatibilität",f2p:"Keine erfundene Sicherheit. Fehlende Angaben werden erklärt.",f3:"Deine Wahl, dein Preis",f3p:"Günstig und gut, beste Preis-Leistung, Premium oder Originalteil."}};
-function applyLang(){const d=T[state.lang];document.documentElement.lang=state.lang;document.querySelectorAll("[data-i18n]").forEach(el=>{const k=el.dataset.i18n;if(d[k]!=null)el.innerHTML=d[k]});document.querySelectorAll("[data-i18n-placeholder]").forEach(el=>el.placeholder=d[el.dataset.i18nPlaceholder]);$("langBtn").textContent=state.lang==="en"?"DE":"EN";$("themeBtn").lastChild.textContent=state.lang==="de"?(document.body.classList.contains("dark")?"Hell":"Dunkel"):(document.body.classList.contains("dark")?"Light":"Dark");storePreference("cp-lang",state.lang)}
-$("langBtn").onclick=()=>{state.lang=state.lang==="en"?"de":"en";applyLang()};applyLang();
+const T={
+ en:{
+  browse:"Find parts",how:"How it works",garage:"Garage",saveGarage:"Save vehicle",
+  heroTitle:"Find car parts.<br><em>Compare prices.</em>",
+  heroText:"Choose your car, compare retailer offers and save your selection in the garage.",
+  findPart:'Find a part <span aria-hidden="true">→</span>',seeHow:"How it works",
+  startKnow:"Parts search",finderText:"Select your vehicle and enter the part you need.",
+  vehicleHeading:"Select your vehicle",partHeading:"Search for a part",
+  make:"Brand",model:"Model",series:"Generation / chassis code",year:"Year",engine:"Engine",body:"Body / variant",
+  uploadTitle:"Upload a vehicle photo",uploadText:"Choose a photo with a readable VIN, such as a vehicle registration document.",
+  choose:"Choose file",need:"What do you need?",search:"Search",partPlaceholder:"e.g. front brake pads, oil filter …",
+  quickParts:"Popular searches",moreParts:"More part categories",catalogueParts:"Browse manufacturer catalogue",
+  step1:"Select your vehicle",step1p:"The brand, generation and year identify your vehicle. The engine helps narrow down parts that vary by model.",
+  step2:"Compare offers",step2p:"Compare retailers and check whether the manufacturer lists your vehicle for the part.",
+  step3:"Save for later",step3p:"Save offers to your garage and open the retailer’s site to order.",
+  fitmentQuestion:"What details help check fitment?",
+  fitmentAnswer:"Depending on the part, look for the engine code, equipment code, installation side or the number on the old part. The search asks for specific details when needed."
+ },
+ de:{
+  browse:"Teile finden",how:"So funktioniert’s",garage:"Garage",saveGarage:"Fahrzeug speichern",
+  heroTitle:"Ersatzteile finden.<br><em>Preise vergleichen.</em>",
+  heroText:"Wähle dein Auto, vergleiche Händlerangebote und speichere deine Auswahl in der Garage.",
+  findPart:'Teil finden <span aria-hidden="true">→</span>',seeHow:"So funktioniert’s",
+  startKnow:"Teilesuche",finderText:"Wähle dein Fahrzeug und gib ein, welches Teil du suchst.",
+  vehicleHeading:"Fahrzeug auswählen",partHeading:"Ersatzteil suchen",
+  make:"Marke",model:"Modell",series:"Baureihe / Typcode",year:"Baujahr",engine:"Motor",body:"Karosserie / Variante",
+  uploadTitle:"Fahrzeugfoto hochladen",uploadText:"Wähle ein Foto mit lesbarer VIN, etwa ein Bild vom Fahrzeugschein.",
+  choose:"Datei wählen",need:"Was brauchst du?",search:"Suchen",partPlaceholder:"z. B. Bremsbeläge vorne, Ölfilter …",
+  quickParts:"Häufig gesucht",moreParts:"Weitere Teilekategorien",catalogueParts:"Herstellerkatalog ansehen",
+  step1:"Fahrzeug auswählen",step1p:"Marke, Baureihe und Baujahr führen zur passenden Fahrzeugauswahl. Der genaue Motor hilft bei Teilen, die sich je nach Ausführung unterscheiden.",
+  step2:"Angebote vergleichen",step2p:"Vergleiche Preise mehrerer Händler und prüfe, ob die Herstelleranwendung für dein Fahrzeug belegt ist.",
+  step3:"Für später speichern",step3p:"Sammle Angebote in deiner Garage. Von dort gelangst du zum Händler, bei dem du bestellen kannst.",
+  fitmentQuestion:"Welche Daten helfen beim Abgleich?",
+  fitmentAnswer:"Je nach Teil sind Motorkennbuchstabe, Ausstattungscode, Einbauseite oder die Nummer auf dem Altteil hilfreich. Wenn Angaben fehlen, fragt die Suche gezielt danach."
+ }
+};
+function updateThemeControl(){
+ const button=$("themeBtn"),dark=document.body.classList.contains("dark"),de=state.lang==="de";
+ button.firstElementChild.textContent=dark?"☀":"☾";
+ button.querySelector("[data-theme-label]").textContent=dark?(de?"Hell":"Light"):(de?"Dunkel":"Dark");
+ button.setAttribute("aria-label",de?"Dunkelmodus":"Dark mode");
+ button.setAttribute("aria-pressed",String(dark));
+}
+$("themeBtn").onclick=()=>{
+ const dark=document.body.classList.toggle("dark");
+ storePreference("cp-dark",String(dark));updateThemeControl();
+};
+document.body.classList.toggle("dark",preference("cp-dark")==="true");
+function applyLang(){
+ const dictionary=T[state.lang],de=state.lang==="de";
+ document.documentElement.lang=state.lang;
+ document.querySelectorAll("[data-i18n]").forEach(el=>{el.innerHTML=dictionary[el.dataset.i18n];});
+ document.querySelectorAll("[data-i18n-placeholder]").forEach(el=>{el.placeholder=dictionary[el.dataset.i18nPlaceholder];});
+ const button=$("langBtn");
+ button.textContent=de?"EN":"DE";
+ button.setAttribute("aria-label",de?"Switch to English":"Auf Deutsch wechseln");
+ if($("searchBtn").disabled)$("searchBtn").textContent=de?"Suche …":"Searching …";
+ updateThemeControl();
+ storePreference("cp-lang",state.lang);
+}
+$("langBtn").onclick=()=>{state.lang=state.lang==="en"?"de":"en";applyLang();};
+applyLang();
 
 $("uploadBtn").onclick=()=>$("photoInput").click();document.querySelector(".upload-card").onclick=e=>{if(e.target.closest("button"))return;$("photoInput").click()};
 let scanSequence=0;
@@ -1012,38 +1095,27 @@ $("vinApplyBtn").onclick=async()=>{
 };
 
 
-$("learnBtn").onclick=()=>show("Die VIN hilft beim Fahrzeugabgleich, bestätigt aber keine 100%ige Teilepassung. Motorcode, PR-Codes, OE-Nummer und Herstellervorgaben zusätzlich vergleichen.");
 const partStorageKey="pk-garage-parts";
 let savedParts=readGarageParts(preference(partStorageKey,"[]"));
-let modalTrigger;
-function openModal(content){
- const backdrop=$("modalBackdrop");
- if(!backdrop.classList.contains("open"))modalTrigger=document.activeElement;
+const partsDialog=$("modalBackdrop");
+function openModal(content,garage=false){
+ partsDialog.classList.toggle("garage-dialog",garage);
  if(typeof content==="string")$("modalContent").innerHTML=content;
  else $("modalContent").replaceChildren(content);
- backdrop.classList.add("open");
- document.body.classList.add("has-garage-dialog");
- $("modalClose").focus();
+ partsDialog.setAttribute("aria-label",$("modalContent").querySelector("h2")?.textContent||"PartKryx");
+ if(!partsDialog.open)partsDialog.showModal();
 }
-function closeModal(){
- $("modalBackdrop").classList.remove("open","garage-dialog");
- document.body.classList.remove("has-garage-dialog");
- modalTrigger?.focus();
-}
+function closeModal(){partsDialog.close();}
 $("modalClose").onclick=closeModal;
-$("modalBackdrop").onclick=event=>{if(event.target===$("modalBackdrop"))closeModal();};
-$("modalBackdrop").addEventListener("keydown",event=>{
- if(event.key==="Escape"){event.preventDefault();closeModal();return;}
- if(event.key!=="Tab")return;
- const controls=[...$("modalBackdrop").querySelectorAll("button:not(:disabled),select,a[href]")];
- const [first,last]=[controls[0],controls.at(-1)];
- if(event.shiftKey&&document.activeElement===first){event.preventDefault();last?.focus();}
- if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus();}
-});
+partsDialog.onclick=event=>{
+ if(event.target!==partsDialog)return;
+ const rect=partsDialog.getBoundingClientRect();
+ if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)closeModal();
+};
 
 function saveGarageParts(next){
  if(!storePreference(partStorageKey,JSON.stringify(next))){
-  show("Die Teileliste konnte im Browser nicht gespeichert werden.");
+  garageMessage("Die Teileliste konnte im Browser nicht gespeichert werden.");
   return false;
  }
  savedParts=next;
@@ -1051,21 +1123,29 @@ function saveGarageParts(next){
  refreshSaveButtons();
  return true;
 }
+function garageMessage(message){
+ const status=partsDialog.open&&$("modalContent").querySelector(".garage-status");
+ if(status)status.textContent=message;
+ else show(message);
+}
+function paintSaveButton(button,active){
+ button.textContent=active?"✓ In der Garage":"+ In die Garage";
+ button.classList.toggle("is-saved",active);
+ button.setAttribute("aria-label",(active?"Garage öffnen · ":"In die Garage legen · ")+button.dataset.partName);
+ if(active)button.setAttribute("aria-haspopup","dialog");
+ else button.removeAttribute("aria-haspopup");
+}
 function refreshSaveButtons(){
  const ids=new Set(savedParts.map(item=>item.id));
- document.querySelectorAll("button[data-saved-part]").forEach(button=>{
-  const active=ids.has(button.dataset.savedPart);
-  button.textContent=active?"✓ In der Garage":"+ In die Garage";
-  button.setAttribute("aria-pressed",String(active));
- });
+ document.querySelectorAll("button[data-saved-part]").forEach(button=>paintSaveButton(button,ids.has(button.dataset.savedPart)));
 }
 function garageSaveButton(item){
  const button=document.createElement("button");
  button.type="button";button.className="garage-save";button.dataset.savedPart=item.id;
- const active=savedParts.some(saved=>saved.id===item.id);
- button.textContent=active?"✓ In der Garage":"+ In die Garage";
- button.setAttribute("aria-pressed",String(active));
+ button.dataset.partName=item.name;
+ paintSaveButton(button,savedParts.some(saved=>saved.id===item.id));
  button.onclick=()=>{
+  savedParts=readGarageParts(preference(partStorageKey,"[]"));
   if(savedParts.some(saved=>saved.id===item.id)){openGarage();return;}
   if(savedParts.length>=200){show("Deine Garage ist voll. Entferne ein Teil, um ein neues zu speichern.");return;}
   if(saveGarageParts([...savedParts,item]))show("Teil in deiner Garage gespeichert.");
@@ -1079,30 +1159,33 @@ function garageOfferActions(vehicle){
   return item?garageSaveButton(item):null;
  }};
 }
+function saveGarageVehicles(next){
+ if(!storePreference(vehicleStorageKey,JSON.stringify(next))){
+  garageMessage("Die Fahrzeuge konnten im Browser nicht gespeichert werden.");
+  return false;
+ }
+ state.garage=next;
+ return true;
+}
 function saveGarage(){
  const vehicle=garageVehicle(state.vehicle);
  if(!vehicle)return;
  // Only vehicle selections are stored locally. A VIN never belongs in the garage.
+ state.garage=readGarageVehicles(preference(vehicleStorageKey,"[]"));
  const alreadySaved=state.garage.some(saved=>garageVehicleKey(saved)===garageVehicleKey(vehicle));
  if(alreadySaved){
   show(state.lang==="de"?"Fahrzeug bereits gespeichert.":"Vehicle already saved.");
   return;
  }
- const updated=[...state.garage,vehicle];
- if(!storePreference("cp-garage",JSON.stringify(updated))){
-  show(state.lang==="de"?"Die Garage konnte im Browser nicht gespeichert werden.":"The browser could not save the garage.");
-  return;
- }
- state.garage=updated;
- updateGarageCount();
- show(state.lang==="de"?"Fahrzeug zur Garage hinzugefügt.":"Vehicle added to your garage.");
+ if(saveGarageVehicles([...state.garage,vehicle]))show(state.lang==="de"?"Fahrzeug zur Garage hinzugefügt.":"Vehicle added to your garage.");
 }
 
 function updateGarageCount(){
  const count=$("garageCount");
- const total=state.garage.length+savedParts.length;
+ const total=garageTotals(savedParts).quantity;
  count.textContent=total;
  count.hidden=!total;
+ $("garageBtn").setAttribute("aria-label",total?"Garage · "+total+(total===1?" gespeicherte Einheit":" gespeicherte Einheiten"):"Garage");
 }
 
 async function restoreGarage(vehicle){
@@ -1125,7 +1208,7 @@ async function restoreGarage(vehicle){
  loadEngines(vehicle.engine||"");
  vehicleChanged();
  closeModal();
- $("finder").scrollIntoView({behavior:"smooth"});
+ $("finder").scrollIntoView();
  $("partSearch").focus({preventScroll:true});
 }
 
@@ -1137,19 +1220,52 @@ function openGarage(restoreFocus){
   return el;
  };
  const panel=node("section","garage-panel");
- panel.append(node("h2","","Meine Garage"),node("p","garage-muted","Fahrzeuge und Teile sind in diesem Browser gespeichert."));
+ panel.append(node("h2","","Meine Garage"),node("p","garage-muted","In diesem Browser gespeichert. Bestellt wird beim jeweiligen Händler."));
+ const status=node("p","garage-status");status.setAttribute("role","status");panel.append(status);
+ const totals=garageTotals(savedParts);
  const groups=new Map();
+ const vehicleKeys=new Set(state.garage.map(garageVehicleKey));
  for(const vehicle of [...state.garage,...savedParts.map(item=>item.vehicle)]){
   groups.set(garageVehicleKey(vehicle),{vehicle,items:[]});
  }
  for(const item of savedParts)groups.get(garageVehicleKey(item.vehicle)).items.push(item);
- if(!groups.size)panel.append(node("p","garage-empty","Speichere ein Fahrzeug oder füge ein Angebot aus der Teilesuche hinzu."));
- for(const {vehicle,items} of groups.values()){
+ if(totals.quantity){
+  const summary=node("div","garage-summary"),readout=node("div");
+  readout.append(node("span","","Artikel-Zwischensumme"),node("strong","",totals.subtotal===null?"Preis offen":garagePrice(totals.subtotal)));
+  const note=totals.pricedQuantity?"Gespeicherte Preise ohne Versand":"Preise beim Händler prüfen";
+  summary.append(readout,node("span","garage-quantity-total",totals.quantity+(totals.quantity===1?" Einheit":" Einheiten")),
+   node("small","garage-muted",note+(totals.pricedQuantity>0&&totals.pricedQuantity<totals.quantity?" · Summe ohne Einheiten mit offenem Preis":"")));
+  panel.append(summary);
+ }
+ if(!groups.size){
+  const empty=node("div","garage-empty"),start=node("button","primary-btn","Zur Teilesuche");
+  start.type="button";
+  start.onclick=()=>{closeModal();$("finder").scrollIntoView();$(state.vehicle?"partSearch":"make").focus({preventScroll:true});};
+  empty.append(node("h3","","Deine Garage ist leer"),node("p","garage-muted","Speichere ein Fahrzeug oder füge ein Angebot aus der Teilesuche hinzu."),start);
+  panel.append(empty);
+ }
+ for(const [key,{vehicle,items}] of groups){
   const group=node("section","garage-group"),heading=node("header","garage-group-head"),identity=node("div");
+  const vehicleActions=node("div","garage-vehicle-actions");
   const use=node("button","outline-btn","Für Suche wählen");
-  use.type="button";use.onclick=()=>restoreGarage(vehicle);
+  use.type="button";use.onclick=async()=>{
+   use.disabled=true;
+   try{await restoreGarage(vehicle);}
+   catch{garageMessage("Die Fahrzeugauswahl konnte gerade nicht geladen werden.");}
+   finally{use.disabled=false;}
+  };
+  vehicleActions.append(use);
+  if(!items.length&&vehicleKeys.has(key)){
+   const remove=node("button","garage-remove","Fahrzeug entfernen");
+   remove.type="button";
+   remove.onclick=()=>{
+    const vehicles=readGarageVehicles(preference(vehicleStorageKey,"[]"));
+    if(saveGarageVehicles(vehicles.filter(row=>garageVehicleKey(row)!==key)))openGarage({});
+   };
+   vehicleActions.append(remove);
+  }
   identity.append(node("h3","",vehicleLabel(vehicle)+" · "+vehicle.year),node("p","garage-muted",vehicle.engine||"Motor offen"));
-  heading.append(identity,use);group.append(heading);
+  heading.append(identity,vehicleActions);group.append(heading);
   if(!items.length)group.append(node("p","garage-muted","Noch keine Teile gespeichert."));
   for(const item of items){
    const line=node("article","garage-part"),info=node("div","garage-part-info");
@@ -1160,18 +1276,20 @@ function openGarage(restoreFocus){
    }
    const link=node("a","garage-product-link",item.kind==="reference"?"Herstellerbeleg ↗":item.lookup?"Angebot suchen ↗":"Zum Händler ↗");
    link.href=(item.lookup&&offerOpeningLink(item.name,item.merchant))||item.url;link.target="_blank";link.rel="noopener noreferrer";
-   const seen=item.observedAt?" · "+new Date(item.observedAt).toLocaleDateString("de-DE"):"";
-   const price=item.price===null?"Preis beim Händler":garagePrice(item.price)+" pro Angebot"+seen;
+   const seen=item.observedAt?" · Stand "+new Date(item.observedAt).toLocaleDateString("de-DE"):"";
+   const price=item.price===null?"Preis beim Händler":garagePrice(item.price)+" je Angebot"+seen;
    const fitment=["catalogue_match","reference_match","application_found","cross_reference_found"].includes(item.fitment)
     ?"Herstelleranwendung dokumentiert":"Passform prüfen";
    info.append(node("strong","",item.name),node("p","garage-muted",[item.sku,item.merchant].filter(Boolean).join(" · ")),
-    node("p","",item.kind==="reference"?"Herstellerreferenz":price),node("small","garage-muted",fitment),link);
+    node("p","garage-item-price",item.kind==="reference"?"Herstellerreferenz":price),node("small","garage-muted",fitment),link);
+   if(item.price!==null&&item.quantity>1)info.append(node("small","garage-line-total",garagePrice(garageTotals([item]).subtotal)+" für "+item.quantity+" Einheiten"));
    const actions=node("div","garage-part-controls");
    if(item.kind==="product"){
     const quantity=node("select");quantity.setAttribute("aria-label","Menge für "+item.name+(item.merchant?" bei "+item.merchant:""));
     for(let i=1;i<=99;i++){const option=node("option","",String(i));option.value=String(i);option.selected=i===item.quantity;quantity.append(option);}
     quantity.onchange=()=>{
-     if(!saveGarageParts(savedParts.map(row=>row.id===item.id?{...row,quantity:Number(quantity.value)}:row))){
+     const current=readGarageParts(preference(partStorageKey,"[]"));
+     if(!saveGarageParts(current.map(row=>row.id===item.id?{...row,quantity:Number(quantity.value)}:row))){
       quantity.value=String(item.quantity);return;
      }
      openGarage({id:item.id,action:"quantity"});
@@ -1180,29 +1298,37 @@ function openGarage(restoreFocus){
    }
    const remove=node("button","garage-remove","Entfernen");
    remove.type="button";remove.setAttribute("aria-label",item.name+" entfernen");
-   remove.onclick=()=>{if(saveGarageParts(savedParts.filter(row=>row.id!==item.id)))openGarage();};
+   remove.onclick=()=>{
+    const current=readGarageParts(preference(partStorageKey,"[]"));
+    if(saveGarageParts(current.filter(row=>row.id!==item.id)))openGarage({action:"remove"});
+   };
+   remove.dataset.garageAction="remove";remove.dataset.itemId=item.id;
    actions.append(remove);line.append(pic,info,actions);group.append(line);
   }
-  const priced=items.filter(item=>item.price!==null);
-  if(priced.length){
-   const total=priced.reduce((sum,item)=>sum+Math.round(item.price*100)*item.quantity,0)/100;
-   group.append(node("p","garage-subtotal","Artikel-Zwischensumme · "+garagePrice(total)),
-    node("small","garage-muted","Gespeicherte Preise ohne Versand"+(priced.length<items.length?" · Positionen ohne Preis ausgenommen":"")));
+  const vehicleTotal=garageTotals(items).subtotal;
+  if(groups.size>1&&vehicleTotal!==null){
+   group.append(node("p","garage-subtotal","Zwischensumme für dieses Fahrzeug · "+garagePrice(vehicleTotal)));
   }
   panel.append(group);
  }
- $("modalBackdrop").classList.add("garage-dialog");
- openModal(panel);
- if(restoreFocus)[...panel.querySelectorAll("[data-garage-action]")].find(control=>
-  control.dataset.itemId===restoreFocus.id&&control.dataset.garageAction===restoreFocus.action)?.focus();
+ openModal(panel,true);
+ if(restoreFocus){
+  const control=[...panel.querySelectorAll("[data-garage-action]")].find(control=>
+   (!restoreFocus.id||control.dataset.itemId===restoreFocus.id)&&control.dataset.garageAction===restoreFocus.action);
+  (control||$("modalClose")).focus({preventScroll:true});
+ }
 }
 $("garageBtn").onclick=()=>openGarage();
 $("garageShortcut").onclick=()=>openGarage();
 window.addEventListener("storage",event=>{
- if(event.key!==partStorageKey&&event.key!==null)return;
+ if(event.key!==partStorageKey&&event.key!==vehicleStorageKey&&event.key!==null)return;
+ state.garage=readGarageVehicles(preference(vehicleStorageKey,"[]"));
  savedParts=readGarageParts(preference(partStorageKey,"[]"));
  updateGarageCount();refreshSaveButtons();
- if($("modalBackdrop").classList.contains("open")&&$("modalBackdrop").classList.contains("garage-dialog"))openGarage();
+ if(partsDialog.open&&partsDialog.classList.contains("garage-dialog")){
+  const {itemId:id,garageAction:action}=document.activeElement?.dataset||{};
+  openGarage({id,action});
+ }
 });
 $("saveGarageBtn").onclick=saveGarage;
 updateGarageCount();

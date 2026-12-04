@@ -19,6 +19,6 @@ export async function openMerchantOffer(document,location,config,request=fetch){
  const search=document.getElementById("offerSearch");search.setAttribute("href",merchantSearchLink(input.name,input.merchant));search.hidden=false;
  const url=await lookupMerchantOffer(input,config,request);
  if(url){status.textContent="Produktseite gefunden. Wir öffnen den Händler …";location.replace(url);}
- else status.textContent="Wir konnten keine eindeutige Produktseite zuordnen. Über „Beim Händler suchen“ findest du das Produkt mit seinem genauen Namen und Händler.";
+ else status.textContent="Wir konnten keine eindeutige Produktseite zuordnen. Die Suche übernimmt den Produktnamen und den Händler für dich.";
 }
 if(typeof document!=="undefined"&&document.querySelector("[data-offer-opening]"))openMerchantOffer(document,window.location,window.CARPARTS_SUPABASE_CONFIG);

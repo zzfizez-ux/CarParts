@@ -5,12 +5,12 @@ const {test} = require("node:test");
 const {runInNewContext} = require("node:vm");
 
 const site = "https://zzfizez-ux.github.io/CarParts/";
-const testUser = {email: "customer@example.invalid"};
+const testUser = {id: "account-under-test", email: "customer@example.invalid"};
 const recoverySession = {user: testUser};
 const source = readFileSync(join(__dirname, "../account.js"), "utf8");
 
-function fixture(href, verifyOtp = async () => ({data: {session: recoverySession}})) {
-  const node = () => ({value: "", textContent: "", closest: () => ({}), addEventListener() {}});
+function fixture(href, {verifyOtp = async () => ({data: {session: recoverySession}}), notify = async () => ({})} = {}) {
+  const node = () => ({value: "", textContent: "", closest: () => ({}), classList: {toggle() {}}, setAttribute() {}, focus() {}});
   const fields = {email: node(), password: node(), code: node()};
   const title = node();
   const status = node();
@@ -18,23 +18,30 @@ function fixture(href, verifyOtp = async () => ({data: {session: recoverySession
   const account = node();
   const recoveryButton = {...node(), dataset: {go: "recover"}};
   const codeButton = {...node(), dataset: {go: "verify"}};
+  const signupButton = {...node(), dataset: {go: "signup"}};
+  const passwordToggle = node();
   const form = {elements: fields, querySelector: () => primary};
-  const dialogs = {form, h2: title, "[role=status]": status, "[data-close]": node(), "[data-identity]": node()};
+  const dialogs = {form, h2: title, "[role=status]": status, "[data-close]": node(), "[data-identity]": node(),
+    "[data-description]": node(), "[data-password-toggle]": passwordToggle};
+  const events = {};
   const dialog = {
     open: false,
     querySelector: selector => dialogs[selector],
-    querySelectorAll: selector => selector === "[data-go]" ? [recoveryButton, codeButton] : [],
-    addEventListener() {},
+    querySelectorAll: selector => selector === "[data-go]" ? [recoveryButton, codeButton, signupButton] : [],
+    addEventListener(event, callback) { events[event] = callback; },
     showModal() { this.open = true; },
-    close() { this.open = false; }
+    close() { this.open = false; events.close?.(); }
   };
   let verifiedUserListener;
   const calls = [];
   const auth = {
     onAuthStateChange(callback) { verifiedUserListener = callback; },
+    async signInWithPassword(data) { calls.push(data); return {data: {user: testUser}}; },
+    async signUp(data) { calls.push(data); return {data: {user: testUser, session: null}}; },
     async resetPasswordForEmail(email, options) { calls.push({email, redirectTo: options.redirectTo}); return {}; },
     async verifyOtp({email, token, type}) { calls.push({email, token, type}); return verifyOtp(); },
-    async updateUser({password}) { calls.push({password}); return {}; }
+    async updateUser({password}) { calls.push({password}); return {}; },
+    async signOut(options) { calls.push(options); return {}; }
   };
   runInNewContext(source, {
     URL, URLSearchParams, location: {href},
@@ -42,12 +49,12 @@ function fixture(href, verifyOtp = async () => ({data: {session: recoverySession
     document: {getElementById: id => id === "accountDialog" ? dialog : account},
     window: {
       CARPARTS_SUPABASE_CONFIG: {url: "https://project.example", publishableKey: "public"},
-      supabase: {createClient: () => ({auth})}
+      supabase: {createClient: () => ({auth, functions: {invoke: notify}})}
     }
   });
 
   return {
-    fields, title, status, account, recoveryButton, codeButton, primary, dialog, calls,
+    fields, title, status, account, recoveryButton, codeButton, signupButton, passwordToggle, primary, dialog, calls,
     submit: () => form.onsubmit({preventDefault() {}}),
     authEvent: (event, session) => verifiedUserListener(event, session)
   };
@@ -78,7 +85,7 @@ test("a recovery email opens code entry with the email field enabled", async () 
 });
 
 test("an expired code leaves the customer on code entry", async () => {
-  const page = fixture(site + "?account=recovery", async () => ({error: {code: "otp_expired"}}));
+  const page = fixture(site + "?account=recovery", {verifyOtp: async () => ({error: {code: "otp_expired"}})});
   page.fields.email.value = testUser.email;
   page.fields.code.value = "123456";
   await page.submit();
@@ -86,6 +93,45 @@ test("an expired code leaves the customer on code entry", async () => {
   assert.equal(page.fields.code.value, "");
   assert.equal(page.fields.password.disabled, true);
   assert.match(page.status.textContent, /ungültig oder abgelaufen/);
+});
+
+test("sign-in and sign-out stay usable when the optional login notification is still pending", async () => {
+  let finishNotification;
+  const page = fixture(site, {notify: () => new Promise((_, reject) => { finishNotification=reject; })});
+  page.account.onclick();
+  page.fields.email.value=testUser.email;
+  page.fields.password.value="test-password";
+  page.passwordToggle.onclick();
+  assert.equal(page.fields.password.type, "text");
+  await page.submit();
+  assert.equal(page.title.textContent,"Mein Konto");
+  assert.equal(page.account.textContent,"Mein Konto");
+  assert.equal(page.primary.disabled,false);
+  assert.equal(page.fields.password.type,"password");
+  await page.submit();
+  finishNotification(new Error("Mail server unavailable"));
+  assert.equal(page.calls[1].scope,"local");
+  assert.equal(page.title.textContent,"Anmelden");
+  assert.match(page.status.textContent,/abgemeldet/);
+});
+
+test("sign-up returns to login with a confirmation message and the site's redirect", async () => {
+  const page=fixture(site+"#finder");
+  page.account.onclick();page.signupButton.onclick();
+  page.fields.email.value=testUser.email;page.fields.password.value="test-password";
+  await page.submit();
+  assert.equal(page.calls[0].options.emailRedirectTo,site);
+  assert.equal(page.title.textContent,"Anmelden");
+  assert.match(page.status.textContent,/Bestätigungsmail/);
+  assert.equal(page.fields.password.value,"");
+});
+
+test("a recovery session cannot change the password after the active account changes", async () => {
+  const page=fixture(site);
+  page.authEvent("PASSWORD_RECOVERY",recoverySession);
+  page.authEvent("SIGNED_IN",{user:{id:"different-user",email:"different@example.invalid"}});
+  assert.equal(page.title.textContent,"Passwort vergessen");
+  assert.equal(page.fields.password.disabled,true);
 });
 
 test("Supabase's expired-link redirect opens recovery and removes its error fragment", () => {

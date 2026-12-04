@@ -242,8 +242,9 @@ export function renderOfferComparison(container,data={},options={}){
   const onPhotoError=row=>{if(!failed.has(row.url)&&container.contains(tray)){failed.add(row.url);paint();}};
   const heading=el("header","comparison-heading");
   const withPhotos=offers.filter(row=>row.image).length;
-  heading.append(el("h3","","Angebote vergleichen"),
-   el("p","",`${offers.length} Angebote mit Preis · ${withPhotos} mit Foto · ${new Set(offers.map(row=>row.merchant)).size} Händler`));
+  const sellerCount=new Set(offers.map(row=>row.merchant.toLocaleLowerCase("de-DE"))).size;
+  heading.append(el("h3","",offers.length?"Angebote vergleichen":"Händler und Quellen"));
+  if(offers.length)heading.append(el("p","",`${offers.length} ${offers.length===1?"Angebot":"Angebote"} mit Preis · ${withPhotos} mit Foto · ${sellerCount} Händler`));
   container.append(heading);
   if(offers.length)container.append(featuredPanel(recommendations,onPhotoError));
 
@@ -288,8 +289,19 @@ export function renderOfferComparison(container,data={},options={}){
    grid.append(...general.map(makeCard));
    section.append(grid);container.append(section);
   }
-  if(!visible.length)container.append(el("p","comparison-empty",offers.length?
-   "Für diese Filterauswahl gibt es kein Angebot.":"Kein Angebot mit Artikelpreis gefunden."));
+  if(!visible.length){
+   const empty=el("div","comparison-empty");
+   empty.append(el("p","",offers.length?"Für diese Filterauswahl gibt es kein Angebot.":"Kein Angebot mit Artikelpreis gefunden."));
+   if(offers.length){
+    const reset=el("button","outline-btn","Filter zurücksetzen");reset.type="button";
+    reset.onclick=()=>{
+     merchant="";manufacturer="";paint();
+     container.querySelector(".comparison-controls select")?.focus();
+    };
+    empty.append(reset);
+   }
+   container.append(empty);
+  }
   if(sources.length)container.append(sourceList(sources,offers.length>0,options.saveControl));
 
   const method=el("details","comparison-method");
