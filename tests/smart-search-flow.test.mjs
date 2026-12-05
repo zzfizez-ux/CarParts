@@ -2,13 +2,14 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {runInNewContext} from "node:vm";
+import {ui} from "../ui-language.js";
 import {understandPartQuery} from "../supabase/functions/live-web-search/part-search.mjs";
 const app=readFileSync(new URL("../app.js",import.meta.url),"utf8");
 const code=app.slice(app.indexOf("async function search(options={})"),app.indexOf("function clearEngine()"));
 function setup(query){
  const elements=new Map([["partSearch",{value:query}],["vin",{value:""}]]);
  const $=id=>{if(!elements.has(id))elements.set(id,{hidden:false,clearCount:0,replaceChildren(){this.clearCount++;},scrollIntoView(){}});return elements.get(id);};
- const context={$,understandPartQuery,state:{vehicle:{make:"Volkswagen",model:"Golf",series:"Golf VII"}},window:{CarPartsVIN:{check:()=>({vin:""})},CarPartsDB:{diagnosticCode:()=>false}},vinResult:{status:"idle"},catalogRequest:0,skipPreflight:false,
+ const context={$,ui,understandPartQuery,state:{vehicle:{make:"Volkswagen",model:"Golf",series:"Golf VII"}},window:{CarPartsVIN:{check:()=>({vin:""})},CarPartsDB:{diagnosticCode:()=>false}},vinResult:{status:"idle"},catalogRequest:0,skipPreflight:false,
   choosePartSuggestion(){},vehicleLabel:()=>"Golf VII",literalSearch:false,partSearchHints:{clear(){}},clearOfferComparison(){context.clearCount++;},clearCount:0,show(){},setCatalogStatus(){},interpreted:null,
   renderQueryUnderstanding:(container,result)=>context.interpreted=result,calls:[]};
  context.renderLiveResults=async term=>{context.catalogRequest++;context.calls.push({term,literal:context.literalSearch,vehicle:context.state.vehicle});};

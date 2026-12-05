@@ -1,4 +1,4 @@
-import {partAliases} from "./part-search.mjs?v=60";
+import {partAliases} from "./part-search.mjs?v=66";
 export function words(value) {
   return String(value ?? "").normalize("NFKD").toLowerCase().replace(/\p{M}/gu, "")
     .replace(/ß/g, "ss").replace(/[^a-z0-9]+/g, " ").trim();
@@ -36,6 +36,11 @@ const catalogueSeries = {
     "Focus III":["Focus 3","Focus Mk3","Focus (2010)","Focus (2014)","Focus (2011)","Focus 5 Doors (2011)","Focus 5 Doors (2014)","Focus Sedan (2011)","Focus Sedan (2014)","Focus Wagon (2011)","Focus Wagon (2014)"],
     "Focus IV":["Focus 4","Focus Mk4","Focus (2018)","Focus (2021)","Focus 5 Doors (2018)","Focus 5 Doors (2021)","Focus Wagon (2018)","Focus Wagon (2021)"]
   },
+  "ford/focus st": {
+    "Focus III":["Focus ST III","Focus ST Mk3","Focus ST 5 doors (2012)","Focus ST 5 doors (2014)"],
+    "Focus III Turnier":["Focus ST III Turnier","Focus ST Wagon (2012)","Focus ST Wagon (2014)"],
+    "Focus IV":["Focus ST IV","Focus ST Mk4","Focus ST 5 doors (2019)","Focus ST 5 doors (2021)"]
+  },
   "ford/fiesta": {
     "Fiesta Mk7":["Fiesta VI","Fiesta Mk VII","Fiesta 3 Doors (2008)","Fiesta 5 Doors (2008)","Fiesta 3 Doors (2013)","Fiesta 5 Doors (2013)"],
     "Fiesta Mk8":["Fiesta VII","Fiesta Mk VIII","Fiesta 3 Doors (2017)","Fiesta 5 Doors (2017)","Fiesta 5 Doors (2018)","Fiesta 5 Doors (2021)"]
@@ -63,7 +68,7 @@ const catalogueSeries = {
   },
   "nissan/qashqai": {"J10":["Qashqai I","Qashqai (2007)","Qashqai (2010)"], "J11":["Qashqai II","Qashqai (2013)","Qashqai (2014)","Qashqai (2017)"], "J12":["Qashqai III","Qashqai (2021)","Qashqai (2024)"]},
   "opel/corsa": {"Corsa D":["Corsa (2006)","Corsa (2011)"], "Corsa E":["Corsa (2014)","Corsa (2015)"], "Corsa F":["Corsa (2019)","Corsa (2023)"]},
-  "opel/astra": {"Astra K":[]},
+  "opel/astra": {"Astra K":["Astra 5 Doors (2015)","Astra 5 Doors (2019)"]},
   "opel/mokka": {"Mokka A":["Mokka (2012)"]},
   "opel/insignia": {"Insignia A Schrägheck":[]},
   "porsche/911": {"997.1":[], "997.2":[], "991.1":[]},
@@ -72,8 +77,21 @@ const catalogueSeries = {
   "mini/cooper": {"R56":[]},
   "smart/fortwo": {"451 Coupé":[], "451 Cabrio":[]},
   "smart/forfour": {"453":["forfour (2014)","forfour (2019)"]},
+  "skoda/octavia": {
+    "Octavia I":["1U","Octavia (1997)"], "Octavia II":["1Z","Octavia (2004)","Octavia (2008)"],
+    "Octavia III":["5E","5E3","5E4","Octavia (2013)","Octavia (2017)"],
+    "Octavia III Combi":["5E5","5E6","5E5/5E6","Octavia III Combi (5E5/5E6)","Octavia Combi (2013)","Octavia Combi (2017)"],
+    "Octavia IV":["NX","Octavia (2019)","Octavia (2024)"]
+  },
+  "skoda/octavia combi": {
+    "Octavia I Combi":["1U","Octavia Combi (1997)"], "Octavia II Combi":["1Z","Octavia Combi (2004)","Octavia Combi (2008)"],
+    "Octavia III Combi":["5E5","5E6","5E5/5E6","Octavia III Combi (5E5/5E6)","Octavia Combi (2013)","Octavia Combi (2017)"],
+    "Octavia IV Combi":["NX","Octavia Combi (2019)","Octavia Combi (2024)"]
+  },
   "renault/clio": {"Clio III":["Clio 3","Clio (2005)","Clio (2009)"], "Clio IV":["Clio 4","Clio (2012)","Clio (2016)"], "Clio V":["Clio 5","Clio (2019)","Clio (2023)"]},
-  "toyota/yaris": {"Yaris II":["XP90"], "Yaris III":["Yaris 3","XP130","Yaris (2011)","Yaris (2014)","Yaris (2017)"], "Yaris IV":["XP210","Yaris (2020)"]},
+  "toyota/yaris": {"Yaris II":["XP90","Yaris 3 Doors (2006)","Yaris 3 Doors (2008)","Yaris 5 Doors (2006)","Yaris 5 Doors (2008)"],
+    "Yaris III":["Yaris 3","XP130","Yaris (2011)","Yaris (2014)","Yaris (2017)","Yaris 3 Doors (2011)","Yaris 3 Doors (2014)","Yaris 3 Doors (2017)","Yaris 5 Doors (2011)","Yaris 5 Doors (2014)","Yaris 5 Doors (2017)"],
+    "Yaris IV":["XP210","Yaris (2020)","Yaris 5 Doors (2019)","Yaris 5 Doors (2024)"]},
   "volkswagen/scirocco": {
     "Scirocco I":["Scirocco Mk1","Scirocco (1977)","Scirocco 1"],
     "Scirocco II":["Scirocco Mk2","Scirocco (1981)","Scirocco 2"],

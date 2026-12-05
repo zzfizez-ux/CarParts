@@ -26,6 +26,6 @@ test("references stay unpriced and incomplete or unsafe storage entries are reje
  assert.equal(reference.kind,"reference");
  assert.equal(reference.price,null);
  assert.equal(garageItem({...offer,url:"javascript:alert(1)"},vehicle),null);
- assert.equal(garageItem(offer,{...vehicle,series:""}),null);
+ assert.equal(garageItem(offer,{...vehicle,series:""}).vehicle.series,"");
  assert.deepEqual(readGarageParts("broken"),[]);
 });

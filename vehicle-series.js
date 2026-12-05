@@ -1,4 +1,5 @@
-import {catalogueSeriesNames, seriesKey as keyForSeries, words} from "./supabase/functions/live-web-search/vehicle-fitment.mjs?v=60";
+import {ui} from "./ui-language.js";
+import {catalogueSeriesNames, seriesKey as keyForSeries, words} from "./supabase/functions/live-web-search/vehicle-fitment.mjs?v=66";
 
 const $=id=>document.getElementById(id);
 
@@ -6,7 +7,7 @@ export function years(start,end){
  const currentYear=new Date().getFullYear();
  const newest=Math.min(end||currentYear,currentYear);
  const oldest=start||1900;
- $("year").replaceChildren(new Option("Baujahr wählen / Select year",""),
+ $("year").replaceChildren(new Option(ui('Baujahr wählen / Select year','Select year'),""),
   ...Array.from({length:Math.max(0,newest-oldest+1)},(_,i)=>new Option(newest-i,newest-i)));
 }
 
@@ -24,6 +25,10 @@ const localSeries = {
   "Ford": {
     "Focus": "Focus I:1998-2004,Focus II:2004-2011,Focus III:2011-2018,Focus IV:2018-2025",
     "Transit Custom": "Transit Custom I:2012-2023,Transit Custom II:2023-"
+  },
+  "Škoda": {
+    "Octavia": "Octavia I:1997-2010,Octavia II:2004-2013,Octavia III:2012-2020,Octavia III Combi (5E5/5E6):2013-2020,Octavia IV:2019-",
+    "Octavia Combi": "Octavia I Combi:1998-2010,Octavia II Combi:2004-2013,Octavia III Combi (5E5/5E6):2013-2020,Octavia IV Combi:2019-"
   },
   "Mercedes-Benz": {
     "S-Klasse": "W116:1972-1980,W126:1979-1991,W140:1991-1998,V140:1991-1998,W220:1998-2005,W221:2005-2013,V221:2005-2013,W222:2013-2020,W223:2020-",
@@ -67,6 +72,7 @@ const seriesCache = new Map();
 const engineCache = new Map();
 const sourceVersion = 'ad1d97654d7ac50b393bfeafad3b8b21f5f15657';
 export function displayModel(make, name) {
+  if (make === 'Škoda') return name.replace(/^(?:SKODA|ŠKODA)\s+/i,'');
   if (make === 'Mercedes-Benz') return name.replace(/^MERCEDES BENZ /i,'').replace(/-Class\b/gi,'-Klasse').replace(/ and predecessors$/i,'');
   if (make === 'BMW') return name.replace(/^(\d) Series\b/,'$1er');
   return name;
@@ -193,6 +199,20 @@ export async function seriesEngines(make, model, code, year) {
   // Manufacturer launch documents distinguish these engine lineups from later variants.
   if(make==='Volkswagen'&&model==='Golf'&&code==='Golf VII'&&year===2012)
     return ['1.2 TSI 85 PS','1.2 TSI 105 PS','1.4 TSI 122 PS','1.4 TSI ACT 140 PS','1.6 TDI 105 PS','2.0 TDI 150 PS'];
+  if(make==='Škoda'&&['Octavia','Octavia Combi'].includes(model)){
+    const key=keyForSeries(make,model,code);
+    const wagon=model==='Octavia Combi'||/combi|5e[56]/.test(key);
+    const generation=key.match(/^octavia (iv|iii|ii|i)\b/)?.[1];
+    if(generation){
+      const phases={i:[1997],ii:[2004,2008],iii:[2013,2017],iv:[2019,2024]}[generation];
+      const source=await loadEngineRows(make,wagon?'Octavia Combi':'Octavia').catch(()=>[]);
+      const byYear=source.filter(([,start,end])=>phases.includes(start)&&year>=start&&(!end||year<=end));
+      const phase=byYear.at(-1);
+      if(generation==='iii'&&year===2018&&wagon)
+        return ['1.0 TSI 115 PS','1.4 TSI 150 PS','1.5 TSI 150 PS','1.6 TDI 115 PS','1.8 TSI 180 PS','2.0 TDI 150 PS'];
+      return [...new Set(phase?.[3]||[])];
+    }
+  }
   const source = await loadEngineRows(make,model).catch(()=>[]);
   const exact=source.filter(([name])=>name===code);
   const labels=(exact.length?exact:source).filter(([name,start,end])=>year>=start&&(!end||year<=end)&&
@@ -250,14 +270,18 @@ export function availableSeries() {
   return seriesRows.map(row=>row.name);
 }
 export function selectedSeries() {
-  return $('series').value === '__other' ? $('customSeries').value.trim() : $('series').value;
+  const value=$('series').value;
+  return value === '__unknown' ? '' : value === '__other' ? $('customSeries').value.trim() : value;
+}
+export function hasSeriesSelection() {
+  return $('series').value === '__unknown' || !!selectedSeries();
 }
 function paintSeries(preferred, pending) {
   const select = $('series');
   const make = $('make').value;
   const model = $('model').value;
-  const options = [new Option(!model ? 'Zuerst Modell wählen / Select model first' :
-    pending ? 'Baureihen werden geladen / Loading series…' : 'Baureihe wählen / Select series', '')];
+  const options = [new Option(!model ? ui('Zuerst Modell wählen / Select model first','Select model first') :
+    pending ? ui('Baureihen werden geladen / Loading series…','Loading generations…') : ui('Baureihe wählen / Select series','Select generation'), '')];
   for (const row of seriesRows) {
     const range = row.start ? ' · '+row.start+'–'+(row.end || '…') : '';
     const chassis = catalogueSeriesNames(make,model).find(name =>
@@ -267,10 +291,12 @@ function paintSeries(preferred, pending) {
     const code = chassisLabel && chassisLabel !== row.name ? ' · '+chassisLabel : '';
     options.push(new Option(row.name+code+({W140:" · Limousine",V140:" · Langversion",W221:" · Limousine",V221:" · Langversion"}[row.name] || "")+range, row.name));
   }
-  if (model) options.push(new Option('Andere Baureihe eingeben / Enter series manually', '__other'));
+  if (model) options.push(new Option(ui('Andere Baureihe eingeben / Enter series manually','Enter generation manually'), '__other'),
+    new Option(ui('Baureihe unbekannt / Generation unknown','Generation unknown'), '__unknown'));
   select.replaceChildren(...options);
   select.disabled = !model;
-  if (preferred && seriesRows.some(row => row.name === preferred)) select.value = preferred;
+  if (preferred==='__unknown') select.value=preferred;
+  else if (preferred && seriesRows.some(row => row.name === preferred)) select.value = preferred;
   else if (preferred && model) {
     select.value = '__other';
     $('customSeries').value = preferred;
@@ -316,7 +342,8 @@ export async function loadSeries(preferred = '', preferredYear = '') {
       ...supplemental.filter(row=>!known.has(keyForSeries(make,model,row.name)))];
   } catch { /* Manual entry remains available offline. */ }
   if (request !== seriesRequest) return;
-  const chosen = selectedSeries(), manual = $('series').value === '__other';
+  const current = $('series').value;
+  const chosen = current==='__unknown' ? current : selectedSeries(), manual = current === '__other';
   const year = $('year').value;
   paintSeries(chosen, false);
   if (manual && !chosen) { $('series').value = '__other'; $('customSeries').hidden = false; }

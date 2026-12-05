@@ -35,7 +35,7 @@ Kühler|Wasserkühler;Motorkühler;radiator
 Kühlmittelschlauch|Kühlerschlauch;coolant hose
 Lichtmaschine|Generator;alternator
 Anlasser|Starter;Anlassermotor;starter motor
-Batterie|Starterbatterie;Autobatterie;12V Batterie;car battery
+Batterie|Starterbatterie;Autobatterie;12V Batterie;car battery;battery
 Stoßdämpfer|Stossdaempfer;Federbeindämpfer;shock absorber;shock absorbers
 Fahrwerksfedern|Fahrwerksfeder;Schraubenfeder;Feder;coil spring
 Querlenker|Achslenker;Lenker;wishbone;control arm

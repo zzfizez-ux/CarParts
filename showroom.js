@@ -1,3 +1,5 @@
+import {ui} from "./ui-language.js";
+import {restoreShowroomMaterials} from "./showroom-materials.js";
 const cars = [
   {key:"x5",name:"BMW X5",series:"G05 · SUV",author:"BMW Car IT",source:"https://github.com/bmwcarit/digital-car-3d"},
   {key:"m3",name:"BMW M3 Competition",series:"G80 · Sportlimousine",author:"Drifter Models",
@@ -91,6 +93,36 @@ export function startShowroom(root) {
   let visible = !window.IntersectionObserver;
   let timer;
   let viewerGeneration=0;
+  let viewerStatus="poster";
+  const updateText=()=>{
+    const car=cars[index];
+    root.setAttribute("aria-label",ui("Drehbare Fahrzeugansicht","Interactive vehicle view"));
+    start.textContent=ui("3D-Ansicht starten","Open 3D view");
+    stop.textContent=ui("Ansicht beenden","Close view");
+    pause.textContent=automatic?ui("Pause","Pause"):ui("Weiter","Resume");
+    pause.setAttribute("aria-label",automatic?ui("Automatischen Fahrzeugwechsel pausieren","Pause automatic car changes"):ui("Automatischen Fahrzeugwechsel starten","Resume automatic car changes"));
+    root.querySelector("[data-car-prev]").setAttribute("aria-label",ui("Vorheriges Auto","Previous car"));
+    root.querySelector("[data-car-next]").setAttribute("aria-label",ui("Nächstes Auto","Next car"));
+    subtitle.textContent=ui(car.series,car.series.replace("Sportlimousine","Sports saloon").replace("Elektro-Limousine","Electric saloon"));
+    poster.alt=ui("Vorschau · ","Preview · ")+car.name;
+    document.querySelectorAll("[data-showroom-translate]").forEach(node=>{
+      node.textContent=ui(node.dataset.de,node.dataset.en);
+    });
+    const copy={
+      poster:ui("Fahrzeugvorschau","Vehicle preview"),
+      loading:ui("3D-Modell wird geladen …","Loading 3D model …"),
+      fallback:ui("360°-Ansicht wird geladen …","Loading 360° view …"),
+      unavailable:ui("3D gerade nicht verfügbar. Die Fahrzeugvorschau bleibt sichtbar.","3D is temporarily unavailable. The vehicle preview is still available."),
+      turntable:ui("360°-Ansicht. Ziehen oder Pfeiltasten zum Drehen.","360° view. Drag or use arrow keys to rotate."),
+      active:ui("Ziehen zum Drehen. Mit Mausrad oder zwei Fingern zoomen.","Drag to rotate. Scroll or pinch to zoom.")
+    };
+    status.textContent=copy[viewerStatus];
+    const canvas=viewer.querySelector("canvas");
+    if(canvas)canvas.setAttribute("aria-label",car.name+ui(" in der 360°-Ansicht. Mit den Pfeiltasten drehen."," in 360° view. Use arrow keys to rotate."));
+    for(const [button,label] of [...viewer.querySelectorAll(".showroom-turntable-tools button")].map((btn,i)=>[btn,i?ui("Nach rechts drehen","Rotate right"):ui("Nach links drehen","Rotate left")]))button.setAttribute("aria-label",label);
+  };
+  const setStatus=value=>{viewerStatus=value;updateText();};
+  document.addEventListener("partkryx:language",updateText);
 
   function schedule() {
     clearTimeout(timer);
@@ -102,8 +134,7 @@ export function startShowroom(root) {
   }
 
   function updatePause() {
-    pause.textContent = automatic ? "Pause" : "Weiter";
-    pause.setAttribute("aria-label", automatic ? "Automatischen Fahrzeugwechsel pausieren" : "Automatischen Fahrzeugwechsel starten");
+    updateText();
     pause.setAttribute("aria-pressed", String(!automatic));
     viewer.firstElementChild?.toggleAttribute("auto-rotate",automatic);
     schedule();
@@ -114,7 +145,7 @@ export function startShowroom(root) {
     let fallbackStarted=false;
     viewer.replaceChildren();
     root.dataset.ready="false";
-    status.textContent="3D-Modell wird geladen …";
+    setStatus("loading");
     const unavailable=()=>{
       if(generation!==viewerGeneration)return;
       ++viewerGeneration;
@@ -122,7 +153,7 @@ export function startShowroom(root) {
       active=false;
       stop.hidden=true;
       start.hidden=false;
-      status.textContent="3D gerade nicht verfügbar. Die Fahrzeugvorschau bleibt sichtbar.";
+      setStatus("unavailable");
       schedule();
     };
     async function showTurntable() {
@@ -130,34 +161,35 @@ export function startShowroom(root) {
       fallbackStarted=true;
       supports3D=false;
       viewer.replaceChildren();
-      status.textContent="360°-Ansicht wird geladen …";
+      setStatus("fallback");
       const image=new Image();
-      image.src=new URL(car.key+"-360.webp",assets).href;
+      image.src=new URL(car.key+"-studio-360.webp",assets).href;
       try {
         await image.decode();
         if(generation!==viewerGeneration)return;
         viewer.replaceChildren(...turntable(image,car));
       } catch {unavailable();return;}
       root.dataset.ready="true";
-      status.textContent="360°-Ansicht. Ziehen oder Pfeiltasten zum Drehen.";
+      setStatus("turntable");
       schedule();
     }
     supports3D??=webglAvailable();
     if(!supports3D){await showTurntable();return;}
     const timeout=setTimeout(showTurntable,22000);
     try { await prepareViewer(); } catch { clearTimeout(timeout);await showTurntable();return; }
-    if(generation!==viewerGeneration){clearTimeout(timeout);return;}
+    if(generation!==viewerGeneration||fallbackStarted){clearTimeout(timeout);return;}
     const model=document.createElement("model-viewer");
     for (const [attribute,value] of Object.entries({alt:car.name+" von allen Seiten", "camera-controls":"", "touch-action":"pan-y",
       "interaction-prompt":"none","rotation-per-second":"11deg","shadow-intensity":"1", "shadow-softness":"0.85",
-      "environment-image":"neutral","camera-orbit":"35deg 73deg 108%","min-camera-orbit":"auto 22deg 75%","max-camera-orbit":"auto 87deg 200%"}))
+      "environment-image":"neutral","camera-orbit":"35deg 68deg 99%","min-camera-orbit":"auto 22deg 75%","max-camera-orbit":"auto 87deg 200%"}))
       model.setAttribute(attribute,value);
     model.toggleAttribute("auto-rotate",automatic);
     model.addEventListener("load",()=>{
       clearTimeout(timeout);
       if(generation!==viewerGeneration||fallbackStarted)return;
+      try {restoreShowroomMaterials(model.model,car.key);} catch {void showTurntable();return;}
       root.dataset.ready="true";
-      status.textContent="Ziehen zum Drehen. Mit Mausrad oder zwei Fingern zoomen.";
+      setStatus("active");
       schedule();
     },{once:true});
     model.addEventListener("error",()=>{clearTimeout(timeout);showTurntable();},{once:true});
@@ -170,9 +202,8 @@ export function startShowroom(root) {
     const car = cars[index];
     root.dataset.car = car.key;
     title.textContent = car.name;
-    subtitle.textContent = car.series;
-    poster.alt = "Vorschau · " + car.name;
-    poster.src = "data/showroom/" + car.key + ".jpg";
+    updateText();
+    poster.src = "data/showroom/" + car.key + "-studio.webp";
     source.textContent = car.author;
     source.href = car.source;
     tabs.forEach((button, i) => button.setAttribute("aria-pressed", String(index === i)));
@@ -196,7 +227,7 @@ export function startShowroom(root) {
     root.dataset.ready="false";
     stop.hidden = true;
     start.hidden = false;
-    status.textContent = "Fahrzeugvorschau";
+    setStatus("poster");
     schedule();
     start.focus();
   };

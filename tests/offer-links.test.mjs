@@ -30,7 +30,7 @@ test("comparison buttons repair legacy links and keep actual merchant links dire
  const {document}=parseHTML('<html><body><section id="comparison"></section></body></html>');globalThis.document=document;
  const container=document.getElementById("comparison");renderOfferComparison(container,{products:[legacy,{...legacy,url:target,name:"Direkter Händlerlink",offer_link_type:"merchant"}]});
  const links=[...container.querySelectorAll(".comparison-card .comparison-buy")];
- assert.equal(links[0].getAttribute("href"),offerOpeningLink(offer.name,offer.merchant));assert.equal(links[0].textContent,"Händlerangebot öffnen ↗");assert.equal(links[1].getAttribute("href"),target);
+ assert.equal(links[0].getAttribute("href"),offerOpeningLink(offer.name,offer.merchant));assert.equal(links[0].textContent,"Händlerlink suchen ↗");assert.equal(links[1].getAttribute("href"),target);
  assert.ok(!container.innerHTML.includes("/shopping/product/"));
 });
 test("an exact article reference resolves short merchant titles while excluding bundles and other article numbers",()=>{
@@ -50,7 +50,7 @@ test("the opening page navigates to the resolved retailer and provides a working
   assert.equal(document.getElementById("offerTitle").textContent,offer.name);assert.equal(document.getElementById("offerSearch").hidden,false);
   assert.equal(document.getElementById("offerSearch").getAttribute("href"),merchantSearchLink(offer.name,offer.merchant));
   assert.deepEqual(redirects,outcome.url===target?[target]:[]);
-  if(outcome.url!==target)assert.ok(document.getElementById("offerStatus").textContent.includes("keine eindeutige"));
+  if(outcome.url!==target)assert.ok(document.getElementById("offerStatus").textContent.includes("Keine eindeutige"));
  }
  assert.equal(await lookupMerchantOffer(offer,config,async()=>{throw new Error("network");}),"");
  const document=page();let called=false;await openMerchantOffer(document,{search:"?name=bad",replace:()=>{}},config,async()=>{called=true;});assert.equal(called,false);

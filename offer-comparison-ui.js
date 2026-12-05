@@ -1,26 +1,30 @@
+import {ui,partLabel,numberLocale} from "./ui-language.js";
 import {buildComparison,comparisonRecommendations,sortComparison,cheaperIdentical,pricedOffer} from "./offer-comparison.js?v=59";
 import {offerOpeningLink} from "./supabase/functions/live-web-search/product-link.mjs?v=51";
 
-const euros=new Intl.NumberFormat("de-DE",{style:"currency",currency:"EUR"});
-const dateFormat=new Intl.DateTimeFormat("de-DE",{dateStyle:"short",timeStyle:"short"});
-const conditions={new:"Neuware laut Anbieter",used:"Gebraucht laut Anbieter",refurbished:"Überholt laut Anbieter",damaged:"Beschädigt laut Anbieter",unknown:"Zustand beim Händler prüfen"};
-const unresolvedNames={axle:"Achse",side:"Einbauseite",source:"Herstellerquelle",equipment_code:"Ausstattungscode"};
-const fitmentLabels={
- catalogue_match:"Passform laut BMW-Teilekatalog bestätigt",
- reference_match:"Teilenummer & Herstelleranwendung abgeglichen",
- cross_reference_found:"OE-Referenz dokumentiert · Ausführung abgleichen",
- application_found:"Herstelleranwendung · Ausführung abgleichen"
-};
-const fitment=row=>row.generalCandidate?"Allgemeiner Produkttreffer · Passform offen":
- fitmentLabels[row.fitment]||"Angebot gefunden · Passform noch prüfen";
-const shipping=row=>row.shipping===null?row.deliveryNote||"Beim Händler prüfen":euros.format(row.shipping);
-const total=row=>row.total===null?"Versand noch offen":euros.format(row.total);
-const quantity=row=>row.quantity?row.quantity+" Stück pro Angebot":"Stück / Satz beim Händler prüfen";
-const rating=row=>row.rating?`${row.rating.value.toLocaleString("de-DE")} / ${row.rating.best} · ${row.rating.count} Produktbewertungen`:"Noch keine Produktbewertungen";
-const condition=row=>conditions[row.itemCondition]||conditions.unknown;
+const formats=Object.fromEntries(["de-DE","en-GB"].map(locale=>[locale,{
+ euros:new Intl.NumberFormat(locale,{style:"currency",currency:"EUR"}),
+ date:new Intl.DateTimeFormat(locale,{dateStyle:"short",timeStyle:"short"})
+}]));
+const euros={format:value=>formats[numberLocale()].euros.format(value)};
+const conditions=()=>({new:ui("Neuware laut Anbieter","New, according to seller"),used:ui("Gebraucht laut Anbieter","Used, according to seller"),refurbished:ui("Überholt laut Anbieter","Refurbished, according to seller"),damaged:ui("Beschädigt laut Anbieter","Damaged, according to seller"),unknown:ui("Zustand beim Händler prüfen","Check condition with seller")});
+const unresolvedNames=()=>({axle:ui("Achse","Axle"),side:ui("Einbauseite","Installation side"),source:ui("Herstellerquelle","Manufacturer source"),equipment_code:ui("Ausstattungscode","Equipment code")});
+const fitmentLabels=()=>({
+ catalogue_match:ui("Passform laut BMW-Teilekatalog bestätigt","Fitment confirmed by the BMW parts catalogue"),
+ reference_match:ui("Teilenummer & Herstelleranwendung abgeglichen","Part number and manufacturer application checked"),
+ cross_reference_found:ui("OE-Referenz dokumentiert · Ausführung abgleichen","OE reference documented · check exact variant"),
+ application_found:ui("Herstelleranwendung · Ausführung abgleichen","Manufacturer application · check exact variant")
+});
+const fitment=row=>row.generalCandidate?ui("Allgemeiner Produkttreffer · Passform offen","General result · fitment unconfirmed"):
+ fitmentLabels()[row.fitment]||ui("Angebot gefunden · Passform noch prüfen","Offer found · check fitment");
+const shipping=row=>row.shipping===null?row.deliveryNote||ui("Beim Händler prüfen","Check with seller"):euros.format(row.shipping);
+const total=row=>row.total===null?ui("Versand noch offen","Shipping unknown"):euros.format(row.total);
+const quantity=row=>row.quantity?row.quantity+ui(" Stück pro Angebot"," units per offer"):ui("Stück / Satz beim Händler prüfen","Check pack size with seller");
+const rating=row=>row.rating?`${row.rating.value.toLocaleString(numberLocale())} / ${row.rating.best} · ${row.rating.count} ${ui("Produktbewertungen","product reviews")}`:ui("Noch keine Produktbewertungen","No product reviews yet");
+const condition=row=>conditions()[row.itemCondition]||conditions().unknown;
 const destination=row=>row.offerLinkType==="lookup"?offerOpeningLink(row.name,row.merchant)||row.url:row.url;
-const priceDate=value=>Number.isFinite(Date.parse(value))?dateFormat.format(new Date(value)):"";
-const offerLink=row=>link(row.offerLinkType==="lookup"?"Händlerangebot öffnen ↗":"Beim Händler bestellen ↗",destination(row),"comparison-buy");
+const priceDate=value=>Number.isFinite(Date.parse(value))?formats[numberLocale()].date.format(new Date(value)):"";
+const offerLink=row=>link(row.offerLinkType==="lookup"?ui("Händlerlink suchen ↗","Find seller link ↗"):ui("Beim Händler bestellen ↗","Open retailer product page ↗"),destination(row),"comparison-buy");
 
 function el(tag,className,content){
  const node=document.createElement(tag);
@@ -37,7 +41,7 @@ function link(label,url,className=""){
 
 function photo(row,onError){
  const image=el("img");
- image.src=row.image;image.alt=row.name;
+ image.src=row.image;image.alt=partLabel(row.name);
  image.loading="lazy";image.decoding="async";image.referrerPolicy="no-referrer";
  image.addEventListener("error",()=>onError(row),{once:true});
  return image;
@@ -47,52 +51,53 @@ function card(row,offers,recommendations,onPhotoError,saveControl,compareButton,
  const article=el("article","comparison-card");article.dataset.url=row.url;
  const visual=el("div","comparison-visual");
  if(row.image){
-  const caption=row.imageSource?"Vorschaubild · "+row.imageSource:"Produktfoto vom Händler";
+  const caption=row.imageSource?ui("Vorschaubild · ","Preview · ")+row.imageSource:ui("Produktfoto vom Händler","Retailer product photo");
   visual.append(photo(row,onPhotoError),el("span","comparison-photo-note",caption));
  }else{
   visual.classList.add("comparison-photo-missing");
-  visual.append(el("span","",photoFailed?"Produktfoto gerade nicht abrufbar":"Produktfoto beim Händler ansehen"));
+  visual.append(el("span","",photoFailed?ui("Produktfoto gerade nicht abrufbar","Product photo temporarily unavailable"):ui("Produktfoto beim Händler ansehen","See photo on retailer site")));
  }
  const body=el("div","comparison-body"),badges=el("div","comparison-badges");
- if(recommendations.featured?.url===row.url)badges.append(el("span","comparison-badge comparison-recommended-badge","Empfohlen"));
- if(recommendations.price?.url===row.url)badges.append(el("span","comparison-badge","Preis-Tipp"));
+ if(recommendations.featured?.url===row.url)badges.append(el("span","comparison-badge comparison-recommended-badge",ui("Empfohlen","Recommended")));
+ if(recommendations.price?.url===row.url)badges.append(el("span","comparison-badge",ui("Preis-Tipp","Price pick")));
  if(badges.childElementCount)body.append(badges);
- body.append(el("p","comparison-merchant",row.merchant),el("h3","",row.name),el("p","comparison-fitment",fitment(row)));
- if(row.unresolved.length)body.append(el("p","comparison-open","Offen · "+row.unresolved.map(item=>unresolvedNames[item]||item).join(", ")));
- if(row.manufacturer||row.sku)body.append(el("p","comparison-detail",[row.manufacturer,row.sku&&"Art.-Nr. "+row.sku].filter(Boolean).join(" · ")));
+ body.append(el("p","comparison-merchant",row.merchant),el("h3","",partLabel(row.name)),el("p","comparison-fitment",fitment(row)));
+ if(row.unresolved.length)body.append(el("p","comparison-open",ui("Offen · ","Still needed · ")+row.unresolved.map(item=>unresolvedNames()[item]||item).join(", ")));
+ if(row.manufacturer||row.sku)body.append(el("p","comparison-detail",[row.manufacturer,row.sku&&ui("Art.-Nr. ","Part no. ")+row.sku].filter(Boolean).join(" · ")));
  const price=el("div","comparison-price");
- price.append(el("strong","",euros.format(row.price)),el("span","",row.priceSource?"Artikelpreis · "+row.priceSource:"Artikelpreis laut Händler"));
- if(row.total!==null)price.append(el("span","comparison-delivered",euros.format(row.total)+" inkl. ausgewiesenem Versand (DE)"));
+ price.append(el("strong","",euros.format(row.price)),el("span","",row.priceSource?ui("Artikelpreis · ","Item price · ")+row.priceSource:ui("Artikelpreis laut Händler","Retailer item price")));
+ if(row.total!==null)price.append(el("span","comparison-delivered",euros.format(row.total)+ui(" inkl. ausgewiesenem Versand (DE)"," including listed German delivery")));
  body.append(price);
 
  const facts=el("dl","comparison-facts");
  for(const [label,value] of [
-  ["Versand (DE)",shipping(row)],["Gesamt",total(row)],["Lieferumfang",quantity(row)],
-  ["Bewertung",rating(row)],["Zustand",condition(row)],["Verfügbarkeit",row.availability.replace(/([a-z])([A-Z])/g,"$1 $2")]
+  [ui("Versand (DE)","Shipping (DE)"),shipping(row)],[ui("Gesamt","Total"),total(row)],[ui("Lieferumfang","Pack size"),quantity(row)],
+  [ui("Bewertung","Rating"),rating(row)],[ui("Zustand","Condition"),condition(row)],[ui("Verfügbarkeit","Availability"),row.availability.replace(/([a-z])([A-Z])/g,"$1 $2")]
  ]){
   if(value)facts.append(el("dt","",label),el("dd","",value));
  }
  const details=el("details","comparison-conditions comparison-offer-details");
- details.append(el("summary","","Angebotsdetails"),facts);
- if(row.rating)details.append(el("p","comparison-detail","Produktbewertungen laut "+(row.ratingSource||"Händler")+"."));
+ details.append(el("summary","",ui("Angebotsdetails","Offer details")),facts);
+ if(row.rating)details.append(el("p","comparison-detail",ui("Produktbewertungen laut ","Product reviews from ")+(row.ratingSource||ui("Händler","Retailer"))+"."));
+ if(partLabel(row.name)!==row.name)details.append(el("p","comparison-detail",ui("Händlerbezeichnung · ","Original retailer title · ")+row.name));
  if(row.description&&row.description!==row.name)details.append(el("p","comparison-description",row.description));
  body.append(details);
  if(row.condition){
   const application=el("details","comparison-conditions");
-  application.append(el("summary","","Fahrzeuganwendung ansehen"),el("p","",row.condition));
+  application.append(el("summary","",ui("Fahrzeuganwendung ansehen","View vehicle application")),el("p","",row.condition));
   body.append(application);
  }
  const when=priceDate(row.observedAt);
- if(when)body.append(el("p","comparison-detail",`${row.stalePrice?"Letzter Preisstand":"Preisstand"} · ${when}`));
- if(row.factsAt)body.append(el("p","comparison-detail","Weitere Angaben · "+priceDate(row.factsAt)));
+ if(when)body.append(el("p","comparison-detail",`${row.stalePrice?ui("Letzter Preisstand","Last price check"):ui("Preisstand","Price checked")} · ${when}`));
+ if(row.factsAt)body.append(el("p","comparison-detail",ui("Weitere Angaben · ","Extra details · ")+priceDate(row.factsAt)));
  const cheaper=cheaperIdentical(row,offers);
- if(cheaper)body.append(link(`Gleiches Teil und gleicher Lieferumfang bei ${cheaper.merchant} · ${euros.format(cheaper.price)}`,cheaper.url,"comparison-alternative"));
+ if(cheaper)body.append(link(ui("Gleiches Teil und gleicher Lieferumfang bei ","Same part and pack size at ")+cheaper.merchant+" · "+euros.format(cheaper.price),cheaper.url,"comparison-alternative"));
 
  const actions=el("div","comparison-actions");
  const save=saveControl?.(row,destination(row));
  if(save)actions.append(save);
  actions.append(offerLink(row));
- if(row.sourceUrl)actions.append(link("Herstellerbeleg ↗",row.sourceUrl));
+ if(row.sourceUrl)actions.append(link(ui("Herstellerbeleg ↗","Manufacturer source ↗"),row.sourceUrl));
  body.append(actions);
  if(compareButton)body.append(compareButton);
  article.append(visual,body);
@@ -105,16 +110,16 @@ function featuredPanel(recommendations,onPhotoError){
  const row=recommendations.featured;
  if(!row){
   panel.classList.add("comparison-featured-empty");
-  panel.append(el("p","","Eine Qualitätsempfehlung setzt einen Fahrzeugbeleg und ausreichend Produktbewertungen voraus."));
+  panel.append(el("p","",ui("Eine Qualitätsempfehlung setzt einen Fahrzeugbeleg und ausreichend Produktbewertungen voraus.","A recommendation requires documented fitment and enough product reviews.")));
   return panel;
  }
  const visual=el("div","comparison-featured-photo"),body=el("div","comparison-featured-body");
  visual.append(photo(row,onPhotoError));
- body.append(el("span","comparison-badge comparison-recommended-badge","Empfohlen"),el("h3","",row.name),
+ body.append(el("span","comparison-badge comparison-recommended-badge",ui("Empfohlen","Recommended")),el("h3","",partLabel(row.name)),
   el("p","comparison-featured-price",euros.format(row.price)+" · "+row.merchant),el("p","",rating(row)));
- body.append(el("p","comparison-featured-reason","Warum empfohlen · "+fitment(row)+
-  ". Der Vergleich berücksichtigt mindestens 4 von 5 Sternen und mindestens 5 Produktbewertungen."));
- body.append(link("Empfohlenes Angebot ansehen ↗",destination(row),"comparison-buy"));
+ body.append(el("p","comparison-featured-reason",ui("Warum empfohlen · ","Why this is recommended · ")+fitment(row)+
+  ui(". Der Vergleich berücksichtigt mindestens 4 von 5 Sternen und mindestens 5 Produktbewertungen.",". Requires at least 4 out of 5 stars and at least 5 product reviews.")));
+ body.append(link(ui("Empfohlenes Angebot ansehen ↗","See recommended offer ↗"),destination(row),"comparison-buy"));
  panel.append(visual,body);
  return panel;
 }
@@ -123,32 +128,32 @@ function comparisonTable(rows){
  const viewport=el("div","comparison-table-scroll");
  viewport.tabIndex=0;
  viewport.setAttribute("role","region");
- viewport.setAttribute("aria-label","Ausgewählte Angebote vergleichen");
+ viewport.setAttribute("aria-label",ui("Ausgewählte Angebote vergleichen","Compare selected offers"));
  const table=el("table","comparison-table"),head=el("thead"),titles=el("tr");
  titles.append(el("td"));
  for(const row of rows){
   const title=el("th");
   title.setAttribute("scope","col");
-  title.append(el("span","comparison-table-merchant",row.merchant),el("strong","",row.name));
+  title.append(el("span","comparison-table-merchant",row.merchant),el("strong","",partLabel(row.name)));
   titles.append(title);
  }
  head.append(titles);
  const body=el("tbody");
  for(const [label,getValue] of [
-  ["Artikelpreis",row=>euros.format(row.price)],["Versand (DE)",shipping],["Gesamt",total],
-  ["Passform",fitment],["Lieferumfang",quantity],["Zustand",condition],["Bewertung",rating],
-  ["Preisstand",row=>priceDate(row.observedAt)||"Abrufzeit unbekannt"]
+  [ui("Artikelpreis","Item price"),row=>euros.format(row.price)],[ui("Versand (DE)","Shipping (DE)"),shipping],[ui("Gesamt","Total"),total],
+  [ui("Passform","Fitment"),fitment],[ui("Lieferumfang","Pack size"),quantity],[ui("Zustand","Condition"),condition],[ui("Bewertung","Rating"),rating],
+  [ui("Preisstand","Price checked"),row=>priceDate(row.observedAt)||ui("Abrufzeit unbekannt","Time checked unknown")]
  ]){
   const tr=el("tr"),th=el("th","",label);
   th.setAttribute("scope","row");tr.append(th);
   for(const row of rows)tr.append(el("td","",getValue(row)));
   body.append(tr);
  }
- const actions=el("tr"),label=el("th","","Zum Angebot");
+ const actions=el("tr"),label=el("th","",ui("Zum Angebot","View offer"));
  label.setAttribute("scope","row");actions.append(label);
  for(const row of rows){
   const cell=el("td");
-  cell.append(link("Händler ↗",destination(row),"comparison-table-link"));
+  cell.append(link(ui("Händler ↗","Retailer ↗"),destination(row),"comparison-table-link"));
   actions.append(cell);
  }
  body.append(actions);
@@ -159,12 +164,12 @@ function comparisonTable(rows){
 function sourceList(rows,hasOffers,saveControl){
  const details=el("details","comparison-incomplete");
  details.open=!hasOffers;
- details.append(el("summary","","Weitere Händler- und Recherchequellen ("+rows.length+")"));
+ details.append(el("summary","",ui("Weitere Händler- und Recherchequellen (","More retailer and research sources (")+rows.length+")"));
  const list=el("ul");
  for(const row of rows){
   const item=el("li");
-  item.append(link(row.name+" · "+row.merchant,destination(row)),
-   el("span","",row.kind==="source"?"Händler- oder Recherchequelle":"Kein konkreter EUR-Preis verfügbar"));
+  item.append(link(partLabel(row.name)+" · "+row.merchant,destination(row)),
+   el("span","",row.kind==="source"?ui("Händler- oder Recherchequelle","Retailer or research source"):ui("Kein konkreter EUR-Preis verfügbar","No verified EUR price")));
   const save=row.kind==="product"?saveControl?.(row,destination(row)):null;
   if(save)item.append(save);
   list.append(item);
@@ -176,6 +181,7 @@ function sourceList(rows,hasOffers,saveControl){
 export function renderOfferComparison(container,data={},options={}){
  const rows=buildComparison(data);
  container.replaceChildren();container.hidden=!rows.length;
+ container.refreshLanguage=null;
  if(!rows.length)return {rows,offers:[]};
  const now=options.now??Date.now(),failed=new Set(),selected=new Set();
  const state={rows,offers:rows.filter(pricedOffer)};
@@ -184,9 +190,9 @@ export function renderOfferComparison(container,data={},options={}){
  const toolbar=el("div","comparison-selection-toolbar");
  const selectionCount=el("strong","comparison-selection-count");
  selectionCount.setAttribute("role","status");
- const compare=el("button","comparison-selection-open","Vergleich öffnen");
+ const compare=el("button","comparison-selection-open",ui("Vergleich öffnen","Open comparison"));
  compare.type="button";compare.setAttribute("aria-controls","selectedOfferComparison");
- const clear=el("button","comparison-selection-clear","Auswahl leeren");clear.type="button";
+ const clear=el("button","comparison-selection-clear",ui("Auswahl leeren","Clear selection"));clear.type="button";
  const selectionView=el("div","comparison-selection-view");
  selectionView.id="selectedOfferComparison";
  toolbar.append(selectionCount,compare,clear);
@@ -194,9 +200,9 @@ export function renderOfferComparison(container,data={},options={}){
 
  const renderSelection=()=>{
   tray.hidden=!selected.size;
-  selectionCount.textContent=selected.size+" von 3 Angeboten ausgewählt";
+  selectionCount.textContent=selected.size+ui(" von 3 Angeboten ausgewählt"," of 3 offers selected");
   compare.disabled=selected.size<2;
-  compare.textContent=showSelection?"Vergleich schließen":"Vergleich öffnen";
+  compare.textContent=showSelection?ui("Vergleich schließen","Close comparison"):ui("Vergleich öffnen","Open comparison");
   compare.setAttribute("aria-expanded",String(showSelection));
   tray.classList.toggle("comparison-selection-expanded",showSelection);
   selectionView.hidden=!showSelection;
@@ -204,7 +210,7 @@ export function renderOfferComparison(container,data={},options={}){
   if(showSelection)selectionView.append(comparisonTable([...selected].map(url=>state.offers.find(row=>row.url===url))));
   for(const button of container.querySelectorAll("button[data-compare-offer]")){
    const chosen=selected.has(button.dataset.compareOffer);
-   button.textContent=chosen?"✓ Im Vergleich":"+ Zum Vergleich";
+   button.textContent=chosen?ui("✓ Im Vergleich","✓ In comparison"):ui("+ Zum Vergleich","+ Compare");
    button.setAttribute("aria-pressed",String(chosen));
    button.disabled=!chosen&&selected.size>=3;
   }
@@ -221,7 +227,7 @@ export function renderOfferComparison(container,data={},options={}){
  const compareButton=row=>{
   const button=el("button","comparison-select");
   button.type="button";button.dataset.compareOffer=row.url;
-  button.setAttribute("aria-label",row.name+" bei "+row.merchant+" vergleichen");
+  button.setAttribute("aria-label",partLabel(row.name)+ui(" bei "," at ")+row.merchant+ui(" vergleichen"," – compare"));
   button.onclick=()=>{
    if(selected.has(row.url))selected.delete(row.url);
    else if(selected.size<3)selected.add(row.url);
@@ -243,8 +249,8 @@ export function renderOfferComparison(container,data={},options={}){
   const heading=el("header","comparison-heading");
   const withPhotos=offers.filter(row=>row.image).length;
   const sellerCount=new Set(offers.map(row=>row.merchant.toLocaleLowerCase("de-DE"))).size;
-  heading.append(el("h3","",offers.length?"Angebote vergleichen":"Händler und Quellen"));
-  if(offers.length)heading.append(el("p","",`${offers.length} ${offers.length===1?"Angebot":"Angebote"} mit Preis · ${withPhotos} mit Foto · ${sellerCount} Händler`));
+  heading.append(el("h3","",offers.length?ui("Angebote vergleichen","Compare offers"):ui("Händler und Quellen","Retailers and sources")));
+  if(offers.length)heading.append(el("p","",`${offers.length} ${offers.length===1?ui("Angebot","offer"):ui("Angebote","offers")}${ui(" mit Preis · "," with price · ")}${withPhotos}${ui(" mit Foto · "," with photo · ")}${sellerCount}${ui(" Händler"," retailers")}`));
   container.append(heading);
   if(offers.length)container.append(featuredPanel(recommendations,onPhotoError));
 
@@ -263,17 +269,17 @@ export function renderOfferComparison(container,data={},options={}){
   const merchants=[...new Set(offers.map(row=>row.merchant))].sort();
   const manufacturers=[...new Set(offers.map(row=>row.manufacturer).filter(Boolean))].sort();
   if(offers.length){
-   selectControl("Angebote sortieren","Sortieren nach",[
-    ["recommended","Empfehlung & Fahrzeugabgleich"],["price","Artikelpreis aufsteigend"],
-    ["total","Gesamtpreis bei bekanntem Versand"],["rating","Produktbewertungen"],["value","Preis & Bewertung"]
+   selectControl(ui("Angebote sortieren","Sort offers"),ui("Sortieren nach","Sort by"),[
+    ["recommended",ui("Empfehlung & Fahrzeugabgleich","Recommendation and fitment")],["price",ui("Artikelpreis aufsteigend","Item price, low to high")],
+    ["total",ui("Gesamtpreis bei bekanntem Versand","Total with known shipping")],["rating",ui("Produktbewertungen","Product reviews")],["value",ui("Preis & Bewertung","Price and rating")]
    ],mode,value=>mode=value);
-   if(merchants.length>1)selectControl("Händler filtern","Händler",[["","Alle Händler"],...merchants.map(name=>[name,name])],merchant,value=>merchant=value);
-   if(manufacturers.length>1)selectControl("Hersteller filtern","Hersteller",[["","Alle Hersteller"],...manufacturers.map(name=>[name,name])],manufacturer,value=>manufacturer=value);
+   if(merchants.length>1)selectControl(ui("Händler filtern","Filter seller"),ui("Händler","Retailer"),[["",ui("Alle Händler","All retailers")],...merchants.map(name=>[name,name])],merchant,value=>merchant=value);
+   if(manufacturers.length>1)selectControl(ui("Hersteller filtern","Filter manufacturer"),ui("Hersteller","Manufacturer"),[["",ui("Alle Hersteller","All manufacturers")],...manufacturers.map(name=>[name,name])],manufacturer,value=>manufacturer=value);
    container.append(controls);
   }
   const visible=sortComparison(offers,mode,now).filter(row=>(!merchant||row.merchant===merchant)&&(!manufacturer||row.manufacturer===manufacturer));
   if(offers.length){
-   const count=el("p","comparison-count",visible.length+" von "+offers.length+" Angeboten");
+   const count=el("p","comparison-count",visible.length+ui(" von "," of ")+offers.length+ui(" Angeboten"," offers"));
    count.setAttribute("role","status");
    container.append(count);
   }
@@ -285,15 +291,15 @@ export function renderOfferComparison(container,data={},options={}){
   }
   if(general.length){
    const section=el("section","comparison-general"),grid=el("div","comparison-grid");
-   section.append(el("h4","","Weitere Produkttreffer"),el("p","","Die Passform dieser Angebote ist offen."));
+   section.append(el("h4","",ui("Weitere Produkttreffer","Other product results")),el("p","",ui("Die Passform dieser Angebote ist offen.","Check fitment for these offers.")));
    grid.append(...general.map(makeCard));
    section.append(grid);container.append(section);
   }
   if(!visible.length){
    const empty=el("div","comparison-empty");
-   empty.append(el("p","",offers.length?"Für diese Filterauswahl gibt es kein Angebot.":"Kein Angebot mit Artikelpreis gefunden."));
+   empty.append(el("p","",offers.length?ui("Für diese Filterauswahl gibt es kein Angebot.","No offers match these filters."):ui("Kein Angebot mit Artikelpreis gefunden.","No offers with an item price found.")));
    if(offers.length){
-    const reset=el("button","outline-btn","Filter zurücksetzen");reset.type="button";
+    const reset=el("button","outline-btn",ui("Filter zurücksetzen","Reset filters"));reset.type="button";
     reset.onclick=()=>{
      merchant="";manufacturer="";paint();
      container.querySelector(".comparison-controls select")?.focus();
@@ -305,13 +311,14 @@ export function renderOfferComparison(container,data={},options={}){
   if(sources.length)container.append(sourceList(sources,offers.length>0,options.saveControl));
 
   const method=el("details","comparison-method");
-  method.append(el("summary","","Preise und Empfehlungen"),
-   el("p","","Der Vergleich zeigt die gefundenen Angebote. Artikelpreise beziehen sich auf den angegebenen Lieferumfang. Eine Qualitätsempfehlung berücksichtigt Herstellerzuordnung, offene Passformfragen und belegte Produktbewertungen."));
-  if(data.provider==="serper")method.append(el("p","","Zusätzliche Angebote kommen über Serper aus Google Shopping. Den Preisstand findest du am jeweiligen Angebot."));
+  method.append(el("summary","",ui("Preise und Empfehlungen","Pricing and recommendations")),
+   el("p","",ui("Der Vergleich zeigt die gefundenen Angebote. Artikelpreise beziehen sich auf den angegebenen Lieferumfang. Eine Qualitätsempfehlung berücksichtigt Herstellerzuordnung, offene Passformfragen und belegte Produktbewertungen.","Item prices apply to the stated pack size. Recommendations consider manufacturer applications, unresolved fitment questions and documented product reviews.")));
+  if(data.provider==="serper")method.append(el("p","",ui("Zusätzliche Angebote kommen über Serper aus Google Shopping. Den Preisstand findest du am jeweiligen Angebot.","Additional offers come from Google Shopping via Serper. Each offer shows when its price was checked.")));
   container.append(method,tray);
   renderSelection();
   if(focused)[...container.querySelectorAll("[aria-label]")].find(node=>node.getAttribute("aria-label")===focused)?.focus();
  };
+ container.refreshLanguage=()=>{clear.textContent=ui("Auswahl leeren","Clear selection");paint();};
  paint();
  return state;
 }

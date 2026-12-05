@@ -2,7 +2,7 @@ import {exhaustPart,requestedProduct} from "./product-kind.mjs";
 import {money, offerFacts} from "./offer-facts.mjs";
 import {parseHTML} from "npm:linkedom@0.18.12";
 import {estoreProduct,matchesCamshaftProduct,microdataProduct} from "./merchant-product.mjs";
-import {hasPartNumber,isInternalEnginePart,matchesPartText,matchesPosition,matchesSelectedEngine,mechanicalEngineConflict,modelInText,partNumber,selectedEngineCode,seriesEvidence,variantConflict,words,yearConflict} from "./vehicle-fitment.mjs";
+import {hasPartNumber,isInternalEnginePart,matchesPartText,matchesPosition,matchesSelectedEngine,mechanicalEngineConflict,modelInText,partNumber,selectedEngineCode,seriesEvidence,seriesKey,variantConflict,words,yearConflict} from "./vehicle-fitment.mjs";
 
 const frankfurt = "shop.autoersatzteile-frankfurt.de";
 const kunzmann = "www.kunzmann.de";
@@ -56,6 +56,31 @@ const sciroccoRExhaust=[
   "https://www.aze-tuning.de/Fox-Duplex-Auspuff-Sportauspuff-fuer-VW-Scirocco-R-13-III-2.0l-R-188-195-206kW/VW033095-347",
   "https://sportauspuff-guenstiger.de/vw-scirocco-r-typ-13-fox-duplex-sportauspuff-vw033095-347"
 ].map(url=>({url,reviewedExhaust:"VW033095-347"}));
+const focusRear = {
+  sku:"08.A725.11",
+  source:"https://www.bremboparts.com/europe/de/catalogue/ford-focus-iii-2-0-st/000055540-1",
+  wagonSource:"https://www.bremboparts.com/europe/en/catalogue/ford-focus-iii-turnier-2-0-st/000055485-1",
+  urls:[
+    "https://www.atp-autoteile.de/de/product/3790940-brembo-bremsscheibe-voll-hinten",
+    "https://www.atp-autoteile.de/de/product/4376562-brembo-2x-bremsscheibe-voll-hinten",
+    "https://www.autodoc.de/brembo/12812202",
+    "https://www.motointegrator.de/artikel/1382138-bremsscheibe-brembo-08a72511-1-stueck"
+  ]
+};
+function focusStWagon(vehicle:Vehicle) {
+  return /\b(?:wagon|turnier|kombi)\b/.test(words(vehicle.series+" "+vehicle.variant));
+}
+function isFocusStRear(vehicle:Vehicle,term:string,category:string) {
+  const engine=words(vehicle.engine);
+  const series=seriesKey(vehicle.make,vehicle.model,vehicle.series);
+  return words(vehicle.make)==="ford" && /^focus(?: st)?$/.test(words(vehicle.model)) &&
+    ["focus iii","focus iii turnier"].includes(series) &&
+    vehicle.year>=2012 && vehicle.year<=(focusStWagon(vehicle)?2020:2017) &&
+    /\b2 0l?\b/.test(engine) && /\b(?:250 (?:ps|hp)|184 kw)\b/.test(engine) &&
+    !/\b(?:tdci|diesel|rs)\b/.test(engine) &&
+    /\b(?:hinten|hinterachse|rear)\b/.test(words(term)) &&
+    matchesPartText("Bremsscheiben hinten",term,category);
+}
 function sciroccoRPages(vehicle:Vehicle,term:string,category:string):Page[] {
   const type=exhaustPart(term,category);
   if(words(vehicle.make)!=="volkswagen" || !/^scirocco(?: r)?$/.test(words(vehicle.model)) ||
@@ -75,6 +100,12 @@ function sciroccoRPages(vehicle:Vehicle,term:string,category:string):Page[] {
   return pages;
 }
 export function specialistSources(vehicle:Vehicle,term:string,category:string) {
+  if(isFocusStRear(vehicle,term,category))return [
+    {url:focusStWagon(vehicle)?focusRear.wagonSource:focusRear.source,title:"Ford Focus III 2.0 ST · Brembo 08.A725.11 · Bremsscheibe hinten, 271 mm",
+      merchant:"Brembo",snippet:"Herstelleranwendung für den Focus III ST mit 184 kW."},
+    {url:focusRear.urls[0],title:"Ford Focus III · BREMBO 08.A725.11 Bremsscheibe hinten",
+      merchant:"ATP Autoteile",snippet:"Produktseite · Preis und Lieferumfang beim Händler prüfen."}
+  ];
   const make=words(vehicle.make),type=words(category);
   if(make==="saab" && words(vehicle.model)==="9 3" && type==="lenksaulenmodul" && vehicle.year>=2005 && vehicle.year<=2012)
     return [{url:"https://www.rbmsaabparts.com/saab-genuine-cim-unit-module-for-saab-9-3-2005-2012-_l_EN_r_79_p_1v10_i_2629.html",
@@ -96,7 +127,7 @@ export type Article = {
   source_url:string; urls:string[];
   camshaft_position?:string;
 };
-type Page = {reviewedExhaust?: string; url:string; article?:Article; reviewed222?:boolean; context?:string; expectedSku?:string};
+type Page = {reviewedExhaust?: string; url:string; article?:Article; reviewed222?:boolean; reviewedFocusRear?:boolean; context?:string; expectedSku?:string};
 type SourceFailure = {merchant:string; reason:string};
 type Product = {
   name:string; price:number|null; currency:string; image:string; url:string; merchant:string;
@@ -203,7 +234,7 @@ async function product(source:Page, vehicle:Vehicle, term:string, category:strin
     const structured=microdataProduct(doc,selector) || (url.hostname==="www.estore-central.com"?estoreProduct(doc):undefined);
     if (structured) productNodes.push(structured);
   }
-  const requiredNumber=source.article?.manufacturer_part_number||source.reviewedExhaust;
+  const requiredNumber=source.article?.manufacturer_part_number||source.reviewedExhaust||(source.reviewedFocusRear?focusRear.sku:undefined);
   const item=requiredNumber
     ? productNodes.find(node=>hasPartNumber([node.name,node.mpn,node.sku].join(" "),requiredNumber))
     : productNodes.length===1 ? productNodes[0] : productNodes.find(node=>httpsUrl(node.url)?.href===url.href);
@@ -247,6 +278,8 @@ async function product(source:Page, vehicle:Vehicle, term:string, category:strin
     const brand=source.reviewedExhaust==="SSXVW159"?"milltek":"fox";
     if(!hasPartNumber(identity,source.reviewedExhaust) || !words(name).split(" ").includes(brand) ||
        !/\bscirocco r\b/.test(words(name)))return null;
+  } else if (source.reviewedFocusRear) {
+    if (!hasPartNumber(identity,focusRear.sku)||!words(identity).includes("brembo"))return null;
   } else if (source.reviewed222) {
     if (!/\b(w222|v222)\b/.test(words(identity))) return null;
   } else if (source.expectedSku) {
@@ -264,6 +297,8 @@ async function product(source:Page, vehicle:Vehicle, term:string, category:strin
 
   const condition = article?.condition || (source.reviewedExhaust
     ? "Händlerzuordnung für Scirocco R Typ 13 mit R-Heck. Fahrzeuganwendung und Genehmigung beim Händler abgleichen."
+    : source.reviewedFocusRear
+    ? "Brembo führt die 271-mm-Scheibe für die Hinterachse des Focus III 2.0 ST mit 184 kW. Ausführung und Lieferumfang abgleichen."
     : source.reviewed222
     ? "Händlerzuordnung für die Vorderachse der Baureihe 222. Bremssystem und OE-Nummer am Fahrzeug abgleichen."
     : engineListed ? "Der Händler führt deinen Motorcode auf. Einbaulage und Ausführung vor der Bestellung beim Händler abgleichen."
@@ -275,7 +310,7 @@ async function product(source:Page, vehicle:Vehicle, term:string, category:strin
     facts:offerFacts(item,offer),metadata_status:price!==null&&photo?"complete":price!==null?"price_only":photo?"image_only":"identity_only", url:url.href, merchant:stores[url.hostname],
     part_id:article?.part_id,
     sku:(article?.manufacturer_part_number || source.reviewedExhaust || sku).slice(0,90), condition,
-    source_url:article?.source_url||"", evidence:article ? "manufacturer" : "merchant", engine_listed:engineListed,
+    source_url:article?.source_url||(source.reviewedFocusRear?(focusStWagon(vehicle)?focusRear.wagonSource:focusRear.source):""), evidence:article ? "manufacturer" : "merchant", engine_listed:engineListed,
     observed_at:new Date().toISOString()
   };
 }
@@ -337,6 +372,7 @@ function recordFailure(failures:SourceFailure[], url:string, error:unknown) {
 
 export async function searchOffers(vehicle:Vehicle, term:string, category:string, articles:Article[]) {
   const pages:Page[] = is222Search(vehicle,term,category) ? s63Discs.map(url=>({url,reviewed222:true}))
+    : isFocusStRear(vehicle,term,category) ? focusRear.urls.map(url=>({url,reviewedFocusRear:true}))
     : [...sciroccoRPages(vehicle,term,category),...reviewedMechanicalPages(vehicle,term,category),...specialistSources(vehicle,term,category)];
   const failures:SourceFailure[] = [];
   for (const article of articles.slice(0,3)) {

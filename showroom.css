@@ -36,3 +36,44 @@
 .selected-vehicle-summary .vehicle-info strong{font-size:14px}
 .selected-vehicle-summary .vehicle-info span{font-size:12px}
 @media(max-width:760px){.showroom-stage{min-height:220px}.showroom-top{padding:12px 14px}.showroom-bottom{padding:14px}.showroom-tabs button{min-height:44px}.selected-vehicle-summary{margin-top:12px}}
+
+.showroom {
+  --studio: #f9fbfd;
+  --studio-edge: #d7e0e8;
+  --studio-text: #283747;
+  color: var(--studio-text);
+  background: var(--studio);
+  border-color: var(--studio-edge);
+}
+body.dark .showroom {
+  --studio: #141d26;
+  --studio-edge: #3a4855;
+  --studio-text: #e6edf5;
+}
+.hero .showroom .showroom-stage {
+  width: 100%;
+  aspect-ratio: auto;
+  height: clamp(180px, 23vw, 258px);
+  border-color: var(--studio-edge);
+  background: radial-gradient(ellipse at 50% 34%, #fff, #dce5ed 85%);
+}
+body.dark .hero .showroom .showroom-stage {
+  background: radial-gradient(ellipse at 50% 34%, #3b5064, #1d2935 85%);
+}
+.showroom :is(.showroom-top,.showroom-info h2,.showroom-info p,.showroom-status,.showroom-credit) { color: var(--studio-text); }
+.showroom button {
+  color: var(--studio-text);
+  background: var(--studio);
+  border-color: var(--studio-edge);
+}
+.showroom button:hover { border-color: var(--accent); background: var(--studio); }
+.showroom :is(button.showroom-load,.showroom-turntable-tools button) {
+  color: var(--studio-text);
+  background: var(--studio);
+  border-color: var(--studio-edge);
+}
+.showroom button.showroom-load:hover { background: var(--studio); }
+.showroom [data-car-index][aria-pressed=true] { border-color: var(--accent); }
+.showroom-stage img, .showroom-viewer canvas { object-fit: contain; }
+.showroom-viewer model-viewer { min-width: 0; max-width: none; }
+.showroom [data-car-title] { color: var(--studio-text); }

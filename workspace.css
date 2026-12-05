@@ -384,3 +384,20 @@ dialog .garage-panel h2 { font: 800 28px/1.2 Manrope, system-ui, sans-serif; }
 .comparison-table tbody tr:last-child > * { border-bottom: 0; }
 .comparison-table-merchant { display: block; color: var(--soft-text); font-size: 12px; margin-bottom: 4px; }
 .comparison-table-link { font-weight: 700; text-decoration: underline; }
+
+.search-guide {
+  --guide-link: #684903;
+  background: #fffaf0;
+  color: var(--ink);
+  border-color: #dec48a;
+  padding: clamp(15px, 3vw, 24px);
+}
+body.dark .search-guide {
+  --guide-link: #ffe0a2;
+  background: #211e19;
+  border-color: #806639;
+}
+.search-guide :is(p,small) { color: var(--soft-text); }
+.search-guide :is(.search-guide-skip,summary) { color: var(--guide-link); }
+.search-guide-form { grid-template-columns: repeat(auto-fit,minmax(min(230px,100%),1fr)); }
+.search-guide-form :is(input,select) { background: var(--card); color: var(--ink); border-color: var(--line); }

@@ -44,6 +44,12 @@ test("the engine index follows model, body series, facelift and production windo
   const rs={designation:"Focus III 2.3 RS Turbo 349 PS (YVDA)"};
   assert.deepEqual(listedCatalogueEngines("Ford","Focus","Focus III",2015,[rs]),[]);
   assert.deepEqual(listedCatalogueEngines("Ford","Focus","Focus III",2016,[rs]),[rs]);
+  const octavia=await seriesEngines("Škoda","Octavia","5E5",2018);
+  assert.deepEqual(octavia,await seriesEngines("Škoda","Octavia","Octavia III Combi (5E5/5E6)",2018));
+  assert.deepEqual(octavia,await seriesEngines("Škoda","Octavia Combi","5E6",2018));
+  assert.ok(octavia.includes("1.5 TSI 150 PS"));
+  assert.ok(octavia.includes("1.6 TDI 115 PS"));
+  assert.deepEqual(await seriesEngines("Škoda","Octavia","5E5",2024),[]);
   const first=await seriesEngines("Tesla","Model 3","Model 3 (2023)",2023);
   const next=await seriesEngines("Tesla","Model 3","Model 3 (2023)",2024);
   assert.equal(first.length,2);

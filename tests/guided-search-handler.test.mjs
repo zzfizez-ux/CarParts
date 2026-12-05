@@ -267,3 +267,19 @@ test("a specialist category resolves only its actual unconfirmed offers, with me
   assert.deepEqual(body.products.map(p=>p.image),["https://images.ovoko.com/part.jpg"]);
  }finally{globalThis.fetch=originalFetch;delete env.SERPER_API_KEY;}
 });
+
+
+test("Focus III ST rear brake search exposes the exact Brembo and retailer pages without requiring an OE number",async()=>{
+ const calls=stub();
+ const focus={make:"Ford",model:"Focus",series:"Focus III",year:2016,engine:"2.0 ST 250 PS",variant:"",part:"rear brake discs"};
+ const result=await (await handler(request(focus))).json();
+ assert.ok(calls.some(url=>url.includes("/brembo/12812202")));
+ assert.ok(result.results.some(row=>row.url.includes("000055540-1")&&row.title.includes("271 mm")));
+ assert.ok(result.results.some(row=>row.url.includes("/3790940-")));
+ const modelSpecific=await (await handler(request({...focus,model:"Focus ST",series:"Focus ST 5 doors (2014)",engine:"2.0L EcoBoost 6MT FWD (250 HP)"}))).json();
+ assert.ok(modelSpecific.results.some(row=>row.url.includes("000055540-1")));
+ for(const change of [{part:"front brake discs"},{engine:"2.0 TDCi 185 PS"},{series:"Focus IV"}]){
+  const body=await (await handler(request({...focus,...change}))).json();
+  assert.ok(!body.results.some(row=>row.url.includes("000055540-1")));
+ }
+});

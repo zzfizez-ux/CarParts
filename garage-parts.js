@@ -12,7 +12,7 @@ export const garagePrice=value=>new Intl.NumberFormat("de-DE",{style:"currency",
 
 export function garageItem(row,vehicle,now=new Date().toISOString()) {
  const car=garageVehicle(vehicle),url=comparisonUrl(row?.url);
- if (!car?.series || !row?.name || !url) return null;
+ if (!car || !row?.name || !url) return null;
  const text=(value,max)=>typeof value==="string"?value.slice(0,max):"";
  const sku=text(row.sku,90),merchant=text(row.merchant,120);
  const kind=row.kind==="reference"?"reference":"product";
