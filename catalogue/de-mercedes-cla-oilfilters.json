@@ -1,0 +1,356 @@
+[
+  {
+    "make": "Mercedes-Benz",
+    "model": "CLA",
+    "designation": "CLA 180 6MT FWD (122 HP)",
+    "engine_code": "M270.910",
+    "fuel_type": "Benzin",
+    "series_keys": [
+      "c117"
+    ],
+    "year_from": 2013,
+    "year_to": 2019,
+    "manufacturer": "MANN-FILTER",
+    "manufacturer_part_number": "HU 711/6 z",
+    "part_name": "Ölfilter",
+    "category": "Ölfilter",
+    "fitment_notes": "Mercedes-Benz CLA C117, Motor M270.910. 117.342 · 90 kW · Produktion 03/2013 bis 03/2019 laut MANN-FILTER.",
+    "source_url": "https://www.mann-filter.com/de-de/katalog/suchergebnisse/produkt.html/hu711/6z_mann-filter.html",
+    "source_type": "manufacturer_application",
+    "reviewed": true,
+    "oe_numbers": [
+      {
+        "number": "A 270 180 00 09",
+        "manufacturer": "Mercedes-Benz",
+        "source_url": "https://www.mann-filter.com/de-de/katalog/suchergebnisse/produkt.html/hu711/6z_mann-filter.html"
+      },
+      {
+        "number": "A 270 180 01 09",
+        "manufacturer": "Mercedes-Benz",
+        "source_url": "https://www.mann-filter.com/de-de/katalog/suchergebnisse/produkt.html/hu711/6z_mann-filter.html"
+      }
+    ]
+  },
+  {
+    "make": "Mercedes-Benz",
+    "model": "CLA",
+    "designation": "CLA 180 7AT FWD (122 HP)",
+    "engine_code": "M270.910",
+    "fuel_type": "Benzin",
+    "series_keys": [
+      "c117"
+    ],
+    "year_from": 2013,
+    "year_to": 2019,
+    "manufacturer": "MANN-FILTER",
+    "manufacturer_part_number": "HU 711/6 z",
+    "part_name": "Ölfilter",
+    "category": "Ölfilter",
+    "fitment_notes": "Mercedes-Benz CLA C117, Motor M270.910. 117.342 · 90 kW · Produktion 03/2013 bis 03/2019 laut MANN-FILTER.",
+    "source_url": "https://www.mann-filter.com/de-de/katalog/suchergebnisse/produkt.html/hu711/6z_mann-filter.html",
+    "source_type": "manufacturer_application",
+    "reviewed": true,
+    "oe_numbers": [
+      {
+        "number": "A 270 180 00 09",
+        "manufacturer": "Mercedes-Benz",
+        "source_url": "https://www.mann-filter.com/de-de/katalog/suchergebnisse/produkt.html/hu711/6z_mann-filter.html"
+      },
+      {
+        "number": "A 270 180 01 09",
+        "manufacturer": "Mercedes-Benz",
+        "source_url": "https://www.mann-filter.com/de-de/katalog/suchergebnisse/produkt.html/hu711/6z_mann-filter.html"
+      }
+    ]
+  },
+  {
+    "make": "Mercedes-Benz",
+    "model": "CLA",
+    "designation": "CLA 200 6MT FWD (156 HP)",
+    "engine_code": "M270.910",
+    "fuel_type": "Benzin",
+    "series_keys": [
+      "c117"
+    ],
+    "year_from": 2013,
+    "year_to": 2019,
+    "manufacturer": "MANN-FILTER",
+    "manufacturer_part_number": "HU 711/6 z",
+    "part_name": "Ölfilter",
+    "category": "Ölfilter",
+    "fitment_notes": "Mercedes-Benz CLA C117, Motor M270.910. 117.343 · 115 kW · Produktion 03/2013 bis 03/2019 laut MANN-FILTER.",
+    "source_url": "https://www.mann-filter.com/de-de/katalog/suchergebnisse/produkt.html/hu711/6z_mann-filter.html",
+    "source_type": "manufacturer_application",
+    "reviewed": true,
+    "oe_numbers": [
+      {
+        "number": "A 270 180 00 09",
+        "manufacturer": "Mercedes-Benz",
+        "source_url": "https://www.mann-filter.com/de-de/katalog/suchergebnisse/produkt.html/hu711/6z_mann-filter.html"
+      },
+      {
+        "number": "A 270 180 01 09",
+        "manufacturer": "Mercedes-Benz",
+        "source_url": "https://www.mann-filter.com/de-de/katalog/suchergebnisse/produkt.html/hu711/6z_mann-filter.html"
+      }
+    ]
+  },
+  {
+    "make": "Mercedes-Benz",
+    "model": "CLA",
+    "designation": "CLA 200 7AT FWD (156 HP)",
+    "engine_code": "M270.910",
+    "fuel_type": "Benzin",
+    "series_keys": [
+      "c117"
+    ],
+    "year_from": 2013,
+    "year_to": 2019,
+    "manufacturer": "MANN-FILTER",
+    "manufacturer_part_number": "HU 711/6 z",
+    "part_name": "Ölfilter",
+    "category": "Ölfilter",
+    "fitment_notes": "Mercedes-Benz CLA C117, Motor M270.910. 117.343 · 115 kW · Produktion 03/2013 bis 03/2019 laut MANN-FILTER.",
+    "source_url": "https://www.mann-filter.com/de-de/katalog/suchergebnisse/produkt.html/hu711/6z_mann-filter.html",
+    "source_type": "manufacturer_application",
+    "reviewed": true,
+    "oe_numbers": [
+      {
+        "number": "A 270 180 00 09",
+        "manufacturer": "Mercedes-Benz",
+        "source_url": "https://www.mann-filter.com/de-de/katalog/suchergebnisse/produkt.html/hu711/6z_mann-filter.html"
+      },
+      {
+        "number": "A 270 180 01 09",
+        "manufacturer": "Mercedes-Benz",
+        "source_url": "https://www.mann-filter.com/de-de/katalog/suchergebnisse/produkt.html/hu711/6z_mann-filter.html"
+      }
+    ]
+  },
+  {
+    "make": "Mercedes-Benz",
+    "model": "CLA",
+    "designation": "CLA 220 4MATIC 7AT AWD (184 HP)",
+    "engine_code": "M270.920",
+    "fuel_type": "Benzin",
+    "series_keys": [
+      "c117"
+    ],
+    "year_from": 2016,
+    "year_to": 2019,
+    "manufacturer": "MANN-FILTER",
+    "manufacturer_part_number": "HU 711/6 z",
+    "part_name": "Ölfilter",
+    "category": "Ölfilter",
+    "fitment_notes": "Mercedes-Benz CLA C117, Motor M270.920. 117.347 · 135 kW · Produktion 03/2016 bis 03/2019 laut MANN-FILTER.",
+    "source_url": "https://www.mann-filter.com/de-de/katalog/suchergebnisse/produkt.html/hu711/6z_mann-filter.html",
+    "source_type": "manufacturer_application",
+    "reviewed": true,
+    "oe_numbers": [
+      {
+        "number": "A 270 180 00 09",
+        "manufacturer": "Mercedes-Benz",
+        "source_url": "https://www.mann-filter.com/de-de/katalog/suchergebnisse/produkt.html/hu711/6z_mann-filter.html"
+      },
+      {
+        "number": "A 270 180 01 09",
+        "manufacturer": "Mercedes-Benz",
+        "source_url": "https://www.mann-filter.com/de-de/katalog/suchergebnisse/produkt.html/hu711/6z_mann-filter.html"
+      }
+    ]
+  },
+  {
+    "make": "Mercedes-Benz",
+    "model": "CLA Shooting Brake",
+    "designation": "CLA 220 4MATIC 7AT AWD (184 HP)",
+    "engine_code": "M270.920",
+    "fuel_type": "Benzin",
+    "series_keys": [
+      "x117"
+    ],
+    "year_from": 2016,
+    "year_to": 2019,
+    "manufacturer": "MANN-FILTER",
+    "manufacturer_part_number": "HU 711/6 z",
+    "part_name": "Ölfilter",
+    "category": "Ölfilter",
+    "fitment_notes": "Mercedes-Benz CLA Shooting Brake X117, Motor M270.920. 117.947 · 135 kW · Produktion 03/2016 bis 03/2019 laut MANN-FILTER.",
+    "source_url": "https://www.mann-filter.com/de-de/katalog/suchergebnisse/produkt.html/hu711/6z_mann-filter.html",
+    "source_type": "manufacturer_application",
+    "reviewed": true,
+    "oe_numbers": [
+      {
+        "number": "A 270 180 00 09",
+        "manufacturer": "Mercedes-Benz",
+        "source_url": "https://www.mann-filter.com/de-de/katalog/suchergebnisse/produkt.html/hu711/6z_mann-filter.html"
+      },
+      {
+        "number": "A 270 180 01 09",
+        "manufacturer": "Mercedes-Benz",
+        "source_url": "https://www.mann-filter.com/de-de/katalog/suchergebnisse/produkt.html/hu711/6z_mann-filter.html"
+      }
+    ]
+  },
+  {
+    "make": "Mercedes-Benz",
+    "model": "CLA",
+    "designation": "CLA 180 6MT FWD (136 HP)",
+    "engine_code": "M282.914",
+    "fuel_type": "Benzin",
+    "series_keys": [
+      "c118"
+    ],
+    "year_from": 2019,
+    "year_to": 2023,
+    "manufacturer": "MANN-FILTER",
+    "manufacturer_part_number": "HU 10 002 z",
+    "part_name": "Ölfilter",
+    "category": "Ölfilter",
+    "fitment_notes": "Mercedes-Benz CLA C118, Motor M282.914. 100 kW · ohne 48-V-Mildhybrid · Produktion ab 03/2019 laut MANN-FILTER.",
+    "source_url": "https://www.mann-filter.com/de-de/katalog/suchergebnisse/produkt.html/hu10002z_mann-filter.html",
+    "source_type": "manufacturer_application",
+    "reviewed": true,
+    "oe_numbers": [
+      {
+        "number": "A 200 180 00 09",
+        "manufacturer": "Mercedes-Benz",
+        "source_url": "https://www.mann-filter.com/de-de/katalog/suchergebnisse/produkt.html/hu10002z_mann-filter.html"
+      }
+    ]
+  },
+  {
+    "make": "Mercedes-Benz",
+    "model": "CLA",
+    "designation": "CLA 180 7AT FWD (136 HP)",
+    "engine_code": "M282.914",
+    "fuel_type": "Benzin",
+    "series_keys": [
+      "c118"
+    ],
+    "year_from": 2019,
+    "year_to": 2023,
+    "manufacturer": "MANN-FILTER",
+    "manufacturer_part_number": "HU 10 002 z",
+    "part_name": "Ölfilter",
+    "category": "Ölfilter",
+    "fitment_notes": "Mercedes-Benz CLA C118, Motor M282.914. 100 kW · ohne 48-V-Mildhybrid · Produktion ab 03/2019 laut MANN-FILTER.",
+    "source_url": "https://www.mann-filter.com/de-de/katalog/suchergebnisse/produkt.html/hu10002z_mann-filter.html",
+    "source_type": "manufacturer_application",
+    "reviewed": true,
+    "oe_numbers": [
+      {
+        "number": "A 200 180 00 09",
+        "manufacturer": "Mercedes-Benz",
+        "source_url": "https://www.mann-filter.com/de-de/katalog/suchergebnisse/produkt.html/hu10002z_mann-filter.html"
+      }
+    ]
+  },
+  {
+    "make": "Mercedes-Benz",
+    "model": "CLA",
+    "designation": "CLA 200 6MT FWD (163 HP)",
+    "engine_code": "M282.914",
+    "fuel_type": "Benzin",
+    "series_keys": [
+      "c118"
+    ],
+    "year_from": 2019,
+    "year_to": 2023,
+    "manufacturer": "MANN-FILTER",
+    "manufacturer_part_number": "HU 10 002 z",
+    "part_name": "Ölfilter",
+    "category": "Ölfilter",
+    "fitment_notes": "Mercedes-Benz CLA C118, Motor M282.914. 120 kW · ohne 48-V-Mildhybrid · Produktion ab 03/2019 laut MANN-FILTER.",
+    "source_url": "https://www.mann-filter.com/de-de/katalog/suchergebnisse/produkt.html/hu10002z_mann-filter.html",
+    "source_type": "manufacturer_application",
+    "reviewed": true,
+    "oe_numbers": [
+      {
+        "number": "A 200 180 00 09",
+        "manufacturer": "Mercedes-Benz",
+        "source_url": "https://www.mann-filter.com/de-de/katalog/suchergebnisse/produkt.html/hu10002z_mann-filter.html"
+      }
+    ]
+  },
+  {
+    "make": "Mercedes-Benz",
+    "model": "CLA",
+    "designation": "CLA 200 7AT FWD (163 HP)",
+    "engine_code": "M282.914",
+    "fuel_type": "Benzin",
+    "series_keys": [
+      "c118"
+    ],
+    "year_from": 2019,
+    "year_to": 2023,
+    "manufacturer": "MANN-FILTER",
+    "manufacturer_part_number": "HU 10 002 z",
+    "part_name": "Ölfilter",
+    "category": "Ölfilter",
+    "fitment_notes": "Mercedes-Benz CLA C118, Motor M282.914. 120 kW · ohne 48-V-Mildhybrid · Produktion ab 03/2019 laut MANN-FILTER.",
+    "source_url": "https://www.mann-filter.com/de-de/katalog/suchergebnisse/produkt.html/hu10002z_mann-filter.html",
+    "source_type": "manufacturer_application",
+    "reviewed": true,
+    "oe_numbers": [
+      {
+        "number": "A 200 180 00 09",
+        "manufacturer": "Mercedes-Benz",
+        "source_url": "https://www.mann-filter.com/de-de/katalog/suchergebnisse/produkt.html/hu10002z_mann-filter.html"
+      }
+    ]
+  },
+  {
+    "make": "Mercedes-Benz",
+    "model": "CLA",
+    "designation": "CLA 180 7AT MHEV FWD (136 HP)",
+    "engine_code": "M282.814",
+    "fuel_type": "Mildhybrid",
+    "series_keys": [
+      "c118"
+    ],
+    "year_from": 2023,
+    "year_to": 2025,
+    "manufacturer": "MANN-FILTER",
+    "manufacturer_part_number": "HU 10 002 z",
+    "part_name": "Ölfilter",
+    "category": "Ölfilter",
+    "fitment_notes": "Mercedes-Benz CLA C118, Motor M282.814. 100 kW · 48-V-Mildhybrid · Produktion ab 03/2023 laut MANN-FILTER.",
+    "source_url": "https://www.mann-filter.com/de-de/katalog/suchergebnisse/produkt.html/hu10002z_mann-filter.html",
+    "source_type": "manufacturer_application",
+    "reviewed": true,
+    "oe_numbers": [
+      {
+        "number": "A 200 180 00 09",
+        "manufacturer": "Mercedes-Benz",
+        "source_url": "https://www.mann-filter.com/de-de/katalog/suchergebnisse/produkt.html/hu10002z_mann-filter.html"
+      }
+    ]
+  },
+  {
+    "make": "Mercedes-Benz",
+    "model": "CLA",
+    "designation": "CLA 200 MHEV 7AT FWD (163 HP)",
+    "engine_code": "M282.814",
+    "fuel_type": "Mildhybrid",
+    "series_keys": [
+      "c118"
+    ],
+    "year_from": 2023,
+    "year_to": 2025,
+    "manufacturer": "MANN-FILTER",
+    "manufacturer_part_number": "HU 10 002 z",
+    "part_name": "Ölfilter",
+    "category": "Ölfilter",
+    "fitment_notes": "Mercedes-Benz CLA C118, Motor M282.814. 120 kW · 48-V-Mildhybrid · Produktion ab 03/2023 laut MANN-FILTER.",
+    "source_url": "https://www.mann-filter.com/de-de/katalog/suchergebnisse/produkt.html/hu10002z_mann-filter.html",
+    "source_type": "manufacturer_application",
+    "reviewed": true,
+    "oe_numbers": [
+      {
+        "number": "A 200 180 00 09",
+        "manufacturer": "Mercedes-Benz",
+        "source_url": "https://www.mann-filter.com/de-de/katalog/suchergebnisse/produkt.html/hu10002z_mann-filter.html"
+      }
+    ]
+  }
+]

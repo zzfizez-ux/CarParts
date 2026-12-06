@@ -38,6 +38,8 @@ Der [weitere Modellbestand](catalogue/de-more-models-2026-11.json) ergänzt Audi
 
 Die Nockenwellen für den BMW E92 [330i](catalogue/de-bmw-e92-330i-camshafts.json) und [335i](catalogue/de-bmw-e92-335i-camshafts.json) sind mit BMW-Teilenummern je Motorcode und Einbauposition belegt. Erfasst sind die Serienmotoren N52N, N53, N54 und N55 in den dokumentierten Baujahren. Die Suche prüft den Motorcode und die Einbaulage. Eine bekannte Teilenummer kann die Einbaulage zuordnen.
 
+Die [CLA-Ölfilter](catalogue/de-mercedes-cla-oilfilters.json) enthalten Herstelleranwendungen von MANN-FILTER für ausgewählte Benzin- und Mildhybridmotoren in C117, X117 und C118. Die Fahrzeugauswahl führt Coupé und Shooting Brake getrennt. Baureihen und Markteinführungen für die Antriebsauswahl sind in [den CLA-Fahrzeugdaten](cla-vehicle-data.js) belegt.
+
 Bei Brembo widersprechen sich teilweise die englischen Gruppenüberschriften und die einzelnen Produktblätter. Die Produktart der Geber- und Nehmerzylinder wurde deshalb zusätzlich anhand der deutschen Produktblätter geprüft. Der Import verhindert, dass Brembo-M-Hauptbremszylinder und Brembo-C-Kupplungsgeberzylinder vertauscht werden. Alle bestehenden Bauteilbedingungen bleiben Teil der jeweiligen Fahrzeuganwendung.
 
 Für ein neues Projekt ergänzt [catalogue_german_models.sql](supabase/sql/catalogue_german_models.sql) die Fahrzeugmodelle der beiden Recherchedateien im vorhandenen Fahrzeugkatalog.

@@ -2,7 +2,7 @@ import {ui,uiText,vehicleOptionLabel} from "./ui-language.js?v=68";
 import {hasFitmentEvidence} from "./offer-comparison.js?v=69";
 import {equipmentCodes,selectedDetails} from "./supabase/functions/live-web-search/search-guide.mjs?v=68";
 import {batterySearch} from "./supabase/functions/live-web-search/product-kind.mjs?v=68";
-import {words} from "./supabase/functions/live-web-search/vehicle-fitment.mjs?v=68";
+import {camshaftPosition,words} from "./supabase/functions/live-web-search/vehicle-fitment.mjs?v=68";
 
 const exact = ["reference_match", "catalogue_match"];
 
@@ -10,16 +10,26 @@ export function confirmedFitment(row) {
  return hasFitmentEvidence(row) && !!row.sku && !row.unresolved?.length && exact.includes(row.fitment);
 }
 
+export function withVehicleFitment(row,vehicle) {
+ if (!vehicle) return row;
+ const missing=["series","engine"].filter(field=>!vehicle[field]);
+ return missing.length ? {...row,unresolved:[...new Set([...(row.unresolved||[]),...missing])]} : row;
+}
+
+const mismatches=row=>(row.conflicts||[]).filter(key=>key!=="engine_unconfirmed");
+export function fitmentState(row) {
+ return mismatches(row).length ? "conflict" : confirmedFitment(row) ? "confirmed" : "check";
+}
+
 export function fitmentLabel(row) {
- if(row.conflicts?.some(key=>key!=="engine_unconfirmed"))
-  return ui("Angaben zum Fahrzeug widersprechen sich","Vehicle details conflict");
+ if(mismatches(row).length)return ui("Passt nicht zu deiner Auswahl","Does not fit your selection");
  if(confirmedFitment(row))return row.fitment==="catalogue_match"
   ? ui("Passform laut BMW-Teilekatalog bestätigt","Fitment confirmed by the BMW parts catalogue")
-  : ui("Teilenummer und Fahrzeugzuordnung abgeglichen","Part number and vehicle application matched");
+  : ui("Passform laut Hersteller bestätigt","Fitment confirmed by the manufacturer source");
  if(hasFitmentEvidence(row))return row.fitment==="cross_reference_found"
-  ? ui("OE-Referenz belegt · Ausführung abgleichen","OE reference documented · check exact variant")
-  : ui("Herstelleranwendung gefunden · Ausführung abgleichen","Manufacturer application found · check exact variant");
- return ui("Passform beim Händler abgleichen","Check fitment with the retailer");
+  ? ui("Passform offen · OE-Referenz belegt","Fitment unconfirmed · OE reference documented")
+  : ui("Passform offen · Herstellerdaten vorhanden","Fitment unconfirmed · manufacturer data available");
+ return ui("Passform nicht bestätigt","Fitment unconfirmed");
 }
 
 const detailNames=()=>({
@@ -30,6 +40,34 @@ const detailNames=()=>({
  series:ui("Baureihe","Generation"), year:ui("Baujahr","Model year"), transmission:ui("Getriebe","Transmission"),
  oe_number:ui("Teilenummer","Part number")
 });
+
+function namedFields(fields) {
+ const names=detailNames();
+ return [...new Set(fields.map(field=>names[field]).filter(Boolean))].join(", ");
+}
+
+export function createFitmentStatus(row) {
+ const status=document.createElement("div");
+ status.className="fitment-status";
+ status.dataset.fitmentState=fitmentState(row);
+ const label=document.createElement("strong");
+ uiText(label,()=>fitmentLabel(row));
+ status.append(label);
+ if(status.dataset.fitmentState!=="confirmed"){
+  const next=document.createElement("span");
+  uiText(next,()=>{
+   const conflicts=namedFields(mismatches(row));
+   const open=namedFields([...(row.unresolved||[]),...(row.conflicts||[])]);
+   if(mismatches(row).length)return conflicts
+    ? ui("Abweichung bei ","Mismatch in ")+conflicts+ui(". Prüfe die Angaben vor der Bestellung.",". Check the details before ordering.")
+    : ui("Die Angaben widersprechen der Fahrzeugauswahl.","The listing conflicts with your vehicle selection.");
+   return open ? ui("Vor der Bestellung abgleichen · ","Check before ordering · ")+open
+    : ui("Vergleiche Fahrzeugliste und OE-Nummer vor der Bestellung.","Compare the vehicle list and OE number before ordering.");
+  });
+  status.append(next);
+ }
+ return status;
+}
 
 function vehicleText(vehicle) {
  const {make,model,series,year,engine}=vehicle;
@@ -49,10 +87,11 @@ export function createFitmentGuide(row={}, {vehicle={},term="",details={}}={}) {
  add(panel,"summary",()=>ui("Passform prüfen","Check fitment"));
  if(vehicle.make && vehicle.model) add(panel,"p",()=>ui("Dein Fahrzeug · ","Your vehicle · ")+vehicleText(vehicle));
  const selected=selectedDetails(term,details);
+ const shaft=selected.camshaft_position||camshaftPosition(term);
  const position=[
   selected.axle==="front"?["Vorderachse","Front axle"]:selected.axle==="rear"?["Hinterachse","Rear axle"]:null,
   selected.side==="left"?["Links in Fahrtrichtung","Left in direction of travel"]:selected.side==="right"?["Rechts in Fahrtrichtung","Right in direction of travel"]:null,
-  selected.camshaft_position==="intake"?["Einlass","Intake"]:selected.camshaft_position==="exhaust"?["Auslass","Exhaust"]:null
+  shaft==="intake"?["Einlass","Intake"]:shaft==="exhaust"?["Auslass","Exhaust"]:null
  ].filter(Boolean);
  if(position.length) add(panel,"p",()=>ui("Gesuchte Einbauposition · ","Requested position · ")+position.map(pair=>ui(...pair)).join(" · "));
  const extraFields=["engine_code","transmission","equipment_code","oe_number"].filter(field=>selected[field]);
@@ -61,10 +100,7 @@ export function createFitmentGuide(row={}, {vehicle={},term="",details={}}={}) {
   return extraFields.map(field=>labels[field]+" · "+selected[field]).join(" / ");
  });
  const openFields=[...new Set([...(row.unresolved||[]),...(row.conflicts||[])])];
- if(openFields.some(field=>detailNames()[field])) add(panel,"p",()=>{
-  const labels=detailNames();
-  return ui("Gezielt abgleichen · ","Check these details · ")+[...new Set(openFields.map(field=>labels[field]).filter(Boolean))].join(", ");
- });
+ if(namedFields(openFields)) add(panel,"p",()=>ui("Gezielt abgleichen · ","Check these details · ")+namedFields(openFields));
  if(row.oeNumbers?.length) add(panel,"p",()=>ui("OE-Referenzen aus dem Katalog · ","OE references from the catalogue · ")+row.oeNumbers.join(", "));
  const codes=equipmentCodes(row.condition);
  if(codes.length) add(panel,"p",()=>ui("Im Herstellerbeleg genannte PR-Codes · ","PR codes listed in the manufacturer source · ")+codes.join(", "));

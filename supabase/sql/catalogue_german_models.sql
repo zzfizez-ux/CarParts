@@ -2,7 +2,7 @@
 with additions(make, model) as (
   values ('Alpina', 'D3'), ('Borgward', 'Isabella'), ('DKW', 'F12'), ('Ford', 'EcoSport'), ('Ford', 'Transit Custom'),
     ('Isdera', 'Imperator 108i'), ('MAN', 'TGE'), ('Maybach', '57'), ('Maybach', '62'),
-    ('Mercedes-AMG', 'S-Class'), ('NSU', 'Ro 80'), ('Trabant', '601'),
+    ('Mercedes-AMG', 'S-Class'), ('Mercedes-Benz', 'CLA Shooting Brake'), ('NSU', 'Ro 80'), ('Trabant', '601'),
     ('Wartburg', '1.3'), ('Wiesmann', 'Roadster')
 )
 insert into public.car_brands(name)
@@ -12,7 +12,7 @@ insert into public.car_brands(name)
 with additions(make, model) as (
   values ('Alpina', 'D3'), ('Borgward', 'Isabella'), ('DKW', 'F12'), ('Ford', 'EcoSport'), ('Ford', 'Transit Custom'),
     ('Isdera', 'Imperator 108i'), ('MAN', 'TGE'), ('Maybach', '57'), ('Maybach', '62'),
-    ('Mercedes-AMG', 'S-Class'), ('NSU', 'Ro 80'), ('Trabant', '601'),
+    ('Mercedes-AMG', 'S-Class'), ('Mercedes-Benz', 'CLA Shooting Brake'), ('NSU', 'Ro 80'), ('Trabant', '601'),
     ('Wartburg', '1.3'), ('Wiesmann', 'Roadster')
 )
 insert into public.car_models(brand_id, name)

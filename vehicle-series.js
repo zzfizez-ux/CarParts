@@ -1,12 +1,18 @@
 import {ui,uiText,vehicleOptionLabel} from "./ui-language.js?v=68";
 import {catalogueSeriesNames, seriesKey as keyForSeries, words} from "./supabase/functions/live-web-search/vehicle-fitment.mjs?v=68";
+import {claBodyLabel,claSeries,historicalClaEngines,newClaEngines,savedClaSeries} from "./cla-vehicle-data.js";
 
 const $=id=>document.getElementById(id);
+export const manualVehicleValue="__other";
+export function selectedVehicleField(id) {
+  const value=$(id)?.value || "";
+  return value===manualVehicleValue ? ($(id+"Custom")?.value||"").normalize("NFKC").trim().replace(/\s+/g," ") : value;
+}
 
 export function years(start,end){
  const currentYear=new Date().getFullYear();
  const newest=Math.min(end||currentYear,currentYear);
- const oldest=start||1900;
+ const oldest=start||1886;
  $("year").replaceChildren(vehicleOptionValue("",()=>ui("Baujahr wählen","Select year")),
   ...Array.from({length:Math.max(0,newest-oldest+1)},(_,i)=>new Option(newest-i,newest-i)));
 }
@@ -31,6 +37,7 @@ const localSeries = {
     "Octavia Combi": "Octavia I Combi:1998-2010,Octavia II Combi:2004-2013,Octavia III Combi (5E5/5E6):2013-2020,Octavia IV Combi:2019-"
   },
   "Mercedes-Benz": {
+    ...claSeries,
     "S-Klasse": "W116:1972-1980,W126:1979-1991,W140:1991-1998,V140:1991-1998,W220:1998-2005,W221:2005-2013,V221:2005-2013,W222:2013-2020,W223:2020-",
     "E-Klasse": "W124:1993-1995,W210:1995-2002,W211:2002-2009,W212:2009-2016,W213:2016-2023,W214:2023-",
     "C-Klasse": "W202:1993-2000,W203:2000-2007,W204:2007-2014,W205:2014-2021,W206:2021-",
@@ -73,9 +80,24 @@ const engineCache = new Map();
 const sourceVersion = 'ad1d97654d7ac50b393bfeafad3b8b21f5f15657';
 export function displayModel(make, name) {
   if (make === 'Škoda') return name.replace(/^(?:SKODA|ŠKODA)\s+/i,'');
-  if (make === 'Mercedes-Benz') return name.replace(/^MERCEDES BENZ /i,'').replace(/-Class\b/gi,'-Klasse').replace(/ and predecessors$/i,'');
+  if (make === 'Mercedes-Benz') {
+    const label=name.replace(/^MERCEDES[- ]BENZ\s+/i,'').replace(/ and predecessors(?= \(\d{4}\)$|$)/i,'')
+      .replace(/[- ](?:Class|Klasse)\b/gi,'-Klasse').replace(/shooting brake/gi,'Shooting Brake').replace(/\bCoupe\b/g,'Coupé');
+    return label.replace(/^(CLA|CLS|CLK|CLC|CL|GLA|GLB|GLC|GLE|GLS|GLK|GL|SL|SLK|SLC|SLR)-Klasse\b/i,'$1');
+  }
   if (make === 'BMW') return name.replace(/^(\d) Series\b/,'$1er');
   return name;
+}
+function sourceModelsFor(make,model,names) {
+  const requested=words(model);
+  if(!requested)return [];
+  const exact=names.filter(name=>words(displayModel(make,name))===requested);
+  if(exact.length)return exact;
+  const body=/^(?:(?:3|4|5) doors?|hatchback|sedan|saloon|coupe|cabriolet|convertible|wagon|estate|touring|kombi|combi|variant|turnier|shooting brake)$/;
+  return names.filter(name=>{
+    const label=words(displayModel(make,name));
+    return label.startsWith(requested+" ")&&body.test(label.slice(requested.length+1));
+  });
 }
 export function knownSeries(make, model) {
   const rows = localSeries[make]?.[model];
@@ -103,6 +125,7 @@ const bmwPhases = {
   E53: ['X5',2000,2003], E70: ['X5',2007,2010], F15: ['X5',2014], G05: ['X5',2018,2023]
 };
 const mercedesPhases = {
+  C117:[2013,2016], X117:[2015], C118:[2019,2023], X118:[2019,2023],
   W116:[1972], W126:[1979], W140:[1991,1994], V140:[1991,1994], W220:[1998,2002], W221:[2005,2009], V221:[2005,2009],
   W222:[2013,2017], W223:[2020,2026], W124:[1993], W210:[1995,1999], W211:[2002,2006],
   W212:[2009,2013], W213:[2016,2020], W214:[2023], W202:[1993,1997], W203:[2000,2004],
@@ -129,16 +152,11 @@ function loadEngineRows(make, model) {
   }
   return engineCache.get(shard).then(index => {
     const brand = Object.keys(index).find(name => words(name) === words(make));
-    const models = Object.entries(index[brand] || {});
-    const requestedModel = words(model);
-    const byName = ([name]) => {
-      // The open source puts European Focus phases under the US model name.
-      if (make === "Ford" && model === "Focus" && name === "Focus US") return true;
-      const display = make === 'Mercedes-Benz' && /^(SL|SLK)$/.test(model)
-        ? displayModel(make,name).replace(/-Klasse$/i,'') : displayModel(make,name);
-      return words(display) === requestedModel;
-    };
-    return models.filter(byName).flatMap(([,rows]) => rows);
+    const models=index[brand]||{};
+    const names=sourceModelsFor(make,model,Object.keys(models));
+    // The open source puts European Focus phases under the US model name.
+    if(make==="Ford"&&model==="Focus"&&models["Focus US"])names.push("Focus US");
+    return names.flatMap(name=>models[name]);
   });
 }
 
@@ -152,9 +170,8 @@ function enginePhaseMatches(make, model, code, name, start) {
     return years.includes(start) && label.startsWith(words(prefix)+' ');
   }
   if (make === 'Mercedes-Benz' && Object.hasOwn(mercedesPhases,code)) {
-    const stem = /^(SL|SLK)$/.test(model) ? model+'-Klasse' : model;
-    const plainName = displayModel(make,name).replace(/ and predecessors(?= \()/i,'').replace(/ \(\d{4}\)$/,'');
-    return words(stem) === words(plainName) && mercedesPhases[code].includes(start);
+    const plainName = displayModel(make,name).replace(/ \(\d{4}\)$/,'');
+    return words(model) === words(plainName) && mercedesPhases[code].includes(start);
   }
   return make === 'Volkswagen' && model === 'Golf' && Object.hasOwn(golfPhases,code) &&
     /^golf [35] doors \d{4}$/.test(label) && golfPhases[code].includes(start);
@@ -163,8 +180,20 @@ function enginePhaseMatches(make, model, code, name, start) {
 export async function seriesEngines(make, model, code, year) {
   year=Number(year);
   if (!make || !model || !code || !Number.isInteger(year) || year<1885) return [];
+  model=displayModel(make,model);
+  if(make==="Mercedes-Benz"&&Object.hasOwn(claSeries,model))code=savedClaSeries(make,model,displayModel(make,code));
   const known=knownSeries(make,model).find(row=>row.name===code);
   if(known&&(year<known.start||known.end&&year>known.end))return [];
+  if (make==="Mercedes-Benz" && Object.hasOwn(claSeries,model)) {
+    if (!known) return [];
+    const current=newClaEngines(code,year);
+    if(current) return current;
+    const source=await loadEngineRows(make,model).catch(()=>[]);
+    const lookupYear=code==="C117"&&year===2019?2018:year;
+    const variants=source.filter(([name,start,end])=>lookupYear>=start&&(!end||lookupYear<=end)&&
+      enginePhaseMatches(make,model,code,name,start)).flatMap(([, , , engines])=>engines);
+    return historicalClaEngines(code,year,variants);
+  }
   // Capture the model-specific source before awaiting, so a later selection cannot supply its engines.
   const fallback=seriesVehicle.make===make&&seriesVehicle.model===model
     ? seriesRows.find(row=>row.name===code&&row.start&&year>=row.start&&(!row.end||year<=row.end)) : undefined;
@@ -244,6 +273,13 @@ export async function seriesEngines(make, model, code, year) {
   return [...distinct.values()].sort((a,b)=>a.localeCompare(b,'de',{numeric:true}));
 }
 
+export async function modelYearEngines(make,model,year) {
+  const rows=seriesVehicle.make===make&&seriesVehicle.model===model ? seriesRows : knownSeries(make,model);
+  const possible=rows.filter(({start,end})=>!start||year>=start&&(!end||year<=end));
+  const entries=await Promise.all(possible.map(({name})=>seriesEngines(make,model,name,year)));
+  return [...new Set(entries.flat())].sort((a,b)=>a.localeCompare(b,"de",{numeric:true}));
+}
+
 export function listedCatalogueEngines(make,model,code,year,rows) {
   // The first production Focus RS left the factory in January 2016.
   return rows.filter(row=>!(make==='Ford'&&model==='Focus'&&code==='Focus III'&&Number(year)<2016&&
@@ -283,8 +319,8 @@ function vehicleOptionValue(value,label) {
 }
 function paintSeries(preferred, pending) {
   const select = $('series');
-  const make = $('make').value;
-  const model = $('model').value;
+  const make = selectedVehicleField('make');
+  const model = selectedVehicleField('model');
   const options = [vehicleOptionValue('',()=>!model ? ui('Zuerst Modell wählen','Select model first') :
     pending ? ui('Baureihen werden geladen…','Loading generations…') : ui('Baureihe wählen','Select generation'))];
   for (const row of seriesRows) {
@@ -294,7 +330,9 @@ function paintSeries(preferred, pending) {
     const chassisLabel = make === 'Volkswagen' && model === 'Polo' ?
       ({'Polo IV':'Polo IV · 9N','Polo V':'Polo V · 6R/6C','Polo VI':'Polo VI · AW'}[chassis] || chassis) : chassis;
     const code = chassisLabel && chassisLabel !== row.name ? ' · '+chassisLabel : '';
+    const claBody=claBodyLabel(make,model,row.name);
     options.push(vehicleOptionValue(row.name,()=>vehicleOptionLabel(row.name+code)+(
+      claBody?' · '+ui(...claBody):
       /^(W140|W221)$/.test(row.name)?ui(" · Limousine"," · Sedan"):
       /^(V140|V221)$/.test(row.name)?ui(" · Langversion"," · Long wheelbase"):"")+range));
   }
@@ -316,7 +354,9 @@ export function updateSeriesYears(preferredYear) {
   $('year').value = preferredYear || '';
 }
 export async function loadSeries(preferred = '', preferredYear = '') {
-  const make = $('make').value, model = $('model').value;
+  const make = selectedVehicleField('make'), model = selectedVehicleField('model');
+  if(preferred && preferred!=='__unknown' && make==="Mercedes-Benz" && Object.hasOwn(claSeries,model))
+    preferred=savedClaSeries(make,model,displayModel(make,preferred));
   const request = ++seriesRequest;
   seriesVehicle={make,model};
   const local = knownSeries(make, model);
@@ -326,7 +366,7 @@ export async function loadSeries(preferred = '', preferredYear = '') {
   // Existing selections with curated ranges retain those ranges.
   seriesRows = local.length ? local : supplemental;
   $('customSeries').value = '';
-  const lookup = !!model && !local.length && !!sourceIndex[make];
+  const lookup = !local.length && sourceModelsFor(make,model,sourceIndex[make]?.models||[]).length>0;
   paintSeries(preferred, lookup);
   updateSeriesYears(preferredYear);
   if (!lookup) return;
@@ -338,7 +378,8 @@ export async function loadSeries(preferred = '', preferredYear = '') {
       const makes = await loadBrandSeries(make);
       if (request !== seriesRequest) return;
       const brand = makes.find(item => item.name.toLowerCase() === make.toLowerCase());
-      const models = (brand?.models || []).filter(item => displayModel(make,item.name).toLowerCase() === model.toLowerCase());
+      const byName=new Map((brand?.models||[]).map(item=>[item.name,item]));
+      const models=sourceModelsFor(make,model,[...byName.keys()]).map(name=>byName.get(name));
       rows = models.flatMap(item => item.generations || []).filter(row => row.name).map(row => ({
         name:row.name, start:row.yearStart, end:row.yearEnd,
         engines:(row.engines || []).map(engine => engine.label).filter(Boolean)

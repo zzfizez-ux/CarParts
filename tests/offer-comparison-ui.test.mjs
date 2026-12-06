@@ -58,7 +58,7 @@ test("two or three chosen offers show their exact totals and fitment side by sid
  const table=container.querySelector(".comparison-table");
  assert.match(table.textContent,/17,80/);
  assert.match(table.textContent,/Versand noch offen/);
- assert.match(table.textContent,/Passform beim Händler abgleichen/);
+ assert.match(table.textContent,/Passform nicht bestätigt/);
  byName("Dritter Filter").onclick();
  assert.equal(byName("Vierter Filter").disabled,true);
  container.querySelector(".comparison-card img").dispatchEvent(new document.defaultView.Event("error"));
@@ -81,5 +81,27 @@ test("merchant-only offers explain how to verify the selected car and do not cla
  assert.match(guide.textContent,/Bremssystem/);
  assert.match(guide.textContent,/FIN/);
  assert.match(card.querySelector(".comparison-buy").textContent,/Fahrzeugliste/);
- assert.doesNotMatch(card.textContent,/bestätigt/);
+ assert.equal(card.querySelector(".fitment-status").dataset.fitmentState,"check");
+ assert.match(card.querySelector(".fitment-status").textContent,/Passform nicht bestätigt/);
+});
+
+test("conflicting offers are flagged, and shoppers can filter to confirmed fitment",()=>{
+ const container=setup();
+ const confirmed={...product,fitment_status:"reference_match"};
+ const wrong={...product,url:"https://levoil.de/other",fitment_status:"conflict",fitment_conflicts:["series","axle"]};
+ const options={now,fitmentContext:{vehicle:{make:"Mercedes-Benz",model:"CLA",series:"C118",year:2021,engine:"CLA 200"}}};
+ renderOfferComparison(container,{products:[confirmed,wrong]},options);
+ const conflict=container.querySelector('[data-fitment-state="conflict"]');
+ assert.match(conflict.textContent,/Passt nicht zu deiner Auswahl/);
+ assert.match(conflict.textContent,/Baureihe, Achse/);
+ assert.equal(conflict.closest("article").querySelector(".comparison-buy"),null);
+ const select=container.querySelector('[aria-label="Nach Passform filtern"]');
+ Object.defineProperty(select,"value",{value:"confirmed",configurable:true});
+ select.onchange();
+ assert.equal(container.querySelectorAll(".comparison-card").length,1);
+ assert.ok(container.querySelector('[data-fitment-state="confirmed"]'));
+ options.fitmentContext.vehicle.series="";
+ renderOfferComparison(container,{products:[confirmed]},options);
+ assert.equal(container.querySelector('[data-fitment-state="confirmed"]'),null);
+ assert.match(container.querySelector(".fitment-status").textContent,/Baureihe/);
 });

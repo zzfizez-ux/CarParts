@@ -52,6 +52,7 @@ function modelKey(s){
  if(bmw)return bmw[1]+"SERIES";
  const mer=v.match(/^([ABCESG])(?:KLASSE|CLASS)$/);
  if(mer)return mer[1]+"CLASS";
+ if(/^(?:CLA|CLS|GLC|GLE|GLS)(?:KLASSE|CLASS)$/.test(v))return v.replace(/(?:KLASSE|CLASS)$/,"");
  if(/^MODEL[3SXY]$/.test(v))return v;
  return v;
 }
@@ -59,6 +60,7 @@ function matchesModel(selected,decoded){
  const a=modelKey(selected),b=modelKey(decoded);
  if(!a||!b)return null;
  if(a===b)return true;
+ if((a==="CLA"&&/^CLA(?:\d|SHOOTINGBRAKE)/.test(b))||(b==="CLA"&&/^CLA(?:\d|SHOOTINGBRAKE)/.test(a)))return null;
  // Trims such as Golf GTI, Civic Hatchback etc. are related but not an exact variant match.
  if(a.length>=4&&b.length>=4&&(a.startsWith(b)||b.startsWith(a)))return null;
  return false;

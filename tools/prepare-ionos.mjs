@@ -22,7 +22,7 @@ if (existsSync(target) && readdirSync(target).length) {
 const assets = [
   "index.html", "ui-language.js", "styles.css", "workspace.css", "garage-parts.js", "account.css", "account.js", "app.js", "catalog-config.js", "offer.html", "partner.html", "partner.js", "partner.css", "offer.css", "offer.js", "showroom.css", "showroom.js",
   "open-oilfilters.js", "open-oilfilters-data.js", "popular-models.js", "series-index.js",
-  "smart-search-ui.js", "offer-comparison.js", "offer-comparison-ui.js", "fitment-guide.js", "supabase-catalog.js", "vehicle-series.js", "vin-check.js", "search-guide-ui.js",
+  "smart-search-ui.js", "offer-comparison.js", "offer-comparison-ui.js", "fitment-guide.js", "supabase-catalog.js", "vehicle-series.js", "cla-vehicle-data.js", "vin-check.js", "search-guide-ui.js",
   "supabase/functions/live-web-search/part-search.mjs",
   "supabase/functions/live-web-search/product-kind.mjs",
   "supabase/functions/live-web-search/product-link.mjs",

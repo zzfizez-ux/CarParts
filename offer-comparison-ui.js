@@ -1,6 +1,6 @@
 import {ui,partLabel,numberLocale} from "./ui-language.js?v=68";
 import {buildComparison,comparisonRecommendations,sortComparison,cheaperIdentical,pricedOffer} from "./offer-comparison.js?v=69";
-import {confirmedFitment,createFitmentGuide,fitmentLabel} from "./fitment-guide.js?v=69";
+import {confirmedFitment,createFitmentGuide,createFitmentStatus,fitmentLabel,fitmentState,withVehicleFitment} from "./fitment-guide.js?v=70";
 import {offerOpeningLink} from "./supabase/functions/live-web-search/product-link.mjs?v=51";
 
 const formats=Object.fromEntries(["de-DE","en-GB"].map(locale=>[locale,{
@@ -40,7 +40,9 @@ function fitmentNote(text){
 }
 const destination=row=>row.offerLinkType==="lookup"?offerOpeningLink(row.name,row.merchant)||row.url:row.url;
 const priceDate=value=>Number.isFinite(Date.parse(value))?formats[numberLocale()].date.format(new Date(value)):"";
-const offerLink=row=>link(row.offerLinkType==="lookup"?ui("Händlerlink suchen ↗","Find seller link ↗"):
+const offerLink=row=>fitmentState(row)==="conflict"
+ ? link(ui("Händlerangaben ansehen ↗","View retailer details ↗"),destination(row),"comparison-table-link")
+ : link(row.offerLinkType==="lookup"?ui("Händlerlink suchen ↗","Find seller link ↗"):
  confirmedFitment(row)?ui("Angebot beim Händler öffnen ↗","Open retailer offer ↗"):
   ui("Fahrzeugliste beim Händler prüfen ↗","Check the retailer’s vehicle list ↗"),destination(row),"comparison-buy");
 
@@ -79,7 +81,7 @@ function card(row,offers,recommendations,onPhotoError,saveControl,compareButton,
  if(recommendations.featured?.url===row.url)badges.append(el("span","comparison-badge comparison-recommended-badge",ui("Empfohlen","Recommended")));
  if(recommendations.price?.url===row.url)badges.append(el("span","comparison-badge",ui("Preis-Tipp","Price pick")));
  if(badges.childElementCount)body.append(badges);
- body.append(el("p","comparison-merchant",row.merchant),el("h3","",partLabel(row.name)),el("p","comparison-fitment",fitmentLabel(row)));
+ body.append(el("p","comparison-merchant",row.merchant),el("h3","",partLabel(row.name)),createFitmentStatus(row));
  if(row.manufacturer||row.sku)body.append(el("p","comparison-detail",[row.manufacturer,row.sku&&ui("Art.-Nr. ","Part no. ")+row.sku].filter(Boolean).join(" · ")));
  body.append(createFitmentGuide(row,fitmentContext));
  const price=el("div","comparison-price");
@@ -172,8 +174,7 @@ function comparisonTable(rows){
  label.setAttribute("scope","row");actions.append(label);
  for(const row of rows){
   const cell=el("td");
-  cell.append(link(row.offerLinkType==="lookup"?ui("Händlerlink suchen ↗","Find seller link ↗"):
-   ui("Händler ↗","Retailer ↗"),destination(row),"comparison-table-link"));
+  cell.append(offerLink(row));
   actions.append(cell);
  }
  body.append(actions);
@@ -192,7 +193,7 @@ function sourceList(rows,hasOffers,saveControl,fitmentContext){
   item.append(link(partLabel(row.name)+" · "+row.merchant,destination(row)),
    el("span","",row.sourceKind==="manufacturer_catalogue"?ui("Herstellerkatalog · Teilenummer abgleichen","Manufacturer catalogue · check the part number"):
     row.kind==="source"?ui("Händler- oder Recherchequelle","Retailer or research source"):ui("Kein konkreter EUR-Preis verfügbar","No verified EUR price")));
-  if(row.kind==="product")item.append(createFitmentGuide(row,fitmentContext));
+  if(row.kind==="product")item.append(createFitmentStatus(row),createFitmentGuide(row,fitmentContext));
   const save=row.kind==="product"?saveControl?.(row,destination(row)):null;
   if(save)item.append(save);
   list.append(item);
@@ -202,13 +203,13 @@ function sourceList(rows,hasOffers,saveControl,fitmentContext){
 }
 
 export function renderOfferComparison(container,data={},options={}){
- const rows=buildComparison(data);
+ const rows=buildComparison(data).map(row=>withVehicleFitment(row,options.fitmentContext?.vehicle));
  container.replaceChildren();container.hidden=!rows.length;
  container.refreshLanguage=null;
  if(!rows.length)return {rows,offers:[]};
  const now=options.now??Date.now(),failed=new Set(),selected=new Set();
  const state={rows,offers:rows.filter(pricedOffer)};
- let mode="recommended",merchant="",manufacturer="",showSelection=false;
+ let mode="recommended",merchant="",manufacturer="",onlyConfirmed=false,showSelection=false;
  const tray=el("section","comparison-selection");
  const toolbar=el("div","comparison-selection-toolbar");
  const selectionCount=el("strong","comparison-selection-count");
@@ -298,6 +299,7 @@ export function renderOfferComparison(container,data={},options={}){
   };
   const merchants=[...new Set(offers.map(row=>row.merchant))].sort();
   const manufacturers=[...new Set(offers.map(row=>row.manufacturer).filter(Boolean))].sort();
+  const confirmed=offers.filter(confirmedFitment).length;
   if(offers.length){
    selectControl("sort",ui("Angebote sortieren","Sort offers"),ui("Sortieren nach","Sort by"),[
     ["recommended",ui("Empfehlung & Fahrzeugabgleich","Recommendation and fitment")],["price",ui("Artikelpreis aufsteigend","Item price, low to high")],
@@ -305,11 +307,16 @@ export function renderOfferComparison(container,data={},options={}){
    ],mode,value=>mode=value);
    if(merchants.length>1)selectControl("merchant",ui("Händler filtern","Filter seller"),ui("Händler","Retailer"),[["",ui("Alle Händler","All retailers")],...merchants.map(name=>[name,name])],merchant,value=>merchant=value);
    if(manufacturers.length>1)selectControl("manufacturer",ui("Hersteller filtern","Filter manufacturer"),ui("Hersteller","Manufacturer"),[["",ui("Alle Hersteller","All manufacturers")],...manufacturers.map(name=>[name,name])],manufacturer,value=>manufacturer=value);
+   if(confirmed && confirmed<offers.length)selectControl("fitment",ui("Nach Passform filtern","Filter by fitment"),ui("Passform","Fitment"),[
+    ["all",ui("Alle Angebote","All offers")],["confirmed",ui("Nur bestätigte Passform","Confirmed fitment only")]
+   ],onlyConfirmed?"confirmed":"all",value=>onlyConfirmed=value==="confirmed");
    container.append(controls);
   }
-  const visible=sortComparison(offers,mode,now).filter(row=>(!merchant||row.merchant===merchant)&&(!manufacturer||row.manufacturer===manufacturer));
+  const visible=sortComparison(offers,mode,now).filter(row=>(!onlyConfirmed||confirmedFitment(row))&&
+   (!merchant||row.merchant===merchant)&&(!manufacturer||row.manufacturer===manufacturer));
   if(offers.length){
-   const count=el("p","comparison-count",visible.length+ui(" von "," of ")+offers.length+ui(" Angeboten"," offers"));
+   const count=el("p","comparison-count",visible.length+ui(" von "," of ")+offers.length+ui(" Angeboten"," offers")+
+    ui(" · Passform bestätigt bei "," · Fitment confirmed for ")+visible.filter(confirmedFitment).length);
    count.setAttribute("role","status");
    container.append(count);
   }
@@ -331,7 +338,7 @@ export function renderOfferComparison(container,data={},options={}){
    if(offers.length){
     const reset=el("button","outline-btn",ui("Filter zurücksetzen","Reset filters"));reset.type="button";
     reset.onclick=()=>{
-     merchant="";manufacturer="";paint();
+     merchant="";manufacturer="";onlyConfirmed=false;paint();
      container.querySelector(".comparison-controls select")?.focus();
     };
     empty.append(reset);

@@ -9,7 +9,8 @@ function setup(){
  const values={make:"Volkswagen",model:"Golf",series:"Golf VII",year:"2015",engine:"CRBC",variant:""};
  const elements=new Map(Object.entries(values).map(([id,value])=>[id,{value}]));
  const $=id=>{if(!elements.has(id))elements.set(id,{replaceChildren(){},value:"",dataset:{},setAttribute(){},removeAttribute(){}});return elements.get(id);};
- const context={$,ui,uiText,vehicleOptionLabel,hasSeriesSelection:()=>Boolean($("series").value),state:{vehicle:null},vinResult:{status:"idle",vin:""},hasSeries:true,selectedSeries:()=>$("series").value,
+ const selectedVehicleField=id=>$(id).value==="__other"?$(id+"Custom").value.trim():$(id).value;
+ const context={$,ui,uiText,engineOptionLabel:vehicleOptionLabel,selectedVehicleField,hasSeriesSelection:()=>Boolean($("series").value),state:{vehicle:null},vinResult:{status:"idle",vin:""},hasSeries:true,selectedSeries:()=>$("series").value,
   chosenEngine:()=>$("engine").value,vehicleLabel:()=>"Golf VII",catalogRequest:0,searchDetails:{},guideIdentity:"",skipPreflight:false,
   updatePartsCoverage(){},updateRegistryEvidence(){},refreshVinComparison(){},renderCount:0};
  context.renderResults=()=>context.renderCount++;
@@ -26,4 +27,14 @@ test("VIN status and actual vehicle changes still invalidate old search results"
  const c=setup();c.vehicleChanged();const request=c.catalogRequest;
  c.vinResult.status="mismatch";c.vinResult.vin="test-memory-value";c.vehicleChanged();assert.equal(c.catalogRequest,request+1);assert.equal(c.$("saveGarageBtn").disabled,true);
  c.$("year").value="2016";c.vehicleChanged();assert.equal(c.catalogRequest,request+2);assert.equal(c.state.vehicle.year,"2016");
+});
+test("manual brand and model names are sent as the selected vehicle, without the option marker",()=>{
+ const c=setup();
+ c.$("make").value="__other";c.$("makeCustom").value=" Glas ";
+ c.$("model").value="__other";c.$("modelCustom").value="1700 GT";
+ c.$("series").value="GT";
+ c.vehicleChanged();
+ assert.equal(c.state.vehicle.make,"Glas");
+ assert.equal(c.state.vehicle.model,"1700 GT");
+ assert.equal(c.state.vehicle.series,"GT");
 });

@@ -8,7 +8,7 @@ test("the engine index follows model, body series, facelift and production windo
  globalThis.fetch=async path=>new Response(await readFile(new URL("../"+path,import.meta.url)));
  try {
   await import("../series-index.js");
-  const {listedCatalogueEngines,seriesEngines}=await import("../vehicle-series.js");
+  const {displayModel,knownSeries,listedCatalogueEngines,modelYearEngines,seriesEngines}=await import("../vehicle-series.js");
   const early=await seriesEngines("BMW","3er","E92",2008);
   const late=await seriesEngines("BMW","3er","E92",2011);
   assert.ok(early.some(label=>label.startsWith("335i")));
@@ -30,6 +30,24 @@ test("the engine index follows model, body series, facelift and production windo
   assert.ok((await seriesEngines("Mercedes-Benz","S-Klasse","V221",2005)).every(label=>/^S (350|500)\b/.test(label)));
   assert.deepEqual(await seriesEngines("Mercedes-Benz","S-Klasse","V140",1992),["300 SEL","400 SEL","500 SEL","600 SEL"]);
   assert.ok(!mercedes.some(label=>/^S 560\b/.test(label)));
+  assert.equal(displayModel("Mercedes-Benz","MERCEDES BENZ CLA Klasse"),"CLA");
+  assert.equal(displayModel("Mercedes-Benz","MERCEDES-BENZ CLA-Class"),"CLA");
+  assert.equal(displayModel("Mercedes-Benz","MERCEDES BENZ GLC Class"),"GLC");
+  assert.deepEqual(knownSeries("Mercedes-Benz","CLA").map(row=>row.name),["C117","C118","C174","C178"]);
+  assert.deepEqual(knownSeries("Mercedes-Benz","CLA Shooting Brake").map(row=>row.name),["X117","X118","X174","X178"]);
+  const cla=await seriesEngines("Mercedes-Benz","CLA","C117",2017);
+  assert.ok(cla.includes("CLA 180 7AT FWD (122 HP)"));
+  assert.ok(cla.some(label=>label.startsWith("CLA 220 d")));
+  assert.ok(cla.every(label=>!/Elektro|Mildhybrid/.test(label)));
+  assert.ok((await seriesEngines("Mercedes-Benz","CLA","C117",2019)).includes("CLA 180 7AT FWD (122 HP)"));
+  assert.deepEqual(await seriesEngines("Mercedes-Benz","CLA","C117",2024),[]);
+  assert.deepEqual(await seriesEngines("Mercedes-Benz","CLA Shooting Brake","C118",2021),[]);
+  assert.ok((await seriesEngines("Mercedes-Benz","CLA Shooting Brake","X118",2021)).some(label=>label.startsWith("CLA 200")));
+  assert.ok((await modelYearEngines("Mercedes-Benz","CLA",2024)).some(label=>label.startsWith("CLA 180")&&label.includes("MHEV")));
+  assert.ok((await seriesEngines("Mercedes-Benz","CLA Klasse","MERCEDES BENZ CLA Klasse (2019)",2021)).some(label=>label.startsWith("CLA 180")));
+  assert.ok((await seriesEngines("Mercedes-Benz","CLA","C174",2026)).every(label=>label.endsWith("Elektro")));
+  assert.ok((await seriesEngines("Mercedes-Benz","CLA","C178",2026)).some(label=>label.startsWith("CLA 200 4MATIC")));
+  assert.deepEqual(await seriesEngines("Mercedes-Benz","CLA Shooting Brake","X178",2025),[]);
   const golf=await seriesEngines("Volkswagen","Golf","Golf VII",2012);
   assert.ok(golf.includes("1.4 TSI ACT 140 PS"));
   assert.ok(golf.every(label=>!/\b150 PS\b/.test(label)||label.startsWith("2.0 TDI")));
