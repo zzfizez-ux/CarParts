@@ -324,17 +324,16 @@ Deno.serve(async (request:Request)=>{
       make:normalize(p.make),model:normalize(p.model),series:normalize(p.series||""),
       year:p.year,engine:normalize(p.engine||""),variant:normalize(p.variant||"")
     },details);
-    let term;
-    try {term=searchTerm(normalize(p.part),details);}catch(error){return json({error:(error as Error).message},422);}
-    const understanding=understandPartQuery(term,{literal:p.literal===true});
+    const understanding=understandPartQuery(normalize(p.part),{literal:p.literal===true});
     if(understanding.status==="ambiguous")return json({status:"needs_clarification",understanding,products:[],results:[],references:[],provider:"none"});
-    term=understanding.query;
     const category=p.literal ? "" : understanding.category || (understanding.status==="identifier"?normalize(p.category||""):"");
-    const plan=searchPlan(vehicle,term,category,details,[],[],{preflight:true});
+    const plan=searchPlan(vehicle,understanding.query,category,details,[],[],{preflight:true});
+    if (plan.status==="conflict") return json({error:plan.message,search_plan:plan,understanding,products:[],results:[],references:[]},422);
     if (plan.status==="unsupported") return json({status:"empty",search_plan:plan,understanding,products:[],results:[],references:[],provider:"none"});
     if (plan.requires_catalogue_match && plan.status==="needs_details") {
       return json({status:"needs_fitment_details",search_plan:plan,understanding,products:[],results:[],references:[],provider:"none"});
     }
+    const term=searchTerm(understanding.query,details);
     const version=plan.requires_catalogue_match?"bmw-camshaft-v3":specialistSources(vehicle,term,category).length?"market-specialist-v4":"market-search-v14";
     const key = await hashKey([version,Boolean(Deno.env.get("SERPER_API_KEY")),vehicle,term,category,details,p.literal===true]);
     return json({...await research(vehicle,term,category,key,details),understanding});

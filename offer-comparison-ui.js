@@ -1,4 +1,4 @@
-import {ui,partLabel,numberLocale} from "./ui-language.js";
+import {ui,partLabel,numberLocale} from "./ui-language.js?v=67";
 import {buildComparison,comparisonRecommendations,sortComparison,cheaperIdentical,pricedOffer} from "./offer-comparison.js?v=59";
 import {offerOpeningLink} from "./supabase/functions/live-web-search/product-link.mjs?v=51";
 
@@ -8,7 +8,7 @@ const formats=Object.fromEntries(["de-DE","en-GB"].map(locale=>[locale,{
 }]));
 const euros={format:value=>formats[numberLocale()].euros.format(value)};
 const conditions=()=>({new:ui("Neuware laut Anbieter","New, according to seller"),used:ui("Gebraucht laut Anbieter","Used, according to seller"),refurbished:ui("Überholt laut Anbieter","Refurbished, according to seller"),damaged:ui("Beschädigt laut Anbieter","Damaged, according to seller"),unknown:ui("Zustand beim Händler prüfen","Check condition with seller")});
-const unresolvedNames=()=>({axle:ui("Achse","Axle"),side:ui("Einbauseite","Installation side"),source:ui("Herstellerquelle","Manufacturer source"),equipment_code:ui("Ausstattungscode","Equipment code")});
+const unresolvedNames=()=>({axle:ui("Achse","Axle"),side:ui("Einbauseite","Installation side"),source:ui("Herstellerquelle","Manufacturer source"),equipment_code:ui("Ausstattungscode","Equipment code"),engine:ui("Motor","Engine"),engine_code:ui("Motorcode","Engine code"),camshaft_position:ui("Einlass oder Auslass","Intake or exhaust"),series:ui("Baureihe","Generation"),year:ui("Baujahr","Model year"),transmission:ui("Getriebe","Transmission")});
 const fitmentLabels=()=>({
  catalogue_match:ui("Passform laut BMW-Teilekatalog bestätigt","Fitment confirmed by the BMW parts catalogue"),
  reference_match:ui("Teilenummer & Herstelleranwendung abgeglichen","Part number and manufacturer application checked"),
@@ -17,11 +17,35 @@ const fitmentLabels=()=>({
 });
 const fitment=row=>row.generalCandidate?ui("Allgemeiner Produkttreffer · Passform offen","General result · fitment unconfirmed"):
  fitmentLabels()[row.fitment]||ui("Angebot gefunden · Passform noch prüfen","Offer found · check fitment");
-const shipping=row=>row.shipping===null?row.deliveryNote||ui("Beim Händler prüfen","Check with seller"):euros.format(row.shipping);
+const shipping=row=>row.shipping===null?ui("Beim Händler prüfen","Check with retailer"):euros.format(row.shipping);
 const total=row=>row.total===null?ui("Versand noch offen","Shipping unknown"):euros.format(row.total);
-const quantity=row=>row.quantity?row.quantity+ui(" Stück pro Angebot"," units per offer"):ui("Stück / Satz beim Händler prüfen","Check pack size with seller");
-const rating=row=>row.rating?`${row.rating.value.toLocaleString(numberLocale())} / ${row.rating.best} · ${row.rating.count} ${ui("Produktbewertungen","product reviews")}`:ui("Noch keine Produktbewertungen","No product reviews yet");
+const quantity=row=>row.quantity?row.quantity+ui(" Stück pro Angebot",row.quantity===1?" unit per offer":" units per offer"):ui("Stück / Satz beim Händler prüfen","Check pack size with seller");
+const rating=row=>row.rating?`${row.rating.value.toLocaleString(numberLocale())} / ${row.rating.best} · ${row.rating.count} ${ui(row.rating.count===1?"Produktbewertung":"Produktbewertungen",row.rating.count===1?"product review":"product reviews")}`:ui("Noch keine Produktbewertungen","No product reviews yet");
 const condition=row=>conditions()[row.itemCondition]||conditions().unknown;
+function availability(value){
+ const key=value.toLowerCase().replace(/[^a-z]/g,"");
+ return ({
+  instock:ui("Auf Lager","In stock"),outofstock:ui("Nicht auf Lager","Out of stock"),
+  limitedavailability:ui("Begrenzt verfügbar","Limited availability"),preorder:ui("Vorbestellbar","Available for pre-order"),
+  preorderonly:ui("Vorbestellbar","Available for pre-order"),backorder:ui("Nachbestellt","On backorder"),
+  soldout:ui("Ausverkauft","Sold out"),discontinued:ui("Ausgelaufen","Discontinued"),
+  onlineonly:ui("Nur online verfügbar","Available online only"),instoreonly:ui("Nur im Geschäft verfügbar","Available in store only"),
+  auflager:ui("Auf Lager","In stock"),nichtlieferbar:ui("Nicht lieferbar","Unavailable"),ausverkauft:ui("Ausverkauft","Sold out"),
+ })[key]||ui("Beim Händler prüfen","Check with retailer");
+}
+function priceSource(value){
+ return value==="Händler-Produktseite"||value==="Retailer product page"?ui("Händler-Produktseite","Retailer product page"):value;
+}
+function fitmentNote(text){
+ return ({
+  "Händlerangebot gefunden. Motor, Getriebe, Baujahr und genaue Ausführung mit dem Anbieter abgleichen.":
+   ui(text,"Check the engine, transmission, model year and exact version with the retailer."),
+  "Batterietyp, Spannung, Ah, Maße und Polanordnung mit der Fahrzeugvorgabe abgleichen.":
+   ui(text,"Check the battery type, voltage, capacity, dimensions and terminal layout against the vehicle specification."),
+  "Fahrzeugzuordnung beim Verkäufer prüfen; keine bestätigte Passform.":
+   ui("Fahrzeugzuordnung beim Verkäufer prüfen.","Check vehicle fitment with the retailer.")
+ })[text]||ui("Originalangabe der Quelle","Original source details")+" · "+text;
+}
 const destination=row=>row.offerLinkType==="lookup"?offerOpeningLink(row.name,row.merchant)||row.url:row.url;
 const priceDate=value=>Number.isFinite(Date.parse(value))?formats[numberLocale()].date.format(new Date(value)):"";
 const offerLink=row=>link(row.offerLinkType==="lookup"?ui("Händlerlink suchen ↗","Find seller link ↗"):ui("Beim Händler bestellen ↗","Open retailer product page ↗"),destination(row),"comparison-buy");
@@ -65,26 +89,27 @@ function card(row,offers,recommendations,onPhotoError,saveControl,compareButton,
  if(row.unresolved.length)body.append(el("p","comparison-open",ui("Offen · ","Still needed · ")+row.unresolved.map(item=>unresolvedNames()[item]||item).join(", ")));
  if(row.manufacturer||row.sku)body.append(el("p","comparison-detail",[row.manufacturer,row.sku&&ui("Art.-Nr. ","Part no. ")+row.sku].filter(Boolean).join(" · ")));
  const price=el("div","comparison-price");
- price.append(el("strong","",euros.format(row.price)),el("span","",row.priceSource?ui("Artikelpreis · ","Item price · ")+row.priceSource:ui("Artikelpreis laut Händler","Retailer item price")));
+ price.append(el("strong","",euros.format(row.price)),el("span","",row.priceSource?ui("Artikelpreis · ","Item price · ")+priceSource(row.priceSource):ui("Artikelpreis laut Händler","Retailer item price")));
  if(row.total!==null)price.append(el("span","comparison-delivered",euros.format(row.total)+ui(" inkl. ausgewiesenem Versand (DE)"," including listed German delivery")));
  body.append(price);
 
  const facts=el("dl","comparison-facts");
  for(const [label,value] of [
   [ui("Versand (DE)","Shipping (DE)"),shipping(row)],[ui("Gesamt","Total"),total(row)],[ui("Lieferumfang","Pack size"),quantity(row)],
-  [ui("Bewertung","Rating"),rating(row)],[ui("Zustand","Condition"),condition(row)],[ui("Verfügbarkeit","Availability"),row.availability.replace(/([a-z])([A-Z])/g,"$1 $2")]
+  [ui("Bewertung","Rating"),rating(row)],[ui("Zustand","Condition"),condition(row)],[ui("Verfügbarkeit","Availability"),availability(row.availability)]
  ]){
   if(value)facts.append(el("dt","",label),el("dd","",value));
  }
  const details=el("details","comparison-conditions comparison-offer-details");
  details.append(el("summary","",ui("Angebotsdetails","Offer details")),facts);
  if(row.rating)details.append(el("p","comparison-detail",ui("Produktbewertungen laut ","Product reviews from ")+(row.ratingSource||ui("Händler","Retailer"))+"."));
- if(partLabel(row.name)!==row.name)details.append(el("p","comparison-detail",ui("Händlerbezeichnung · ","Original retailer title · ")+row.name));
- if(row.description&&row.description!==row.name)details.append(el("p","comparison-description",row.description));
+ if(partLabel(row.name)!==row.name)details.append(el("p","comparison-detail",ui("Originalbezeichnung des Händlers · ","Original retailer title · ")+row.name));
+ if(row.description&&row.description!==row.name)details.append(el("p","comparison-description",ui("Originalbeschreibung des Händlers","Original retailer description")+" · "+row.description));
+ if(row.deliveryNote)details.append(el("p","comparison-detail",ui("Versandhinweis des Händlers","Original retailer shipping note")+" · "+row.deliveryNote));
  body.append(details);
  if(row.condition){
   const application=el("details","comparison-conditions");
-  application.append(el("summary","",ui("Fahrzeuganwendung ansehen","View vehicle application")),el("p","",row.condition));
+  application.append(el("summary","",ui("Fahrzeuganwendung ansehen","View vehicle application")),el("p","",fitmentNote(row.condition)));
   body.append(application);
  }
  const when=priceDate(row.observedAt);
@@ -106,7 +131,7 @@ function card(row,offers,recommendations,onPhotoError,saveControl,compareButton,
 
 function featuredPanel(recommendations,onPhotoError){
  const panel=el("section","comparison-featured");
- panel.setAttribute("aria-label","Qualitätsempfehlung");
+ panel.setAttribute("aria-label",ui("Qualitätsempfehlung","Quality recommendation"));
  const row=recommendations.featured;
  if(!row){
   panel.classList.add("comparison-featured-empty");
@@ -153,7 +178,8 @@ function comparisonTable(rows){
  label.setAttribute("scope","row");actions.append(label);
  for(const row of rows){
   const cell=el("td");
-  cell.append(link(ui("Händler ↗","Retailer ↗"),destination(row),"comparison-table-link"));
+  cell.append(link(row.offerLinkType==="lookup"?ui("Händlerlink suchen ↗","Find seller link ↗"):
+   ui("Händler ↗","Retailer ↗"),destination(row),"comparison-table-link"));
   actions.append(cell);
  }
  body.append(actions);
@@ -243,21 +269,28 @@ export function renderOfferComparison(container,data={},options={}){
   const sources=rows.filter(row=>!pricedOffer(row));
   const recommendations=comparisonRecommendations(offers,now);
   state.recommendations=recommendations;
-  const focused=document.activeElement?.getAttribute("aria-label");
+  const focused=document.activeElement;
+  const focusKey=focused?.dataset.comparisonControl||focused?.dataset.compareOffer;
+  const openDetails=new Set([...container.querySelectorAll("details[open]")].map(detail=>{
+   const url=detail.closest("[data-url]")?.dataset.url||"";
+   return url+"|"+detail.className;
+  }));
+  const closedSources=container.querySelector(".comparison-incomplete")?.open===false;
   container.replaceChildren();
   const onPhotoError=row=>{if(!failed.has(row.url)&&container.contains(tray)){failed.add(row.url);paint();}};
   const heading=el("header","comparison-heading");
   const withPhotos=offers.filter(row=>row.image).length;
   const sellerCount=new Set(offers.map(row=>row.merchant.toLocaleLowerCase("de-DE"))).size;
   heading.append(el("h3","",offers.length?ui("Angebote vergleichen","Compare offers"):ui("Händler und Quellen","Retailers and sources")));
-  if(offers.length)heading.append(el("p","",`${offers.length} ${offers.length===1?ui("Angebot","offer"):ui("Angebote","offers")}${ui(" mit Preis · "," with price · ")}${withPhotos}${ui(" mit Foto · "," with photo · ")}${sellerCount}${ui(" Händler"," retailers")}`));
+  if(offers.length)heading.append(el("p","",`${offers.length} ${offers.length===1?ui("Angebot","offer"):ui("Angebote","offers")}${ui(" mit Preis · "," with price · ")}${withPhotos}${ui(" mit Foto · "," with photo · ")}${sellerCount}${ui(" Händler",sellerCount===1?" retailer":" retailers")}`));
   container.append(heading);
   if(offers.length)container.append(featuredPanel(recommendations,onPhotoError));
 
   const controls=el("div","comparison-controls");
-  const selectControl=(name,labelText,choices,current,onChange)=>{
+  const selectControl=(labelKey,name,labelText,choices,current,onChange)=>{
    const label=el("label","",labelText),select=el("select");
    select.setAttribute("aria-label",name);
+   select.dataset.comparisonControl=labelKey;
    for(const [value,text] of choices){
     const option=el("option","",text);option.value=value;
     if(value===current)option.selected=true;
@@ -269,12 +302,12 @@ export function renderOfferComparison(container,data={},options={}){
   const merchants=[...new Set(offers.map(row=>row.merchant))].sort();
   const manufacturers=[...new Set(offers.map(row=>row.manufacturer).filter(Boolean))].sort();
   if(offers.length){
-   selectControl(ui("Angebote sortieren","Sort offers"),ui("Sortieren nach","Sort by"),[
+   selectControl("sort",ui("Angebote sortieren","Sort offers"),ui("Sortieren nach","Sort by"),[
     ["recommended",ui("Empfehlung & Fahrzeugabgleich","Recommendation and fitment")],["price",ui("Artikelpreis aufsteigend","Item price, low to high")],
     ["total",ui("Gesamtpreis bei bekanntem Versand","Total with known shipping")],["rating",ui("Produktbewertungen","Product reviews")],["value",ui("Preis & Bewertung","Price and rating")]
    ],mode,value=>mode=value);
-   if(merchants.length>1)selectControl(ui("Händler filtern","Filter seller"),ui("Händler","Retailer"),[["",ui("Alle Händler","All retailers")],...merchants.map(name=>[name,name])],merchant,value=>merchant=value);
-   if(manufacturers.length>1)selectControl(ui("Hersteller filtern","Filter manufacturer"),ui("Hersteller","Manufacturer"),[["",ui("Alle Hersteller","All manufacturers")],...manufacturers.map(name=>[name,name])],manufacturer,value=>manufacturer=value);
+   if(merchants.length>1)selectControl("merchant",ui("Händler filtern","Filter seller"),ui("Händler","Retailer"),[["",ui("Alle Händler","All retailers")],...merchants.map(name=>[name,name])],merchant,value=>merchant=value);
+   if(manufacturers.length>1)selectControl("manufacturer",ui("Hersteller filtern","Filter manufacturer"),ui("Hersteller","Manufacturer"),[["",ui("Alle Hersteller","All manufacturers")],...manufacturers.map(name=>[name,name])],manufacturer,value=>manufacturer=value);
    container.append(controls);
   }
   const visible=sortComparison(offers,mode,now).filter(row=>(!merchant||row.merchant===merchant)&&(!manufacturer||row.manufacturer===manufacturer));
@@ -316,7 +349,13 @@ export function renderOfferComparison(container,data={},options={}){
   if(data.provider==="serper")method.append(el("p","",ui("Zusätzliche Angebote kommen über Serper aus Google Shopping. Den Preisstand findest du am jeweiligen Angebot.","Additional offers come from Google Shopping via Serper. Each offer shows when its price was checked.")));
   container.append(method,tray);
   renderSelection();
-  if(focused)[...container.querySelectorAll("[aria-label]")].find(node=>node.getAttribute("aria-label")===focused)?.focus();
+  for(const detail of container.querySelectorAll("details")){
+   const url=detail.closest("[data-url]")?.dataset.url||"";
+   if(openDetails.has(url+"|"+detail.className))detail.open=true;
+   else if(closedSources&&detail.classList.contains("comparison-incomplete"))detail.open=false;
+  }
+  if(focusKey)[...container.querySelectorAll("[data-comparison-control], [data-compare-offer]")]
+   .find(node=>(node.dataset.comparisonControl||node.dataset.compareOffer)===focusKey)?.focus({preventScroll:true});
  };
  container.refreshLanguage=()=>{clear.textContent=ui("Auswahl leeren","Clear selection");paint();};
  paint();

@@ -35,7 +35,7 @@ h1 { margin: 0 0 8px; font-size: clamp(24px, 4vw, 34px); line-height: 1.22; over
 p { line-height: 1.6; overflow-wrap: anywhere; }
 #offerMerchant, .note { color: var(--muted); }
 #offerMerchant { margin-top: 0; font-weight: 700; }
-#offerMerchant:empty { display: none; }
+#offerMerchant:empty, #offerOriginalName:empty { display: none; }
 #offerStatus { margin: 18px 0 0; padding: 13px 15px; border-radius: 9px; background: var(--page); }
 .button {
   display: inline-flex; margin: 14px 0 0; min-height: 44px; align-items: center;

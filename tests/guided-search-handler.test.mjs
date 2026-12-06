@@ -283,3 +283,12 @@ test("Focus III ST rear brake search exposes the exact Brembo and retailer pages
   assert.ok(!body.results.some(row=>row.url.includes("000055540-1")));
  }
 });
+
+test("conflicting English axle selections are resolved before any provider request",async()=>{
+ const calls=stub();
+ const body=await (await handler(request({...vehicle,part:"rear brake discs",category:"",details:{axle:"front"}}))).json();
+ assert.equal(body.search_plan.status,"conflict");
+ assert.equal(body.understanding.query,"Bremsscheiben hinten");
+ assert.deepEqual(body.products,[]);
+ assert.equal(calls.length,0);
+});

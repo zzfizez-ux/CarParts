@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {partNames,understandPartQuery,suggestPartQueries} from "../supabase/functions/live-web-search/part-search.mjs";
+import {partNames,englishPartLabels,understandPartQuery,suggestPartQueries} from "../supabase/functions/live-web-search/part-search.mjs";
 import {matchesPartText} from "../supabase/functions/live-web-search/vehicle-fitment.mjs";
 
 test("common misspellings, transpositions and split German compounds resolve to searchable names",()=>{
@@ -60,4 +60,21 @@ test("hyphens and numeric requirements are preserved without treating descriptiv
  assert.equal(understandPartQuery("bremsbelege-vorne").query,"Bremsbeläge vorne");
  assert.equal(understandPartQuery("bremsbelege vorne 312mm").query,"Bremsbeläge vorne 312mm");
  const value="bremsbelege "+"A".repeat(55)+" 12345678";assert.ok(value.length<=80);assert.equal(understandPartQuery(value).query.endsWith("12345678"),true);
+});
+
+test("every displayed English part name reaches the same German category",()=>{
+ for(const name of partNames){
+  assert.ok(englishPartLabels[name],name);
+  assert.equal(understandPartQuery(englishPartLabels[name]).category,name);
+ }
+});
+test("English sentences, axle terminology and common typos retain search constraints",()=>{
+ const cases={
+  "I need rear brke disks":"Bremsscheiben hinten","brake rotors for the rear axle":"Bremsscheiben hinten",
+  "front-axle brake discs 312 mm":"Bremsscheiben vorne 312 mm","camshft intake":"Nockenwelle Einlass",
+  "A/C compressor":"Klimakompressor","charge port latch":"Ladebuchsenverriegelung",
+ };
+ for(const [input,query] of Object.entries(cases))assert.equal(understandPartQuery(input).query,query,input);
+ assert.equal(understandPartQuery("brakes").status,"ambiguous");
+ assert.equal(understandPartQuery("clutch control unit").status,"ambiguous");
 });

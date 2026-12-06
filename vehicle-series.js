@@ -1,5 +1,5 @@
-import {ui} from "./ui-language.js";
-import {catalogueSeriesNames, seriesKey as keyForSeries, words} from "./supabase/functions/live-web-search/vehicle-fitment.mjs?v=66";
+import {ui,uiText,vehicleOptionLabel} from "./ui-language.js?v=67";
+import {catalogueSeriesNames, seriesKey as keyForSeries, words} from "./supabase/functions/live-web-search/vehicle-fitment.mjs?v=67";
 
 const $=id=>document.getElementById(id);
 
@@ -7,7 +7,7 @@ export function years(start,end){
  const currentYear=new Date().getFullYear();
  const newest=Math.min(end||currentYear,currentYear);
  const oldest=start||1900;
- $("year").replaceChildren(new Option(ui('Baujahr wählen / Select year','Select year'),""),
+ $("year").replaceChildren(vehicleOptionValue("",()=>ui("Baujahr wählen","Select year")),
   ...Array.from({length:Math.max(0,newest-oldest+1)},(_,i)=>new Option(newest-i,newest-i)));
 }
 
@@ -276,12 +276,17 @@ export function selectedSeries() {
 export function hasSeriesSelection() {
   return $('series').value === '__unknown' || !!selectedSeries();
 }
+function vehicleOptionValue(value,label) {
+  const option=new Option('',value);
+  uiText(option,label);
+  return option;
+}
 function paintSeries(preferred, pending) {
   const select = $('series');
   const make = $('make').value;
   const model = $('model').value;
-  const options = [new Option(!model ? ui('Zuerst Modell wählen / Select model first','Select model first') :
-    pending ? ui('Baureihen werden geladen / Loading series…','Loading generations…') : ui('Baureihe wählen / Select series','Select generation'), '')];
+  const options = [vehicleOptionValue('',()=>!model ? ui('Zuerst Modell wählen','Select model first') :
+    pending ? ui('Baureihen werden geladen…','Loading generations…') : ui('Baureihe wählen','Select generation'))];
   for (const row of seriesRows) {
     const range = row.start ? ' · '+row.start+'–'+(row.end || '…') : '';
     const chassis = catalogueSeriesNames(make,model).find(name =>
@@ -289,10 +294,12 @@ function paintSeries(preferred, pending) {
     const chassisLabel = make === 'Volkswagen' && model === 'Polo' ?
       ({'Polo IV':'Polo IV · 9N','Polo V':'Polo V · 6R/6C','Polo VI':'Polo VI · AW'}[chassis] || chassis) : chassis;
     const code = chassisLabel && chassisLabel !== row.name ? ' · '+chassisLabel : '';
-    options.push(new Option(row.name+code+({W140:" · Limousine",V140:" · Langversion",W221:" · Limousine",V221:" · Langversion"}[row.name] || "")+range, row.name));
+    options.push(vehicleOptionValue(row.name,()=>vehicleOptionLabel(row.name+code)+(
+      /^(W140|W221)$/.test(row.name)?ui(" · Limousine"," · Sedan"):
+      /^(V140|V221)$/.test(row.name)?ui(" · Langversion"," · Long wheelbase"):"")+range));
   }
-  if (model) options.push(new Option(ui('Andere Baureihe eingeben / Enter series manually','Enter generation manually'), '__other'),
-    new Option(ui('Baureihe unbekannt / Generation unknown','Generation unknown'), '__unknown'));
+  if (model) options.push(vehicleOptionValue('__other',()=>ui('Andere Baureihe eingeben','Enter generation manually')),
+    vehicleOptionValue('__unknown',()=>ui('Baureihe unbekannt','Generation unknown')));
   select.replaceChildren(...options);
   select.disabled = !model;
   if (preferred==='__unknown') select.value=preferred;

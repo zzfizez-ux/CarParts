@@ -1,3 +1,4 @@
+import {numberLocale} from "./ui-language.js?v=67";
 import {comparisonUrl} from "./offer-comparison.js?v=53";
 
 export function garageVehicle(vehicle) {
@@ -8,7 +9,7 @@ export function garageVehicle(vehicle) {
  };
 }
 export const garageVehicleKey=vehicle=>JSON.stringify(garageVehicle(vehicle));
-export const garagePrice=value=>new Intl.NumberFormat("de-DE",{style:"currency",currency:"EUR"}).format(value);
+export const garagePrice=value=>new Intl.NumberFormat(numberLocale(),{style:"currency",currency:"EUR"}).format(value);
 
 export function garageItem(row,vehicle,now=new Date().toISOString()) {
  const car=garageVehicle(vehicle),url=comparisonUrl(row?.url);

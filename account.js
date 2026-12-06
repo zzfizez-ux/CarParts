@@ -19,16 +19,17 @@
   reset:[['Neues Passwort wählen','Choose a new password'],['Passwort speichern','Save password'],['Wähle ein Passwort mit mindestens zwölf Zeichen.','Choose a password with at least twelve characters.']],
   account:[['Mein Konto','My account'],['Abmelden','Sign out'],['','']]
  };
- let mode='login', user=null, busy=false, client, recoveryUserId=null;
+ let mode='login', user=null, busy=false, client, recoveryUserId=null, statusMessage=[];
  const canReset=()=>!!user?.id&&recoveryUserId===user.id;
  function revealPassword(reveal){
   password.type=reveal?'text':'password';
   passwordToggle.textContent=reveal?ui("Verbergen","Hide"):ui("Anzeigen","Show");
-  passwordToggle.setAttribute("aria-label",ui("Passwort anzeigen","Show password"));
+  passwordToggle.setAttribute("aria-label",reveal?ui("Passwort verbergen","Hide password"):ui("Passwort anzeigen","Show password"));
   passwordToggle.setAttribute('aria-pressed',String(reveal));
  }
  function setStatus(message,error=false){
-  status.textContent=message;
+  statusMessage=message;
+  status.textContent=ui(...statusMessage)||'';
   status.classList.toggle('account-error',error);
  }
  function setBusy(value){
@@ -36,11 +37,16 @@
   for(const field of [email,password,code])field.readOnly=busy;
   for(const control of [primary,passwordToggle,...navigation])control.disabled=busy;
  }
- function show(modeName,message=''){
-  mode=modeName;
+ function paintLanguage(){
   const [heading,label,description]=modes[mode].map(pair=>ui(...pair));
-  title.textContent=heading; primary.textContent=label;
+  title.textContent=heading;primary.textContent=label;
   dialog.querySelector('[data-description]').textContent=description;
+  status.textContent=ui(...statusMessage)||'';
+  revealPassword(password.type==='text');
+  button.textContent=user?ui('Mein Konto','My account'):ui('Anmelden','Sign in');
+ }
+ function show(modeName,message=[]){
+  mode=modeName;
   primary.hidden=mode==='sent';
   setStatus(message);
   for(const [field,visible] of [[email,['login','signup','recover','verify'].includes(mode)],
@@ -52,6 +58,7 @@
   password.minLength=mode==='login'?1:12;
   dialog.querySelectorAll('[data-modes]').forEach(el=>el.hidden=!el.dataset.modes.split(' ').includes(mode));
   dialog.querySelector('[data-identity]').textContent=mode==='account'?user?.email||'':'';
+  paintLanguage();
  }
  function open(){if(!dialog.open)dialog.showModal()}
  function setUser(next){user=next;button.textContent=user?ui('Mein Konto','My account'):ui('Anmelden','Sign in');}
@@ -78,7 +85,7 @@
   }
   history.replaceState(history.state,'',page.href);
   if(invalidFragment||invalidQuery){
-   show('recover','Der Link ist ungültig oder abgelaufen. Fordere eine neue E-Mail an.');
+   show('recover',['Der Link ist ungültig oder abgelaufen. Fordere eine neue E-Mail an.','The link is invalid or has expired. Request a new email.']);
   }else{
    show('verify');
   }
@@ -86,20 +93,20 @@
  }
 
  function failure(error,action){
-  if(error.status===429)return ui('Zu viele Versuche. Bitte warte einen Moment.','Too many attempts. Please wait a moment.');
-  if(error.code==='weak_password')return 'Wähle ein stärkeres Passwort mit mindestens zwölf Zeichen.';
-  if(error.code==='email_not_confirmed')return ui('Bitte bestätige zuerst deine E-Mail-Adresse.','Confirm your email address first.');
-  if(error.code==='email_address_not_authorized')return 'Der Kontodienst kann gerade keine E-Mail an diese Adresse senden.';
-  if(error.code==='signup_disabled')return 'Neue Konten sind gerade nicht verfügbar.';
+  if(error.status===429)return ['Zu viele Versuche. Bitte warte einen Moment.','Too many attempts. Please wait a moment.'];
+  if(error.code==='weak_password')return ['Wähle ein stärkeres Passwort mit mindestens zwölf Zeichen.','Choose a stronger password with at least twelve characters.'];
+  if(error.code==='email_not_confirmed')return ['Bitte bestätige zuerst deine E-Mail-Adresse.','Confirm your email address first.'];
+  if(error.code==='email_address_not_authorized')return ['Der Kontodienst kann gerade keine E-Mail an diese Adresse senden.','The account service cannot send an email to this address right now.'];
+  if(error.code==='signup_disabled')return ['Neue Konten sind gerade nicht verfügbar.','New accounts are temporarily unavailable.'];
   if(action==='verify'){
    if(error.code==='otp_expired'||error.status===400||error.status===403){
     code.value='';
-    return 'Der Code ist ungültig oder abgelaufen. Fordere bei Bedarf eine neue E-Mail an.';
+    return ['Der Code ist ungültig oder abgelaufen. Fordere bei Bedarf eine neue E-Mail an.','The code is invalid or has expired. Request a new email if needed.'];
    }
-   return 'Der Code konnte gerade nicht geprüft werden. Bitte versuche es erneut.';
+   return ['Der Code konnte gerade nicht geprüft werden. Bitte versuche es erneut.','Could not check the code. Try again shortly.'];
   }
-  if(action==='login'&&(error.code==='invalid_credentials'||error.status===400))return ui('E-Mail-Adresse oder Passwort ist falsch.','Email address or password is incorrect.');
-  return ui('Der Kontodienst konnte die Anfrage gerade nicht abschließen. Bitte versuche es erneut.','The account service could not complete the request. Try again.');
+  if(action==='login'&&(error.code==='invalid_credentials'||error.status===400))return ['E-Mail-Adresse oder Passwort ist falsch.','Email address or password is incorrect.'];
+  return ['Der Kontodienst konnte die Anfrage gerade nicht abschließen. Bitte versuche es erneut.','The account service could not complete the request. Try again.'];
  }
  async function init(){
   const {createClient}=window.supabase;
@@ -116,7 +123,7 @@
     open();
    }else if(!busy&&dialog.open){
     if(user&&mode==='login')show('account');
-    if(!canReset()&&mode==='reset')show('recover','Fordere eine E-Mail an, um ein neues Passwort zu wählen.');
+    if(!canReset()&&mode==='reset')show('recover',['Fordere eine E-Mail an, um ein neues Passwort zu wählen.','Request an email to choose a new password.']);
     if(!user&&mode==='account')show('login');
    }
   });
@@ -127,25 +134,25 @@
   event.preventDefault();if(busy||mode==='sent')return;
   const action=mode;
   const address=email.value.trim(),secret=password.value,token=code.value.trim();
-  setBusy(true);setStatus(ui('Bitte warten …','Please wait …'));
+  setBusy(true);setStatus(['Bitte warten …','Please wait …']);
   try{
    if(!await ready){ready=init().catch(()=>null);if(!await ready)throw Error('Der Kontodienst ist nicht erreichbar.')}
    const redirect=new URL('./',location.href).href;
    if(action==='login'){
     const {data,error}=await client.auth.signInWithPassword({email:address,password:secret});
     if(error)throw error;
-    setUser(data.user);show('account',ui('Du bist auf diesem Gerät angemeldet.','You are signed in on this device.'));
+    setUser(data.user);show('account',['Du bist auf diesem Gerät angemeldet.','You are signed in on this device.']);
     const notify=()=>client.functions.invoke('login-notification',{body:{}});
     void Promise.resolve().then(notify).catch(()=>{});
    }else if(action==='signup'){
     const {data,error}=await client.auth.signUp({email:address,password:secret,options:{emailRedirectTo:redirect}});
     if(error)throw error;
-    if(data.session){setUser(data.user);show('account',ui('Dein Konto ist bereit.','Your account is ready.'))}
-    else show('login',ui('Öffne die Bestätigungsmail. Melde dich anschließend hier an.','Open the verification email and then sign in here.'));
+    if(data.session){setUser(data.user);show('account',['Dein Konto ist bereit.','Your account is ready.'])}
+    else show('login',['Öffne die Bestätigungsmail. Melde dich anschließend hier an.','Open the verification email and then sign in here.']);
    }else if(action==='recover'){
     const {error}=await client.auth.resetPasswordForEmail(address,{redirectTo:redirect});
     if(error)throw error;
-    show('sent','Wenn zu dieser Adresse ein Konto besteht, erhältst du eine E-Mail. Öffne den Link darin. Enthält die E-Mail einen Einmalcode, kannst du ihn hier eingeben.');
+    show('sent',['Wenn zu dieser Adresse ein Konto besteht, erhältst du eine E-Mail. Öffne den Link darin. Enthält die E-Mail einen Einmalcode, kannst du ihn hier eingeben.','If there is an account for this address, you will receive an email. Open its link or enter the one-time code here.']);
    }else if(action==='verify'){
     const {data,error}=await client.auth.verifyOtp({email:address,token,type:'recovery'});
     if(error)throw error;
@@ -154,15 +161,15 @@
     show('reset');
    }else if(action==='reset'){
     if(!canReset()){
-     show('recover','Fordere eine E-Mail an, um ein neues Passwort zu wählen.');
+     show('recover',['Fordere eine E-Mail an, um ein neues Passwort zu wählen.','Request an email to choose a new password.']);
      return;
     }
     const {error}=await client.auth.updateUser({password:secret});if(error)throw error;
     recoveryUserId=null;
-    show('account',ui('Dein neues Passwort wurde gespeichert.','Your new password was saved.'));
+    show('account',['Dein neues Passwort wurde gespeichert.','Your new password was saved.']);
    }else{
     const {error}=await client.auth.signOut({scope:'local'});if(error)throw error;
-    setUser(null);recoveryUserId=null;email.value='';show('login',ui('Du bist auf diesem Gerät abgemeldet.','You are signed out on this device.'));
+    setUser(null);recoveryUserId=null;email.value='';show('login',['Du bist auf diesem Gerät abgemeldet.','You are signed out on this device.']);
    }
   }catch(e){if(mode===action)setStatus(failure(e||{},action),true)}
   finally{
@@ -173,6 +180,6 @@
    }
   }
  };
- document.addEventListener?.("partkryx:language",()=>setUser(user));
+ document.addEventListener?.("partkryx:language",paintLanguage);
  if(!dialog.open)show('login');
 })();

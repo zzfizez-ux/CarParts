@@ -1,15 +1,15 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {ui} from "../ui-language.js";
+import {ui,uiText,vehicleOptionLabel} from "../ui-language.js";
 import {runInNewContext} from "node:vm";
 const app=readFileSync(new URL("../app.js",import.meta.url),"utf8");
 const code=app.slice(app.indexOf('let lastVehicleProfile="";'),app.indexOf('function icon('));
 function setup(){
  const values={make:"Volkswagen",model:"Golf",series:"Golf VII",year:"2015",engine:"CRBC",variant:""};
  const elements=new Map(Object.entries(values).map(([id,value])=>[id,{value}]));
- const $=id=>{if(!elements.has(id))elements.set(id,{replaceChildren(){},value:"",dataset:{}});return elements.get(id);};
- const context={$,ui,hasSeriesSelection:()=>Boolean($("series").value),state:{vehicle:null},vinResult:{status:"idle",vin:""},hasSeries:true,selectedSeries:()=>$("series").value,
+ const $=id=>{if(!elements.has(id))elements.set(id,{replaceChildren(){},value:"",dataset:{},setAttribute(){},removeAttribute(){}});return elements.get(id);};
+ const context={$,ui,uiText,vehicleOptionLabel,hasSeriesSelection:()=>Boolean($("series").value),state:{vehicle:null},vinResult:{status:"idle",vin:""},hasSeries:true,selectedSeries:()=>$("series").value,
   chosenEngine:()=>$("engine").value,vehicleLabel:()=>"Golf VII",catalogRequest:0,searchDetails:{},guideIdentity:"",skipPreflight:false,
   updatePartsCoverage(){},updateRegistryEvidence(){},refreshVinComparison(){},renderCount:0};
  context.renderResults=()=>context.renderCount++;

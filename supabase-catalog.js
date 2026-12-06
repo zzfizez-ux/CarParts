@@ -1,8 +1,8 @@
-import {understandPartQuery} from "./supabase/functions/live-web-search/part-search.mjs?v=66";
-import {effectiveVehicle, filterApplications, searchTerm, validateSearchDetails} from "./supabase/functions/live-web-search/search-guide.mjs?v=66";
-import {catalogueEngines, catalogueParts} from "./supabase/functions/live-web-search/catalogue.mjs?v=66";
-import {seriesKey, words} from "./supabase/functions/live-web-search/vehicle-fitment.mjs?v=66";
-import {catalogueVehicle,e92Camshaft} from "./supabase/functions/live-web-search/e92-camshafts.mjs?v=66";
+import {understandPartQuery} from "./supabase/functions/live-web-search/part-search.mjs?v=67";
+import {effectiveVehicle, filterApplications, searchTerm, validateSearchDetails} from "./supabase/functions/live-web-search/search-guide.mjs?v=67";
+import {catalogueEngines, catalogueParts} from "./supabase/functions/live-web-search/catalogue.mjs?v=67";
+import {seriesKey, words} from "./supabase/functions/live-web-search/vehicle-fitment.mjs?v=67";
+import {catalogueVehicle,e92Camshaft} from "./supabase/functions/live-web-search/e92-camshafts.mjs?v=67";
 
 // PartKryx public vehicle catalogue — safe publishable key, read-only RLS-protected tables.
 // Do not put secret/service_role keys in browser code.
@@ -131,19 +131,26 @@ async function researchParts(vehicle,term){
  if(!result||!Array.isArray(result.rows))throw new Error("Research response invalid");
  return result;
 }
-async function searchLiveWeb(vehicle,term,details={},literal=false){
+const liveSearchRequests=new Map();
+function searchLiveWeb(vehicle,term,details={},literal=false){
  const request={
   make:vehicle.make,model:vehicle.model,series:vehicle.series||"",year:Number(vehicle.year),
   engine:vehicle.engine||"",variant:vehicle.variant||"",part:term.trim(),category:literal?"":researchCategory(term)||"",details:validateSearchDetails(details),...(literal?{literal:true}:{})
  };
- const res=await fetch(base+"/functions/v1/live-web-search",{
-  method:"POST",headers:{"apikey":key,"Content-Type":"application/json"},
-  body:JSON.stringify(request),signal:AbortSignal.timeout(56000)
- });
- if(!res.ok)throw new Error("Live web search "+res.status);
- const data=await res.json();
- if(!data||!Array.isArray(data.results))throw new Error("Unexpected web search result");
- return data;
+ const body=JSON.stringify(request);
+ if(!liveSearchRequests.has(body)){
+  const lookup=fetch(base+"/functions/v1/live-web-search",{
+   method:"POST",headers:{"apikey":key,"Content-Type":"application/json"},
+   body,signal:AbortSignal.timeout(56000)
+  }).then(async response=>{
+   if(!response.ok)throw new Error("Live web search "+response.status);
+   const data=await response.json();
+   if(!data||!Array.isArray(data.results))throw new Error("Unexpected web search result");
+   return data;
+  }).finally(()=>liveSearchRequests.delete(body));
+  liveSearchRequests.set(body,lookup);
+ }
+ return liveSearchRequests.get(body);
 }
 // Both evidence tables have independent read-only RLS and attribution licenses.
 // Registry matches DO NOT verify individual vehicle parts or even exact production year.

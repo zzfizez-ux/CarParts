@@ -401,3 +401,6 @@ body.dark .search-guide {
 .search-guide :is(.search-guide-skip,summary) { color: var(--guide-link); }
 .search-guide-form { grid-template-columns: repeat(auto-fit,minmax(min(230px,100%),1fr)); }
 .search-guide-form :is(input,select) { background: var(--card); color: var(--ink); border-color: var(--line); }
+
+.results-language-view { grid-column: 1 / -1; display: grid; gap: 16px; }
+.results-language-view.legacy-catalogue { grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }

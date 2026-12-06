@@ -3,7 +3,10 @@
   margin-inline: auto;
   padding: clamp(16px, 5vw, 48px);
 }
-.partner-page > .brand { margin: 0 0 24px; }
+.partner-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 24px; }
+.partner-top .brand { margin: 0; }
+.partner-language { color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 9px; padding: 9px 13px; font: inherit; font-weight: 700; cursor: pointer; }
+.partner-language:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }
 .partner-content { width: 100%; margin: 0; }
 .partner-intro > p { max-width: 67ch; }
 .partner-intro > p:not(.partner-status), .partner-grid p { color: var(--muted); }

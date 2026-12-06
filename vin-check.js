@@ -16,20 +16,20 @@ function checksum(v){
 }
 function check(v){
  const vin=clean(v);
- if(!vin)return {valid:false,vin,reason:"Keine VIN eingegeben."};
- if(vin.length!==17)return {valid:false,vin,reason:"Eine VIN muss genau 17 Zeichen haben."};
+ if(!vin)return {valid:false,vin,reason:"Keine VIN eingegeben.",reasonEn:"Enter a VIN."};
+ if(vin.length!==17)return {valid:false,vin,reason:"Eine VIN muss genau 17 Zeichen haben.",reasonEn:"A VIN must contain exactly 17 characters."};
  if(!/^[A-HJ-NPR-Z0-9]{17}$/.test(vin))return {
-  valid:false,vin,reason:"Ungültige VIN-Zeichen: I, O und Q sind nicht erlaubt."
+  valid:false,vin,reason:"Ungültige VIN-Zeichen: I, O und Q sind nicht erlaubt.",reasonEn:"The VIN contains an invalid letter. I, O and Q are excluded."
  };
  if(/^([A-Z0-9])\1{16}$/.test(vin))return {
-  valid:false,vin,reason:"Die VIN enthält offensichtlich keine realistische Zeichenfolge."
+  valid:false,vin,reason:"Die VIN enthält offensichtlich keine realistische Zeichenfolge.",reasonEn:"The VIN cannot contain the same character 17 times."
  };
  const expected=checksum(vin),checkdigitValid=vin[8]===expected;
  // WMI ranges 1–5 normally cover North-American production, with check digit as a legal requirement for US-market vehicles.
  const northAmerican=/^[1-5]/.test(vin);
  if(northAmerican&&!checkdigitValid)return {
   valid:false,vin,checkdigitValid,required:true,
-  reason:"Prüfziffer an Position 9 stimmt nicht. Bitte die VIN auf Tippfehler prüfen."
+  reason:"Prüfziffer an Position 9 stimmt nicht. Bitte die VIN auf Tippfehler prüfen.",reasonEn:"The check digit at position 9 does not match. Check the VIN for typos."
  };
  return {valid:true,vin,checkdigitValid,required:northAmerican,
   checksumText:checkdigitValid?"VIN-Prüfziffer mathematisch korrekt":

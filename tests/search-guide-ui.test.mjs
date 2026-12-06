@@ -2,6 +2,7 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {parseHTML} from "linkedom";
 import {renderSearchGuide} from "../search-guide-ui.js";
+import {validateSearchDetails} from "../supabase/functions/live-web-search/search-guide.mjs";
 
 function setup(){
  const {document}=parseHTML('<html><body><section id="guide" hidden></section></body></html>');
@@ -30,13 +31,13 @@ test("the real form submits refined values and never marks a part confirmed by i
 
 test("unchanged or rejected answers remain editable and do not repeat a paid search",async()=>{
  const ui=setup();let requests=0;
- renderSearchGuide(ui.container,{status:"needs_details",questions},{},async()=>{requests++;throw new Error("Ungültiger PR-Code");});
+ renderSearchGuide(ui.container,{status:"needs_details",questions},{},async details=>{requests++;validateSearchDetails(details);});
  const form=ui.form();await form.onsubmit({preventDefault(){}});
  assert.equal(requests,0);assert.ok(form.querySelector('[role="status"]').textContent.includes("Ergänze"));
  form.elements.namedItem("equipment_code").value="BAD!";
  await form.onsubmit({preventDefault(){}});
  assert.equal(requests,1);assert.equal(form.querySelector('button[type="submit"]').disabled,false);
- assert.equal(form.querySelector('[role="status"]').textContent,"Ungültiger PR-Code");
+ assert.equal(form.querySelector('[role="status"]').textContent,"Der Ausstattungscode muss aus drei Buchstaben oder Ziffern bestehen.");
 });
 
 test("engine choices, skip research and a resolved form behave correctly",()=>{
@@ -61,4 +62,24 @@ test("technical references stay in a closed optional section and existing answer
  assert.ok(advanced.querySelector('button[type="submit"]'));
  assert.ok(!ui.container.querySelector('input[name="oe_number"]').hasAttribute("required"));
  await ui.container.querySelector(".search-guide-reset").onclick();assert.deepEqual(next,{});
+});
+
+test("language changes keep an in-flight refinement, its input and its validation notice",async()=>{
+ const ui=setup();
+ let reject;
+ renderSearchGuide(ui.container,{status:"needs_details",questions},{},()=>new Promise((resolve,fail)=>{reject=fail;}));
+ const form=ui.form(),field=form.elements.namedItem("equipment_code");
+ field.value="BAD!";
+ const pending=form.onsubmit({preventDefault(){}});
+ ui.document.documentElement.lang="en";ui.container.refreshLanguage();
+ assert.equal(form.querySelector("button[type=submit]").disabled,true);
+ assert.match(form.querySelector("[role=status]").textContent,/Checking details/);
+ assert.equal(ui.container.querySelector("form"),form);
+ assert.equal(field.value,"BAD!");
+ reject(Object.assign(new Error("Invalid equipment code"),{field:"equipment_code"}));
+ await pending;
+ assert.match(form.querySelector("[role=status]").textContent,/three letters or digits/);
+ assert.equal(form.querySelector("button[type=submit]").disabled,false);
+ ui.document.documentElement.lang="de";ui.container.refreshLanguage();
+ assert.match(form.querySelector("[role=status]").textContent,/drei Buchstaben oder Ziffern/);
 });

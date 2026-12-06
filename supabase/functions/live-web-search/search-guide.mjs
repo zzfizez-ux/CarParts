@@ -1,9 +1,12 @@
 import {batterySearch,batterySpecifications,exhaustPart,requestedProduct} from "./product-kind.mjs?v=60";
-import {camshaftPosition,electricDrive,hasPartNumber,isInternalEnginePart,partNumber,selectedEngineCode,seriesEvidence,transmissionConflict,words} from "./vehicle-fitment.mjs?v=66";
-import {e92Camshaft} from "./e92-camshafts.mjs?v=66";
+import {camshaftPosition,electricDrive,hasPartNumber,isInternalEnginePart,partNumber,selectedEngineCode,seriesEvidence,transmissionConflict,words} from "./vehicle-fitment.mjs?v=67";
+import {e92Camshaft} from "./e92-camshafts.mjs?v=67";
 
 const limits = {battery_technology:3, battery_capacity:3, engine:160, engine_code:16, transmission:80, oe_number:40, axle:10, side:10, equipment_code:3, camshaft_position:8};
 const enums = {battery_technology:["agm","efb"], axle:["front","rear"], side:["left","right"], camshaft_position:["intake","exhaust"]};
+function detailError(key,message="Invalid search details"){
+  return Object.assign(new Error(message),{field:key});
+}
 export function validateSearchDetails(input = {}) {
   if (!input || typeof input!=="object" || Array.isArray(input) || Object.keys(input).some(key=>!(key in limits)))
     throw new Error("Invalid search details");
@@ -11,15 +14,15 @@ export function validateSearchDetails(input = {}) {
   for (const [key,value] of Object.entries(input)) {
     if (typeof value!=="string" || value.length>limits[key] ||
         !/^[\p{L}\p{N}\p{M} &'’.,+()#;:/_–—-]*$/u.test(value) || /\b[A-HJ-NPR-Z0-9]{17}\b/i.test(value))
-      throw new Error("Invalid search details");
+      throw detailError(key);
     const text=value.normalize("NFKC").trim().replace(/\s+/g," ");
     if (!text) continue;
-    if (enums[key] && !enums[key].includes(text)) throw new Error("Invalid search details");
-    if (key==="battery_capacity" && !/^[1-9][0-9]{0,2}$/.test(text)) throw new Error("Ungültige Batteriekapazität");
-    if (key==="equipment_code" && !/^[A-Z0-9]{3}$/i.test(text)) throw new Error("Invalid equipment code");
-    if (key==="engine_code" && !/^[A-Z0-9][A-Z0-9 .-]{1,15}$/i.test(text)) throw new Error("Ungültiger Motorcode");
+    if (enums[key] && !enums[key].includes(text)) throw detailError(key);
+    if (key==="battery_capacity" && !/^[1-9][0-9]{0,2}$/.test(text)) throw detailError(key,"Ungültige Batteriekapazität");
+    if (key==="equipment_code" && !/^[A-Z0-9]{3}$/i.test(text)) throw detailError(key,"Invalid equipment code");
+    if (key==="engine_code" && !/^[A-Z0-9][A-Z0-9 .-]{1,15}$/i.test(text)) throw detailError(key,"Ungültiger Motorcode");
     if (key==="oe_number" && (!/^[A-Z0-9 ._/-]+$/i.test(text) || partNumber(text).length<4 || !/\d/.test(text)))
-      throw new Error("Invalid part number");
+      throw detailError(key,"Invalid part number");
     result[key] = key==="equipment_code" || key==="engine_code" ? text.toUpperCase() : text;
   }
   return result;
@@ -156,6 +159,12 @@ function verifiedCamshaftPlan(match,vehicle,term,details,applications,preflight)
   const status=confirmed.length?"catalogue_match":!match.ready?"needs_details":preflight?"ready_to_search":"needs_source";
   const position=camshaftOptions.find(option=>option.value===match.position)?.label;
   return {status,questions,matched_parts:confirmed.map(row=>row.id),requires_catalogue_match:true,
+    english_message:confirmed.length ? "BMW "+match.model+" E92 · "+match.code+" · "+(match.position==="intake"?"Intake":"Exhaust")+" · BMW part number "+match.number+". This application uses your selected vehicle details and engine."
+      : match.problem==="engine_code" ? "The engine code does not match the selected engine or year. Check your vehicle and engine code."
+      : match.problem==="oe_number" ? "The catalogue does not confirm this part number for the selected engine and installation position. Check the number or change the position."
+      : !match.ready ? "The BMW E92 "+match.model+" uses different camshafts. Add the details for a BMW catalogue cross-check."
+      : preflight ? "Checking the BMW part number for the selected engine and installation position."
+      : "No confirmed catalogue result for these details. Check the engine code and installation position or try again.",
     message:confirmed.length ? "BMW "+match.model+" E92 · "+match.code+" · "+position+" · BMW-Teilenummer "+match.number+". Die Zuordnung gilt für deine gewählten Fahrzeugdaten und den angegebenen Motor."
       : match.problem==="engine_code" ? "Der Motorcode passt nicht zur ausgewählten Motorisierung oder zum Baujahr. Prüfe die Fahrzeugauswahl und den Motorcode."
       : match.problem==="oe_number" ? "Für diese Teilenummer ist die gewählte Kombination aus Motor und Einbauposition im Katalog nicht bestätigt. Prüfe die Nummer oder ändere die Einbauposition."

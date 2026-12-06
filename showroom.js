@@ -1,4 +1,4 @@
-import {ui} from "./ui-language.js";
+import {ui} from "./ui-language.js?v=67";
 import {restoreShowroomMaterials} from "./showroom-materials.js";
 const cars = [
   {key:"x5",name:"BMW X5",series:"G05 · SUV",author:"BMW Car IT",source:"https://github.com/bmwcarit/digital-car-3d"},
