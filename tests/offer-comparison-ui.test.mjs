@@ -12,6 +12,17 @@ test("priced offers stay in the comparison without an image and category links a
  assert.ok(container.textContent.includes("12,90"));assert.ok(!container.querySelector(".comparison-grid").textContent.includes("Preis nicht verfügbar"));assert.ok(container.querySelector(".comparison-grid").textContent.includes("Produktfoto beim Händler ansehen"));
  assert.ok([...container.querySelectorAll("a")].every(link=>link.rel==="noopener noreferrer"));
 });
+test("the English comparison localizes the headings and keeps the original title available",()=>{
+ const container=setup();
+ document.documentElement.lang="en";
+ const original="Volkswagen Staub- und Pollenfilter Aktivkohle";
+ renderOfferComparison(container,{products:[{...product,name:original,image_source:"Händler-Produktseite",price_source:"Händler-Produktseite"}]},
+  {now,fitmentContext:{term:"Innenraumfilter"}});
+ const card=container.querySelector(".comparison-card");
+ assert.equal(card.querySelector("h3").textContent,"Cabin filter");
+ assert.equal(card.querySelector(".comparison-photo-note").textContent,"Preview · Retailer product page");
+ assert.ok(card.querySelector(".comparison-offer-details").textContent.includes(original));
+});
 test("a failed photo removes the photo and recommendation without hiding the offer or price",()=>{
  const container=setup();const state=renderOfferComparison(container,{products:[{...product,facts:{rating:{value:4.8,best:5,worst:1,count:40}}}]},{now});
  assert.ok(container.querySelector(".comparison-recommended-badge"));

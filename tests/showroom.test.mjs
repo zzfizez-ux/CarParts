@@ -4,6 +4,14 @@ import assert from "node:assert/strict";
 import {parseHTML} from "linkedom";
 import {startShowroom} from "../showroom.js";
 
+test("the showroom can fetch textures embedded as object URLs without allowing arbitrary remote connections",()=>{
+ const {document}=parseHTML(readFileSync(new URL("../index.html",import.meta.url),"utf8"));
+ const policy=document.querySelector('meta[http-equiv="Content-Security-Policy"]').content;
+ const connections=policy.split(";").find(term=>term.trimStart().startsWith("connect-src ")).trim().split(/\s+/);
+ assert.ok(connections.includes("blob:"));
+ assert.ok(!connections.includes("*"));
+});
+
 test("the 360-degree viewer clears each transparent frame before drawing the next one",async()=>{
  const {document,window}=parseHTML(readFileSync(new URL("../index.html",import.meta.url),"utf8"));
  const operations=[];

@@ -1,4 +1,5 @@
 import {ui,partLabel,numberLocale} from "./ui-language.js?v=68";
+import {englishPartLabels,understandPartQuery} from "./supabase/functions/live-web-search/part-search.mjs?v=68";
 import {buildComparison,comparisonRecommendations,sortComparison,cheaperIdentical,pricedOffer} from "./offer-comparison.js?v=71";
 import {confirmedFitment,createFitmentGuide,createFitmentStatus,fitmentLabel,fitmentState,withVehicleFitment} from "./fitment-guide.js?v=71";
 
@@ -24,9 +25,10 @@ function availability(value){
   auflager:ui("Auf Lager","In stock"),nichtlieferbar:ui("Nicht lieferbar","Unavailable"),ausverkauft:ui("Ausverkauft","Sold out"),
  })[key]||ui("Beim Händler prüfen","Check with retailer");
 }
-function priceSource(value){
+function sourceLabel(value){
  return value==="Händler-Produktseite"||value==="Retailer product page"?ui("Händler-Produktseite","Retailer product page"):value;
 }
+const offerTitle=row=>row.kind==="product"?ui(row.name,row.englishName||row.name):partLabel(row.name);
 function fitmentNote(text){
  return ({
   "Händlerangebot gefunden. Motor, Getriebe, Baujahr und genaue Ausführung mit dem Anbieter abgleichen.":
@@ -58,7 +60,7 @@ function link(label,url,className=""){
 
 function photo(row,onError){
  const image=el("img");
- image.src=row.image;image.alt=partLabel(row.name);
+ image.src=row.image;image.alt=offerTitle(row);
  image.loading="lazy";image.decoding="async";image.referrerPolicy="no-referrer";
  image.addEventListener("error",()=>onError(row),{once:true});
  return image;
@@ -68,7 +70,7 @@ function card(row,offers,recommendations,onPhotoError,saveControl,compareButton,
  const article=el("article","comparison-card");article.dataset.url=row.url;
  const visual=el("div","comparison-visual");
  if(row.image){
-  const caption=row.imageSource?ui("Vorschaubild · ","Preview · ")+row.imageSource:ui("Produktfoto vom Händler","Retailer product photo");
+  const caption=row.imageSource?ui("Vorschaubild · ","Preview · ")+sourceLabel(row.imageSource):ui("Produktfoto vom Händler","Retailer product photo");
   visual.append(photo(row,onPhotoError),el("span","comparison-photo-note",caption));
  }else{
   visual.classList.add("comparison-photo-missing");
@@ -78,11 +80,11 @@ function card(row,offers,recommendations,onPhotoError,saveControl,compareButton,
  if(recommendations.featured?.url===row.url)badges.append(el("span","comparison-badge comparison-recommended-badge",ui("Empfohlen","Recommended")));
  if(recommendations.price?.url===row.url)badges.append(el("span","comparison-badge",ui("Preis-Tipp","Price pick")));
  if(badges.childElementCount)body.append(badges);
- body.append(el("p","comparison-merchant",row.merchant),el("h3","",partLabel(row.name)),createFitmentStatus(row));
+ body.append(el("p","comparison-merchant",row.merchant),el("h3","",offerTitle(row)),createFitmentStatus(row));
  if(row.manufacturer||row.sku)body.append(el("p","comparison-detail",[row.manufacturer,row.sku&&ui("Art.-Nr. ","Part no. ")+row.sku].filter(Boolean).join(" · ")));
  body.append(createFitmentGuide(row,fitmentContext));
  const price=el("div","comparison-price");
- price.append(el("strong","",euros.format(row.price)),el("span","",row.priceSource?ui("Artikelpreis · ","Item price · ")+priceSource(row.priceSource):ui("Artikelpreis laut Händler","Retailer item price")));
+ price.append(el("strong","",euros.format(row.price)),el("span","",row.priceSource?ui("Artikelpreis · ","Item price · ")+sourceLabel(row.priceSource):ui("Artikelpreis laut Händler","Retailer item price")));
  if(row.total!==null)price.append(el("span","comparison-delivered",euros.format(row.total)+ui(" inkl. ausgewiesenem Versand (DE)"," including listed German delivery")));
  body.append(price);
 
@@ -96,7 +98,7 @@ function card(row,offers,recommendations,onPhotoError,saveControl,compareButton,
  const details=el("details","comparison-conditions comparison-offer-details");
  details.append(el("summary","",ui("Angebotsdetails","Offer details")),facts);
  if(row.rating)details.append(el("p","comparison-detail",ui("Produktbewertungen laut ","Product reviews from ")+(row.ratingSource||ui("Händler","Retailer"))+"."));
- if(partLabel(row.name)!==row.name)details.append(el("p","comparison-detail",ui("Originalbezeichnung des Händlers · ","Original retailer title · ")+row.name));
+ if(offerTitle(row)!==row.name)details.append(el("p","comparison-detail",ui("Originalbezeichnung des Händlers · ","Original retailer title · ")+row.name));
  if(row.description&&row.description!==row.name)details.append(el("p","comparison-description",ui("Originalbeschreibung des Händlers","Original retailer description")+" · "+row.description));
  if(row.deliveryNote)details.append(el("p","comparison-detail",ui("Versandhinweis des Händlers","Original retailer shipping note")+" · "+row.deliveryNote));
  body.append(details);
@@ -133,7 +135,7 @@ function featuredPanel(recommendations,onPhotoError){
  }
  const visual=el("div","comparison-featured-photo"),body=el("div","comparison-featured-body");
  visual.append(photo(row,onPhotoError));
- body.append(el("span","comparison-badge comparison-recommended-badge",ui("Empfohlen","Recommended")),el("h3","",partLabel(row.name)),
+ body.append(el("span","comparison-badge comparison-recommended-badge",ui("Empfohlen","Recommended")),el("h3","",offerTitle(row)),
   el("p","comparison-featured-price",euros.format(row.price)+" · "+row.merchant),el("p","",rating(row)));
  body.append(el("p","comparison-featured-reason",ui("Warum empfohlen · ","Why this is recommended · ")+fitmentLabel(row)+
   ui(". Der Vergleich berücksichtigt mindestens 4 von 5 Sternen und mindestens 5 Produktbewertungen.",". Requires at least 4 out of 5 stars and at least 5 product reviews.")));
@@ -152,7 +154,7 @@ function comparisonTable(rows){
  for(const row of rows){
   const title=el("th");
   title.setAttribute("scope","col");
-  title.append(el("span","comparison-table-merchant",row.merchant),el("strong","",partLabel(row.name)));
+  title.append(el("span","comparison-table-merchant",row.merchant),el("strong","",[offerTitle(row),row.sku].filter(Boolean).join(" · ")));
   titles.append(title);
  }
  head.append(titles);
@@ -187,7 +189,7 @@ function sourceList(rows,hasOffers,saveControl,fitmentContext){
  for(const row of rows){
   const item=el("li");
   item.dataset.url=row.url;
-  item.append(link(partLabel(row.name)+" · "+row.merchant,row.url),
+  item.append(link([offerTitle(row),row.sku,row.merchant].filter(Boolean).join(" · "),row.url),
    el("span","",row.sourceKind==="manufacturer_catalogue"?ui("Herstellerkatalog · Teilenummer abgleichen","Manufacturer catalogue · check the part number"):
     row.kind==="source"?ui("Händler- oder Recherchequelle","Retailer or research source"):ui("Kein konkreter EUR-Preis verfügbar","No verified EUR price")));
   if(row.kind==="product")item.append(createFitmentStatus(row),createFitmentGuide(row,fitmentContext));
@@ -200,7 +202,9 @@ function sourceList(rows,hasOffers,saveControl,fitmentContext){
 }
 
 export function renderOfferComparison(container,data={},options={}){
- const rows=buildComparison(data).map(row=>withVehicleFitment(row,options.fitmentContext?.vehicle));
+ const {term="",vehicle}=options.fitmentContext||{};
+ const englishName=englishPartLabels[understandPartQuery(term).recognized]||"";
+ const rows=buildComparison(data).map(row=>withVehicleFitment({...row,englishName},vehicle));
  container.replaceChildren();container.hidden=!rows.length;
  container.refreshLanguage=null;
  if(!rows.length)return {rows,offers:[]};
@@ -248,7 +252,8 @@ export function renderOfferComparison(container,data={},options={}){
  const compareButton=row=>{
   const button=el("button","comparison-select");
   button.type="button";button.dataset.compareOffer=row.url;
-  button.setAttribute("aria-label",partLabel(row.name)+ui(" bei "," at ")+row.merchant+ui(" vergleichen"," – compare"));
+  const title=[offerTitle(row),row.englishName&&ui("",row.sku)].filter(Boolean).join(" · ");
+  button.setAttribute("aria-label",title+ui(" bei "," at ")+row.merchant+ui(" vergleichen"," – compare"));
   button.onclick=()=>{
    if(selected.has(row.url))selected.delete(row.url);
    else if(selected.size<3)selected.add(row.url);

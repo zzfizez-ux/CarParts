@@ -5,7 +5,7 @@ import {garageItem,garagePrice,garageTotals,garageVehicle,garageVehicleKey,readG
 import {understandPartQuery} from "./supabase/functions/live-web-search/part-search.mjs?v=68";
 import {bindPartSearchHints,renderQueryUnderstanding} from "./smart-search-ui.js?v=68";
 import {effectiveVehicle, searchPlan, validateSearchDetails} from "./supabase/functions/live-web-search/search-guide.mjs?v=71";
-import {renderOfferComparison} from "./offer-comparison-ui.js?v=71";
+import {renderOfferComparison} from "./offer-comparison-ui.js?v=71.1";
 import {comparisonUrl} from "./offer-comparison.js?v=71";
 import {createFitmentGuide,createFitmentStatus,fitmentState,withVehicleFitment} from "./fitment-guide.js?v=70";
 import {renderSearchGuide} from "./search-guide-ui.js?v=71";
@@ -1039,7 +1039,7 @@ const T={
   comparison:"Offer comparison",
   close:"Close",
   version:"Website version",
-  versionLabel:"PartKryx Build 70 · 6 December 2026",
+  versionLabel:"PartKryx Build 71 · 6 December 2026",
   vehicleCredit:"Vehicle data by",
   sourceCredit:"Source credits",
   diagnosticCredit:"Diagnostic hints",
@@ -1088,7 +1088,7 @@ const T={
   comparison:"Angebotsvergleich",
   close:"Schließen",
   version:"Website-Version",
-  versionLabel:"PartKryx Version 70 · 06.12.2026",
+  versionLabel:"PartKryx Version 71 · 06.12.2026",
   vehicleCredit:"Fahrzeugdaten von",
   sourceCredit:"Quellnachweise",
   diagnosticCredit:"Diagnosehinweise",
