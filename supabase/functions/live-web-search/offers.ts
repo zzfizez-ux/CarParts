@@ -107,6 +107,10 @@ export function specialistSources(vehicle:Vehicle,term:string,category:string) {
       merchant:"ATP Autoteile",snippet:"Produktseite · Preis und Lieferumfang beim Händler prüfen."}
   ];
   const make=words(vehicle.make),type=words(category);
+  if(make==="tesla"&&words(vehicle.model)==="model 3"&&type==="ladebuchsenverriegelung"&&
+      vehicle.year>=2024&&/highland|2023|2024/.test(words(vehicle.series)))
+    return [{url:"https://parts.tesla.com/catalogs/",title:"Tesla Model 3 · Ladebuchsenverriegelung",
+      merchant:"Tesla",snippet:"Model 3 ab 2024",source_kind:"manufacturer_catalogue"}];
   if(make==="saab" && words(vehicle.model)==="9 3" && type==="lenksaulenmodul" && vehicle.year>=2005 && vehicle.year<=2012)
     return [{url:"https://www.rbmsaabparts.com/saab-genuine-cim-unit-module-for-saab-9-3-2005-2012-_l_EN_r_79_p_1v10_i_2629.html",
       title:"Saab 9-3 Lenksäulenmodul (CIM) 2005–2012",merchant:"RBM Performance",snippet:"Der Anbieter nennt Fahrzeuge mit ESP."}];

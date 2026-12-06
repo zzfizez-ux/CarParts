@@ -125,7 +125,7 @@ Batteriemanagementsystem|Battery management system|Batterie Management System;BM
 Onboard-Ladegerät|Onboard charger|Onboard Charger;On Board Charger;Onboard Battery Charger;Onboard Ladegerät;Bordladegerät;Bordlader;Onboard Lader;OBC
 DC-DC-Wandler|DC-DC converter|DC DC Wandler;DCDC Wandler;Gleichspannungswandler
 Ladebuchse|Charging port|Ladeanschluss;Ladesteckdose;Ladeport;charging port;charging inlet;charge port;charge inlet
-Ladebuchsenverriegelung|Charging port lock|Stellelement Ladebuchse;Stellantrieb Ladebuchse;Ladesteckerverriegelung;CCS Verriegelung;charging port actuator;charging lock actuator;charging port latch;charge port latch;charge port lock;charge port actuator
+Ladebuchsenverriegelung|Charging port lock|Ladeanschlussverriegelung;Stellelement Ladeanschluss;Actuator Charge Port;Stellelement Ladebuchse;Stellantrieb Ladebuchse;Ladesteckerverriegelung;CCS Verriegelung;charging port actuator;charging lock actuator;charging port latch;charge port latch;charge port lock;charge port actuator
 Ladekabel|Charging cable|Ladeleitung;charging cable
 Batteriekühlung|Battery cooling|Batterie Kühlung;battery cooling
 Wärmepumpe|Heat pump|Waermepumpe;heat pump
@@ -295,6 +295,7 @@ const retailerNames={
  niveausensor:"Höhenstandssensor",
  "onboard ladegerat":"Onboard Charger OBC",
  ladebuchse:"Ladesteckdose",
+ ladebuchsenverriegelung:"Ladeanschlussverriegelung",
  tankentluftungsventil:"Aktivkohlefilterventil",
  warmepumpe:"Heat Pump"
 };

@@ -57,7 +57,8 @@ export function buildComparison({catalogue=[],products=[],sources=[]}={}){
  for(const source of sources){
   const url=comparisonUrl(source.url);if(!url||rows.has(url))continue;
   rows.set(url,{url,kind:"source",order:order++,name:text(source.title,200)||new URL(url).hostname,
-   description:text(source.snippet),merchant:new URL(url).hostname,manufacturer:"",sku:"",price:null,image:"",observedAt:"",sourceUrl:"",
+   description:text(source.snippet),merchant:source.source_kind==="manufacturer_catalogue"?text(source.merchant,120)||new URL(url).hostname:new URL(url).hostname,
+   sourceKind:text(source.source_kind,25),manufacturer:"",sku:"",price:null,image:"",observedAt:"",sourceUrl:"",
    fitment:"unconfirmed",unresolved:[],conflicts:[],condition:"",availability:"",itemCondition:"unknown",quantity:null,rating:null,shipping:null,total:null});
  }
  return [...rows.values()];

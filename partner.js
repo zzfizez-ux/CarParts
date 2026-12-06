@@ -1,4 +1,4 @@
-import {localizeStatic,restorePagePreferences,ui} from "./ui-language.js?v=67";
+import {localizeStatic,restorePagePreferences,ui} from "./ui-language.js?v=68";
 
 const translations={
   "de": {

@@ -1,14 +1,14 @@
-import {ui,uiText,refreshUiText,localizeStatic,partLabel,numberLocale,vehicleOptionLabel} from "./ui-language.js?v=67";
+import {ui,uiText,refreshUiText,localizeStatic,partLabel,numberLocale,vehicleOptionLabel} from "./ui-language.js?v=68";
 import {offerOpeningLink} from "./supabase/functions/live-web-search/product-link.mjs?v=51";
-import {garageItem,garagePrice,garageTotals,garageVehicle,garageVehicleKey,readGarageParts} from "./garage-parts.js?v=67";
-import {understandPartQuery} from "./supabase/functions/live-web-search/part-search.mjs?v=67";
-import {bindPartSearchHints,renderQueryUnderstanding} from "./smart-search-ui.js?v=67";
-import {effectiveVehicle, searchPlan, validateSearchDetails} from "./supabase/functions/live-web-search/search-guide.mjs?v=67";
-import {renderOfferComparison} from "./offer-comparison-ui.js?v=67";
-import {renderSearchGuide} from "./search-guide-ui.js?v=67";
-import "./supabase-catalog.js?v=67";
-import {availableSeries, displayModel, listedCatalogueEngines, loadSeries, selectedSeries, hasSeriesSelection, seriesEngines, updateSeriesYears, years} from "./vehicle-series.js?v=67";
-import {electricDrive,marketVehicleTerms,seriesEvidence} from "./supabase/functions/live-web-search/vehicle-fitment.mjs?v=67";
+import {garageItem,garagePrice,garageTotals,garageVehicle,garageVehicleKey,readGarageParts} from "./garage-parts.js?v=68";
+import {understandPartQuery} from "./supabase/functions/live-web-search/part-search.mjs?v=68";
+import {bindPartSearchHints,renderQueryUnderstanding} from "./smart-search-ui.js?v=68";
+import {effectiveVehicle, searchPlan, validateSearchDetails} from "./supabase/functions/live-web-search/search-guide.mjs?v=68";
+import {renderOfferComparison} from "./offer-comparison-ui.js?v=68";
+import {renderSearchGuide} from "./search-guide-ui.js?v=68";
+import "./supabase-catalog.js?v=68";
+import {availableSeries, displayModel, listedCatalogueEngines, loadSeries, selectedSeries, hasSeriesSelection, seriesEngines, updateSeriesYears, years} from "./vehicle-series.js?v=68";
+import {electricDrive,marketVehicleTerms,seriesEvidence} from "./supabase/functions/live-web-search/vehicle-fitment.mjs?v=68";
 
 const API="https://vpic.nhtsa.dot.gov/api/vehicles";
 const hasSeries = !!document.getElementById("series");
@@ -946,9 +946,9 @@ function markVinUnchecked(){
  vehicleChanged();
 }
 $("vin").addEventListener("input",markVinUnchecked);
-function choosePartSuggestion(suggestion){
+function choosePartSuggestion(suggestion,requireVehicle=false){
  const input=$("partSearch");input.dataset.selectedPart=suggestion.query;input.value=partLabel(suggestion.query);partSearchHints.clear();
- if(state.vehicle)search({query:suggestion.query});else $("partSearch").focus();
+ if(state.vehicle||requireVehicle)search({query:suggestion.query});else $("partSearch").focus();
 }
 const partSearchHints=bindPartSearchHints($("partSearch"),$("partSearchHints"),choosePartSuggestion);
 $("partSearchForm").onsubmit=event=>{event.preventDefault();search();};
@@ -958,7 +958,7 @@ $("partSearch").addEventListener("input",event=>{
  paintSearchControl($("catalogStatus").dataset.state);
 });
 $("finder").addEventListener("change",()=>{$("searchFeedback").hidden=true;});
-document.querySelectorAll(".quick-tags button").forEach(button=>button.onclick=()=>choosePartSuggestion({query:button.dataset.part}));
+document.querySelectorAll(".quick-tags button").forEach(button=>button.onclick=()=>choosePartSuggestion({query:button.dataset.part},true));
 $("browseCatalogueBtn").onclick=browseCatalogue;
 document.querySelectorAll(".quality-toggle button").forEach(b=>b.onclick=()=>{document.querySelectorAll(".quality-toggle button").forEach(x=>x.classList.remove("active"));b.classList.add("active");state.mode=b.dataset.mode;const q=$("partSearch").value.trim();if(q&&state.vehicle)renderLiveResults(q);else renderResults()});
 const T={
@@ -981,7 +981,7 @@ const T={
   comparison:"Offer comparison",
   close:"Close",
   version:"Website version",
-  versionLabel:"PartKryx Build 67 · 6 December 2026",
+  versionLabel:"PartKryx Build 68 · 6 December 2026",
   vehicleCredit:"Vehicle data by",
   sourceCredit:"Source credits",
   diagnosticCredit:"Diagnostic hints",
@@ -1028,7 +1028,7 @@ const T={
   comparison:"Angebotsvergleich",
   close:"Schließen",
   version:"Website-Version",
-  versionLabel:"PartKryx Version 67 · 06.12.2026",
+  versionLabel:"PartKryx Version 68 · 06.12.2026",
   vehicleCredit:"Fahrzeugdaten von",
   sourceCredit:"Quellnachweise",
   diagnosticCredit:"Diagnosehinweise",

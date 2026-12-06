@@ -1,8 +1,8 @@
-import {understandPartQuery} from "./supabase/functions/live-web-search/part-search.mjs?v=67";
-import {effectiveVehicle, filterApplications, searchTerm, validateSearchDetails} from "./supabase/functions/live-web-search/search-guide.mjs?v=67";
-import {catalogueEngines, catalogueParts} from "./supabase/functions/live-web-search/catalogue.mjs?v=67";
-import {seriesKey, words} from "./supabase/functions/live-web-search/vehicle-fitment.mjs?v=67";
-import {catalogueVehicle,e92Camshaft} from "./supabase/functions/live-web-search/e92-camshafts.mjs?v=67";
+import {understandPartQuery} from "./supabase/functions/live-web-search/part-search.mjs?v=68";
+import {effectiveVehicle, filterApplications, searchTerm, validateSearchDetails} from "./supabase/functions/live-web-search/search-guide.mjs?v=68";
+import {catalogueEngines, catalogueParts} from "./supabase/functions/live-web-search/catalogue.mjs?v=68";
+import {seriesKey, words} from "./supabase/functions/live-web-search/vehicle-fitment.mjs?v=68";
+import {catalogueVehicle,e92Camshaft} from "./supabase/functions/live-web-search/e92-camshafts.mjs?v=68";
 
 // PartKryx public vehicle catalogue — safe publishable key, read-only RLS-protected tables.
 // Do not put secret/service_role keys in browser code.

@@ -1,5 +1,5 @@
-import {numberLocale} from "./ui-language.js?v=67";
-import {comparisonUrl} from "./offer-comparison.js?v=53";
+import {numberLocale} from "./ui-language.js?v=68";
+import {comparisonUrl} from "./offer-comparison.js?v=68";
 
 export function garageVehicle(vehicle) {
  if (!vehicle?.make || !vehicle.model || !Number.isInteger(Number(vehicle.year)) || Number(vehicle.year)<1886) return null;

@@ -292,3 +292,15 @@ test("conflicting English axle selections are resolved before any provider reque
  assert.deepEqual(body.products,[]);
  assert.equal(calls.length,0);
 });
+
+test("the verified Tesla catalogue appears as a source when a rare charging lock has no priced offer",async()=>{
+ stub();
+ const response=await handler(request({...vehicle,make:"Tesla",model:"Model 3",series:"Model 3 (2023)",year:2024,engine:"Elektro Long Range",part:"charge port latch",category:""}));
+ const body=await response.json();
+ assert.equal(response.status,200);
+ assert.equal(body.understanding.category,"Ladebuchsenverriegelung");
+ assert.deepEqual(body.products,[]);
+ assert.equal(body.results.length,1);
+ assert.equal(body.results[0].source_kind,"manufacturer_catalogue");
+ assert.equal(body.results[0].url,"https://parts.tesla.com/catalogs/");
+});

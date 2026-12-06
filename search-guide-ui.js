@@ -1,4 +1,4 @@
-import {ui,uiText,refreshUiText,isEnglish,vehicleOptionLabel} from "./ui-language.js?v=67";
+import {ui,uiText,refreshUiText,isEnglish,vehicleOptionLabel} from "./ui-language.js?v=68";
 const labels = {
   "Vorne": "Front",
   "Hinten": "Rear",

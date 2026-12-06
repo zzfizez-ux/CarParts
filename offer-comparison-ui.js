@@ -1,5 +1,5 @@
-import {ui,partLabel,numberLocale} from "./ui-language.js?v=67";
-import {buildComparison,comparisonRecommendations,sortComparison,cheaperIdentical,pricedOffer} from "./offer-comparison.js?v=59";
+import {ui,partLabel,numberLocale} from "./ui-language.js?v=68";
+import {buildComparison,comparisonRecommendations,sortComparison,cheaperIdentical,pricedOffer} from "./offer-comparison.js?v=68";
 import {offerOpeningLink} from "./supabase/functions/live-web-search/product-link.mjs?v=51";
 
 const formats=Object.fromEntries(["de-DE","en-GB"].map(locale=>[locale,{
@@ -195,7 +195,8 @@ function sourceList(rows,hasOffers,saveControl){
  for(const row of rows){
   const item=el("li");
   item.append(link(partLabel(row.name)+" · "+row.merchant,destination(row)),
-   el("span","",row.kind==="source"?ui("Händler- oder Recherchequelle","Retailer or research source"):ui("Kein konkreter EUR-Preis verfügbar","No verified EUR price")));
+   el("span","",row.sourceKind==="manufacturer_catalogue"?ui("Herstellerkatalog · Teilenummer abgleichen","Manufacturer catalogue · check the part number"):
+    row.kind==="source"?ui("Händler- oder Recherchequelle","Retailer or research source"):ui("Kein konkreter EUR-Preis verfügbar","No verified EUR price")));
   const save=row.kind==="product"?saveControl?.(row,destination(row)):null;
   if(save)item.append(save);
   list.append(item);

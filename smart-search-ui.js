@@ -1,5 +1,5 @@
-import {ui,partLabel,isEnglish} from "./ui-language.js?v=67";
-import {understandPartQuery,suggestPartQueries} from "./supabase/functions/live-web-search/part-search.mjs?v=67";
+import {ui,partLabel,isEnglish} from "./ui-language.js?v=68";
+import {understandPartQuery,suggestPartQueries} from "./supabase/functions/live-web-search/part-search.mjs?v=68";
 const node=(tag,className,text)=>{const el=document.createElement(tag);if(className)el.className=className;if(text!==undefined)el.textContent=text;return el;};
 function chooseButton(item,onChoose,compact){
  const button=node("button","smart-search-choice");button.type="button";

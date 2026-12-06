@@ -1,4 +1,4 @@
-import {ui,uiText,partLabel,restorePagePreferences,refreshUiText} from "./ui-language.js?v=67";
+import {ui,uiText,partLabel,restorePagePreferences,refreshUiText} from "./ui-language.js?v=68";
 import {offerInput,merchantHost,merchantLink,merchantSearchLink} from "./supabase/functions/live-web-search/product-link.mjs?v=51";
 
 export async function lookupMerchantOffer(value,config,request=fetch){

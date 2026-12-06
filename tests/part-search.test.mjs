@@ -73,6 +73,7 @@ test("English sentences, axle terminology and common typos retain search constra
   "I need rear brke disks":"Bremsscheiben hinten","brake rotors for the rear axle":"Bremsscheiben hinten",
   "front-axle brake discs 312 mm":"Bremsscheiben vorne 312 mm","camshft intake":"Nockenwelle Einlass",
   "A/C compressor":"Klimakompressor","charge port latch":"Ladebuchsenverriegelung",
+  "Ladeanschlussverriegelung":"Ladebuchsenverriegelung","Actuator – charge port":"Ladebuchsenverriegelung",
  };
  for(const [input,query] of Object.entries(cases))assert.equal(understandPartQuery(input).query,query,input);
  assert.equal(understandPartQuery("brakes").status,"ambiguous");

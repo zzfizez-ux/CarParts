@@ -1,6 +1,6 @@
 import {batterySearch,batterySpecifications,exhaustPart,requestedProduct} from "./product-kind.mjs?v=60";
-import {camshaftPosition,electricDrive,hasPartNumber,isInternalEnginePart,partNumber,selectedEngineCode,seriesEvidence,transmissionConflict,words} from "./vehicle-fitment.mjs?v=67";
-import {e92Camshaft} from "./e92-camshafts.mjs?v=67";
+import {camshaftPosition,electricDrive,hasPartNumber,isInternalEnginePart,partNumber,selectedEngineCode,seriesEvidence,transmissionConflict,words} from "./vehicle-fitment.mjs?v=68";
+import {e92Camshaft} from "./e92-camshafts.mjs?v=68";
 
 const limits = {battery_technology:3, battery_capacity:3, engine:160, engine_code:16, transmission:80, oe_number:40, axle:10, side:10, equipment_code:3, camshaft_position:8};
 const enums = {battery_technology:["agm","efb"], axle:["front","rear"], side:["left","right"], camshaft_position:["intake","exhaust"]};

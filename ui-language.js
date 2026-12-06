@@ -1,4 +1,4 @@
-import {englishPartLabels} from "./supabase/functions/live-web-search/part-search.mjs?v=67";
+import {englishPartLabels} from "./supabase/functions/live-web-search/part-search.mjs?v=68";
 
 export const isEnglish=()=>typeof document!=="undefined"&&document.documentElement?.lang==="en";
 export const ui=(de,en)=>isEnglish()?en:de;
