@@ -1,5 +1,5 @@
 import {batterySearch,batterySpecifications,exhaustPart,requestedProduct} from "./product-kind.mjs?v=60";
-import {camshaftPosition,electricDrive,hasPartNumber,isInternalEnginePart,partNumber,selectedEngineCode,seriesEvidence,transmissionConflict,words} from "./vehicle-fitment.mjs?v=68";
+import {camshaftPosition,electricDrive,hasPartNumber,isInternalEnginePart,partNumber,selectedEngineCode,seriesEvidence,seriesKey,transmissionConflict,words} from "./vehicle-fitment.mjs?v=68";
 import {e92Camshaft} from "./e92-camshafts.mjs?v=68";
 
 const limits = {battery_technology:3, battery_capacity:3, engine:160, engine_code:16, transmission:80, oe_number:40, axle:10, side:10, equipment_code:3, camshaft_position:8};
@@ -98,6 +98,19 @@ export function equipmentCodes(notes) {
   return [...new Set([...groups].flatMap(group=>group[1].toUpperCase().split(/[,\s]+/).filter(v=>/^[A-Z0-9]{3}$/.test(v))))];
 }
 
+function fullyDocumentedOilFilter(row,vehicle){
+  const application=row.fitment||{};
+  // Apply the automatic match only where the catalogue records the exact
+  // generation and engine, and the full year lies within the review window.
+  return words(row.category)==="olfilter" &&
+    application.source_kind==="manufacturer_application" &&
+    application.series_keys?.includes(seriesKey(vehicle.make,vehicle.model,vehicle.series)) &&
+    application.year_from>0 && application.year_to>0 &&
+    vehicle.year>application.year_from && vehicle.year<application.year_to &&
+    Boolean(row.engine_code) && selectedEngineCode(vehicle)===words(row.engine_code) &&
+    !/\b(nur|ausser|bis|ersetzt|wahlweise|filtergehause|pr.codes?|bauzeit.*prufen)\b/i.test(words(application.notes));
+}
+
 export function assessApplication(row,vehicle,term,details={}) {
   const selected=selectedDetails(term,details),notes=String(row.fitment?.notes||""),codes=equipmentCodes(notes);
   const actual=position(row.part_name);
@@ -108,7 +121,10 @@ export function assessApplication(row,vehicle,term,details={}) {
   const numbers=[row.manufacturer_part_number,...(row.oe||[])].map(partNumber);
   const referenceMatch=!!selected.oe_number && numbers.includes(partNumber(selected.oe_number));
   if (selected.oe_number && !referenceMatch) conflicts.push("oe_number");
-  if (seriesEvidence(vehicle,row.engine)==="conflict") conflicts.push("series");
+  const applicationSeries=row.fitment?.series_keys;
+  if (applicationSeries?.length?
+      !applicationSeries.includes(seriesKey(vehicle.make,vehicle.model,vehicle.series)):
+      seriesEvidence(vehicle,row.engine)==="conflict") conflicts.push("series");
   if (row.match!=="exact") conflicts.push("engine_unconfirmed");
   if (words(vehicle.make)==="ford" && /\bschaltgetriebe\b/.test(words(row.engine)) &&
       fordGearbox(details.transmission)==="auto") conflicts.push("transmission");
@@ -123,12 +139,16 @@ export function assessApplication(row,vehicle,term,details={}) {
     row.engine_code===reviewed.code && partNumber(row.manufacturer_part_number)===reviewed.number &&
     camshaftPosition(row.part_name)===reviewed.position;
   if (reviewed && !exactCamshaft) conflicts.push("camshaft_position");
-  const catalogueMatch=exactCamshaft && !conflicts.length && !unresolved.length;
+  const resolved=!conflicts.length&&!unresolved.length;
+  const catalogueMatch=exactCamshaft&&resolved;
+  const manufacturerMatch=resolved&&fullyDocumentedOilFilter(row,vehicle);
   return {
-    status:conflicts.length ? "conflict" : catalogueMatch ? "catalogue_match" : referenceMatch && !unresolved.length ? "reference_match" : "application_found",
+    status:conflicts.length?"conflict":catalogueMatch?"catalogue_match":
+      manufacturerMatch?"manufacturer_match":referenceMatch&&resolved?"reference_match":"application_found",
     conflicts,unresolved,equipment_codes:codes,reference_match:referenceMatch,
     label:catalogueMatch ? "Passform laut BMW-Teilekatalog bestätigt" :
-      referenceMatch && !conflicts.length && !unresolved.length ? "Teilenummer und Herstelleranwendung stimmen überein"
+      manufacturerMatch ? "Passform laut Herstellerkatalog bestätigt" :
+      referenceMatch && resolved ? "Teilenummer und Herstelleranwendung stimmen überein"
       : "Herstelleranwendung gefunden · Ausführung abgleichen"
   };
 }
@@ -249,20 +269,32 @@ export function searchPlan(vehicle,term,category,details={},engines=[],applicati
   }
   if (preflight) return {status:questions.some(question=>!question.optional)?"needs_details":"ready_to_search",questions};
   const eligible=filterApplications(applications,vehicle,term,details);
+  const conditionalEngineOptions=eligible.filter(row=>row.match==="conditional"&&row.engine_code)
+    .map(row=>({value:row.engine,label:row.engine}));
+  if(engine&&!selectedEngineCode(vehicle)&&conditionalEngineOptions.length&&!questions.some(question=>question.key==="engine")&&
+      !eligible.some(row=>row.match==="exact")){
+    const options=[...new Map(conditionalEngineOptions.map(option=>[option.value,option])).values()];
+    ask("engine","Motorcode aus dem Herstellerkatalog abgleichen",
+      "Suche den Motorkennbuchstaben in den Serviceunterlagen oder lass ihn anhand der FIN beim Hersteller prüfen. Wähle die Angabe, die tatsächlich zum Fahrzeug gehört.",
+      options,true,true);
+  }
   const codes=[...new Set(eligible.flatMap(row=>row.assessment.equipment_codes))];
   if (codes.length && !selected.equipment_code)
-    ask("equipment_code","Ausstattungscode (PR-Code), falls bekannt","Nur ergänzen, wenn du den Code bereits kennst. Ohne Code kannst du Angebote ansehen; unklare Ausführungen bleiben gekennzeichnet.");
+    ask("equipment_code","Ausstattungscode (PR-Code), falls bekannt",
+      "Schau auf den Fahrzeugdatenträger in den Serviceunterlagen. Eine Werkstatt oder der Fahrzeughersteller kann die Ausstattungsdaten zur FIN abgleichen.");
   if (!selected.oe_number && !eligible.some(row=>row.assessment.status==="reference_match"))
     ask("oe_number","Teilenummer, falls bereits vorhanden","Optional: Eine Original- oder Herstellerteilenummer kann den Abgleich ergänzen. Du musst dafür keine Nummer suchen oder ein Teil ausbauen.");
+  const manufacturerMatches=eligible.filter(row=>row.assessment.status==="manufacturer_match");
   const confirmed=eligible.filter(row=>row.assessment.status==="reference_match");
   const needsAnswers=questions.some(question=>!question.optional);
   const hasApplication=eligible.some(row=>row.match==="exact");
   return {
-    status:confirmed.length?"reference_match":needsAnswers?"needs_details":hasApplication?"application_found":"needs_source",
-    questions,matched_parts:confirmed.map(row=>row.id),
-    message:confirmed.length?"Teilenummer und dokumentierte Motoranwendung stimmen überein. Weitere Ausstattungsbedingungen im Herstellerbeleg prüfen."
+    status:manufacturerMatches.length?"manufacturer_match":confirmed.length?"reference_match":needsAnswers?"needs_details":hasApplication?"application_found":"needs_source",
+    questions,matched_parts:[...manufacturerMatches,...confirmed].map(row=>row.id),
+    message:manufacturerMatches.length?"Der Hersteller führt den Artikel für die gewählte Baureihe, den Motorcode und das Baujahr auf."
+      : confirmed.length?"Teilenummer und dokumentierte Motoranwendung stimmen überein. Weitere Ausstattungsbedingungen im Herstellerbeleg prüfen."
       : needsAnswers?"Ergänze die bekannten Fahrzeugangaben für genauere Treffer. Eine Teilenummer musst du nicht kennen."
       : hasApplication?"Herstelleranwendungen zu deinen Fahrzeugangaben gefunden. Offene Ausstattungsbedingungen stehen bei den Treffern. Eine Teilenummer ist für die Suche nicht nötig."
-      : "Wir suchen mit deinen Fahrzeugangaben weiter. Eine Teilenummer ist nicht nötig. Ohne passenden Herstellerbeleg bleibt die Passform ungeprüft."
+      : "Öffne „Passform prüfen“ beim Angebot. Dort steht, welche Fahrzeugdaten du abgleichen oder hier ergänzen kannst."
   };
 }

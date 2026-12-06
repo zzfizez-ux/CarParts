@@ -18,7 +18,7 @@ export async function catalogueParts(read, engines, vehicle, term, category, all
   if (!selected.size) return [];
   const key = seriesKey(vehicle.make,vehicle.model,vehicle.series);
   const filters = {
-    select:"id,engine_id,notes,source_url,year_from,year_to,series_keys,parts!inner(id,manufacturer,part_name,manufacturer_part_number,category,source_url,oe_numbers(oe_number))",
+    select:"id,engine_id,notes,source_url,source_kind,year_from,year_to,series_keys,parts!inner(id,manufacturer,part_name,manufacturer_part_number,category,source_url,oe_numbers(oe_number))",
     engine_id:"in.("+[...selected.keys()].join(",")+")",
     "parts.verification_status":"eq.verified",
     status:"eq.verified",

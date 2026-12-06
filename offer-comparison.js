@@ -1,13 +1,11 @@
-import {googleProductLink,merchantSearchLink} from "./supabase/functions/live-web-search/product-link.mjs?v=51";
+import {merchantLink,merchantProductLink} from "./supabase/functions/live-web-search/product-link.mjs?v=71";
 import {partNumber,words} from "./supabase/functions/live-web-search/vehicle-fitment.mjs?v=68";
 const DAY=24*60*60*1000;
-const documentedFitment=["application_found","reference_match","cross_reference_found","catalogue_match"];
+const documentedFitment=["application_found","reference_match","cross_reference_found","catalogue_match","manufacturer_match"];
 export function hasFitmentEvidence({fitment,sourceUrl,conflicts=[],generalCandidate}){
  return Boolean(sourceUrl)&&!generalCandidate&&!conflicts.length&&documentedFitment.includes(fitment);
 }
-export function comparisonUrl(raw){
- try{const url=new URL(raw);if(url.protocol!=="https:"||url.username||url.password||url.port||/(^|\.)ebay\.[a-z.]+$/i.test(url.hostname))return "";if(/(^|\.)google\.[a-z.]+$/i.test(url.hostname))return googleProductLink(raw);url.hash="";return url.href;}catch{return "";}
-}
+export const comparisonUrl=merchantLink;
 const amount=value=>(typeof value==="number"||typeof value==="string"&&/^\d+(\.\d{1,2})?$/.test(value))&&Number.isFinite(Number(value))&&Number(value)>0?Number(value):null;
 const text=(value,max=1400)=>typeof value==="string"?value.slice(0,max):"";
 const key=value=>String(value||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
@@ -16,17 +14,16 @@ function ratingFact(value){
  return {value:value.value,best:value.best,worst:value.worst,count:value.count};
 }
 function productRow(item,order){
- // Also repair old comparison snapshots; an obsolete cached Google ID link must never be opened.
- const google=/^https:\/\/(?:www\.)?google\.[a-z.]+\//i.test(String(item.url||""));
- const url=comparisonUrl(google?merchantSearchLink(item.name,item.merchant):item.url);if(!url)return null;
+ const url=merchantProductLink(item.url);
+ if(!url||item.offer_link_type==="lookup")return null;
  const price=item.currency==="EUR"?amount(item.price):null,facts=item.facts||{};
  const shipping=typeof facts.shipping_price==="number"&&Number.isFinite(facts.shipping_price)&&facts.shipping_price>=0&&facts.shipping_currency==="EUR"?facts.shipping_price:null;
  return {url,kind:"product",order,name:text(item.name,200)||"Händlerangebot",description:text(item.description),
   merchant:text(item.merchant,120)||new URL(url).hostname,manufacturer:text(item.manufacturer,120),sku:text(item.sku,90),
-  price,image:comparisonUrl(item.image),offerLinkType:google?"lookup":text(item.offer_link_type,20),priceSource:text(item.price_source,120),imageSource:text(item.image_source,120),observedAt:text(item.observed_at,40),stalePrice:item.stale_price===true,factsAt:"",sourceUrl:comparisonUrl(item.source_url),
+  price,image:comparisonUrl(item.image),priceSource:text(item.price_source,120),imageSource:text(item.image_source,120),observedAt:text(item.observed_at,40),stalePrice:item.stale_price===true,factsAt:"",sourceUrl:comparisonUrl(item.source_url),
   fitment:item.fitment_status||"unconfirmed",generalCandidate:item.general_candidate===true,unresolved:Array.isArray(item.fitment_unresolved)?item.fitment_unresolved:[],
   conflicts:Array.isArray(item.fitment_conflicts)?item.fitment_conflicts:[],condition:text(item.condition),
-  oeNumbers:Array.isArray(item.oe_numbers)?item.oe_numbers.filter(number=>typeof number==="string"&&number.length<=90):[],
+  oeNumbers:[item.oe_numbers,item.fitment_proof?.oe_numbers].filter(Array.isArray).flat().filter(number=>typeof number==="string"&&number.length<=90),
   availability:text(facts.availability,60),itemCondition:text(facts.item_condition,30)||"unknown",
   quantity:Number.isInteger(facts.pack_quantity)&&facts.pack_quantity>0?facts.pack_quantity:null,
   rating:ratingFact(facts.rating),ratingSource:text(facts.rating_source,100),deliveryNote:text(facts.delivery_note,160),shipping,total:price!==null&&shipping!==null?Math.round((price+shipping)*100)/100:null};
@@ -55,6 +52,7 @@ export function buildComparison({catalogue=[],products=[],sources=[]}={}){
  const rows=new Map();let order=0;
  for(const part of catalogue){
   for(const offer of part.offers||[]){
+   if(offer.offer_link_type==="lookup")continue;
    const row=productRow({url:offer.product_url,name:[part.manufacturer,part.part_name,part.manufacturer_part_number].filter(Boolean).join(" · "),
     manufacturer:part.manufacturer,sku:part.manufacturer_part_number,description:part.part_name,merchant:offer.merchant_name,
     price:offer.price_amount,currency:offer.currency,image:offer.image_url,observed_at:offer.observed_at,
@@ -81,6 +79,7 @@ export function buildComparison({catalogue=[],products=[],sources=[]}={}){
   }
  }
  for(const source of sources){
+  if(source.source_kind!=="manufacturer_catalogue")continue;
   const url=comparisonUrl(source.url);if(!url||rows.has(url))continue;
   rows.set(url,{url,kind:"source",order:order++,name:text(source.title,200)||new URL(url).hostname,
    description:text(source.snippet),merchant:source.source_kind==="manufacturer_catalogue"?text(source.merchant,120)||new URL(url).hostname:new URL(url).hostname,

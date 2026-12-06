@@ -1,17 +1,17 @@
 // Source-backed search. Price and fitment evidence come from their respective sources.
 import {catalogueEngines, catalogueParts} from "./catalogue.mjs";
-import {offersFromWeb,searchOffers,specialistSources} from "./offers.ts";
-import type {Article, Vehicle} from "./offers.ts";
+import {offersFromWeb,searchOffers,retailerDomains,reviewedBrakeApplication,specialistSources,verifyMerchantListing} from "./offers.ts";
+import type {Article, Product, Vehicle} from "./offers.ts";
 import {hasPartNumber,isInternalEnginePart,matchesPartText,matchesSelectedEngine,mechanicalEngineConflict,modelInText,selectedEngineCode,seriesEvidence,variantConflict,words,yearConflict} from "./vehicle-fitment.mjs";
 import {siteRequest} from "../_shared/site-config.mjs";
 import {JsonBodyError, readJson} from "../_shared/read-json.mjs";
-import {conflictsWithApplications, effectiveVehicle, filterApplications, filterProducts, matchesRequestedReference, searchPlan, searchTerm, validateSearchDetails} from "./search-guide.mjs";
+import {assessApplication, conflictsWithApplications, effectiveVehicle, filterApplications, filterProducts, matchesRequestedReference, searchPlan, searchTerm, validateSearchDetails} from "./search-guide.mjs";
 import {lookupSerper,lookupShopping,organicPartsQuery,researchSourceUrl} from "./search-providers.mjs";
 import {retailerPartQuery,understandPartQuery} from "./part-search.mjs";
 import {batteryMarketQuery,shoppingProducts,shoppingQuery,combineProducts} from "./shopping-products.mjs";
 import {offerObservations} from "./offer-observations.mjs";
-import {offerInput,merchantSearchLink} from "./product-link.mjs";
-import {merchantQuery,merchantResult} from "./offer-resolver.mjs";
+import {merchantProductLink,offerInput} from "./product-link.mjs";
+import {merchantQuery,merchantResults} from "./offer-resolver.mjs";
 import {batterySearch,batterySpecifications,requestedProduct} from "./product-kind.mjs";
 import {catalogueVehicle,e92Camshaft} from "./e92-camshafts.mjs";
 
@@ -72,6 +72,12 @@ async function saveResearch(key:string, payload:any, minutes:number, checked = n
 }
 
 type ShoppingResult = Awaited<ReturnType<typeof lookupShopping>> & { checkedAt?: string; attempted?: boolean };
+type AssessedApplication=Awaited<ReturnType<typeof catalogueParts>>[number] & {assessment:ReturnType<typeof assessApplication>};
+type SearchProduct=Omit<Product,"engine_listed"> & {offer_link_type?:string; reference_part_id?:number; price_source?:string; image_source?:string};
+type SearchPlan={
+  status:string;questions:ReturnType<typeof searchPlan>["questions"];matched_parts?:number[];
+  requires_catalogue_match?:boolean;message?:string;english_message?:string;
+};
 
 // Vehicle-specific checks run after retrieving the shared provider result.
 async function queryShopping(phrase:string, secret:string):Promise<ShoppingResult> {
@@ -180,9 +186,10 @@ async function research(vehicle:Vehicle, term:string, category:string, key:strin
     console.warn("PartKryx source lookup unavailable", reviewed.status, catalogue.status);
   }
   const applications = catalogue.status==="fulfilled" ? catalogue.value : [];
-  const foundParts = [...new Map(filterApplications(applications,vehicle,term,details).map(p=>[p.id,p])).values()];
+  const eligible:AssessedApplication[]=filterApplications(applications,vehicle,term,details);
+  const foundParts = [...new Map(eligible.map(part=>[part.id,part])).values()];
   const excluded=applications.filter(part=>!foundParts.some(accepted=>accepted.id===part.id));
-  const plan = searchPlan(vehicle,term,category,details,engines,applications);
+  let plan:SearchPlan = searchPlan(vehicle,term,category,details,engines,applications);
   if (reviewedCamshaft && plan.status!=="catalogue_match") {
     return {status:"empty",products:[],results:[],references:[],search_plan:plan,provider:"none"};
   }
@@ -211,26 +218,28 @@ async function research(vehicle:Vehicle, term:string, category:string, key:strin
   const engineReferences=direct.products.filter(product=>product.engine_listed && product.metadata_status==="complete").map(product=>product.sku).filter(Boolean);
   const isMatched=(product:{part_id?:number,evidence?:string})=> !reviewedCamshaft ||
     product.evidence==="manufacturer"&&foundParts.some(part=>part.id===product.part_id && part.assessment.status==="catalogue_match");
-  const marketProducts = (batch:ShoppingResult) => filterProducts(
+  const marketProducts = (batch:ShoppingResult):SearchProduct[] => filterProducts(
     shoppingProducts(batch.results,vehicle,term,category,foundParts,details,
       batch.checkedAt ? new Date(batch.checkedAt) : new Date(),engineReferences,batch.status==="stale"),
     foundParts,term,details,excluded).filter(isMatched);
-  let market=marketProducts(shopping);
+  let candidates=marketProducts(shopping);
   let repeatedShopping=false;
   let delayedShopping=shopping.status==="stale";
   if(secret && ["live","cached"].includes(shopping.status) && batterySearch(term,category) &&
-      !details.oe_number && !foundParts.length && market.filter(product=>product.image).length<6) {
+      !details.oe_number && !foundParts.length && candidates.filter(product=>product.image).length<6) {
     const broader=batteryMarketQuery(vehicle,term,details);
     if(broader!==phrase){
       const extra=await queryShopping(broader,secret);
       repeatedShopping=extra.attempted===true || ["live","cached","stale"].includes(extra.status);
       delayedShopping=delayedShopping||extra.status==="stale";
-      const combined=combineProducts([...marketProducts(extra),...market]);
+      const combined:SearchProduct[]=combineProducts([...marketProducts(extra),...candidates]);
       const specific=combined.filter(product=>!product.general_candidate).slice(0,20);
-      market=[...specific,...combined.filter(product=>product.general_candidate).slice(0,Math.max(0,8-specific.length))];
+      candidates=[...specific,...combined.filter(product=>product.general_candidate).slice(0,Math.max(0,8-specific.length))];
     }
   }
-  const complete=filterProducts(combineProducts([...market,...direct.products]),foundParts,term,details,excluded)
+  const market=merchantClaim==="reserved" ? await verifyMarketCandidates(candidates,direct.products) : [];
+  const comparable:SearchProduct[]=filterProducts(combineProducts([...market,...direct.products]),foundParts,term,details,excluded);
+  const complete=comparable
     .filter(product=>isMatched(product)&&product.price!==null&&product.image&&!product.general_candidate&&!product.stale_price);
   const sellers=new Set(complete.map(product=>words(product.merchant.replace(/^www\./i,"").replace(/\.[a-z.]+$/i,"")).replaceAll(" ","")).filter(Boolean));
   const enough=reviewedCamshaft?complete.length>0:sellers.size>=2;
@@ -247,15 +256,29 @@ async function research(vehicle:Vehicle, term:string, category:string, key:strin
       const extra=await queryShopping(widerPhrase,secret);
       alternateStatus=extra.status;
       delayedShopping=delayedShopping||extra.status==="stale";
-      market=combineProducts([...market,...marketProducts(extra)]);
+      if(merchantClaim==="reserved")market.push(...await verifyMarketCandidates(marketProducts(extra),[...market,...direct.products,...fallback.products],1));
     }
   }
-  const products = filterProducts(combineProducts([...market,...direct.products,...fallback.products]),foundParts,term,details,excluded).filter(isMatched).map(product=>({
-    ...product,fitment_status:product.reference_part_id&&["application_found","reference_match"].includes(foundParts.find(part=>part.id===product.reference_part_id)?.assessment.status)
-      ?"cross_reference_found":foundParts.find(part=>part.id===(product.part_id||product.reference_part_id))?.assessment.status || "unconfirmed",
-    fitment_conflicts:foundParts.find(part=>part.id===(product.part_id||product.reference_part_id))?.assessment.conflicts || [],
-    fitment_unresolved:foundParts.find(part=>part.id===(product.part_id||product.reference_part_id))?.assessment.unresolved || []
-  }));
+  const partsById=new Map(foundParts.map(part=>[part.id,part]));
+  const filtered:SearchProduct[]=filterProducts(combineProducts([...market,...direct.products,...fallback.products]),foundParts,term,details,excluded);
+  const products = filtered.filter(product=>
+    isMatched(product)&&merchantProductLink(product.url)&&product.offer_link_type!=="lookup").map(product=>{
+    const reviewedBrake=reviewedBrakeApplication(vehicle,term,category,product);
+    if(reviewedBrake)return {...product,...reviewedBrake,general_candidate:false};
+    const part=partsById.get(product.part_id||product.reference_part_id);
+    const assessment=part?.assessment;
+    const crossReference=product.reference_part_id&&assessment&&["application_found","reference_match","manufacturer_match"].includes(assessment.status);
+    return {...product,
+      fitment_status:crossReference?"cross_reference_found":assessment?.status||"unconfirmed",
+      fitment_conflicts:assessment?.conflicts||[],fitment_unresolved:assessment?.unresolved||[],
+      fitment_proof:assessment?{oe_numbers:part?.oe||[],equipment_codes:assessment.equipment_codes}:undefined
+    };
+  });
+  if(!reviewedCamshaft&&products.some(product=>product.fitment_status==="manufacturer_match")){
+    plan={...plan,status:"manufacturer_match",
+      message:"Die Angebote mit Herstellerbeleg passen laut Katalog zu deiner Auswahl. Öffne den Abgleich am jeweiligen Artikel.",
+      english_message:"Manufacturer-backed offers match your selection according to the catalogue. Open the fitment check on the specific offer."};
+  }
   const observations=offerObservations(products);
   if (observations.length) {
     await database("rpc/save_catalogue_offer_observations",{},{records:observations})
@@ -263,8 +286,8 @@ async function research(vehicle:Vehicle, term:string, category:string, key:strin
   }
   const failures = [...direct.failures,...fallback.failures];
   for (const {merchant,reason} of failures) console.warn("PartKryx merchant",merchant,reason);
-  const sources=products.length||details.oe_number||details.transmission?[]:specialistSources(vehicle,term,category);
-  const results=[...new Map([...sources,...web.results].map(row=>[row.url,row])).values()];
+  const results=products.length||details.oe_number||details.transmission?[]:specialistSources(vehicle,term,category)
+    .filter(row=>row.source_kind==="manufacturer_catalogue");
   const payload = {
     products, search_plan:plan, shopping_status:shopping.status, relaxed_shopping_status:alternateStatus,
     results:reviewedCamshaft?[]:results, references:reviewedCamshaft?[]:references, web_status:web.status,
@@ -281,18 +304,52 @@ async function research(vehicle:Vehicle, term:string, category:string, key:strin
   return {...payload,status:hasResults?"live":"empty",fetched_at:checked.toISOString()};
 }
 
-async function resolveOffer(input:{name:string;merchant:string}){
-  const key=await hashKey(["merchant-offer-link-v4",input]);
-  const cached=await savedResearch(key);if(cached)return cached;
-  const fallback={status:"search",search_url:merchantSearchLink(input.name,input.merchant)};
-  if(!Deno.env.get("SERPER_API_KEY"))return fallback;
-  const claim=await database("rpc/reserve_parts_web_lookup",{},{key_hash:key});
+type MerchantCandidate={name:string;merchant:string};
+type VerifiedListing=NonNullable<Awaited<ReturnType<typeof verifyMerchantListing>>>;
+type OfferResolution={status:string;url?:string;product?:VerifiedListing;reason?:string};
+
+async function resolveOffer(value:MerchantCandidate):Promise<OfferResolution>{
+  const fallback={status:"unavailable"};
+  const input=offerInput(value);
+  if(!input)return fallback;
+  const key=await hashKey(["merchant-product-page-v1",input]);
+  const cached=await savedResearch(key).catch(()=>null);
+  if(cached)return cached;
+  const domains=retailerDomains(input.merchant),secret=Deno.env.get("SERPER_API_KEY");
+  if(!domains.length||!secret)return fallback;
+  const claim=await database("rpc/reserve_parts_web_lookup",{},{key_hash:key}).catch(()=>"provider_error");
   if(claim!=="reserved")return {...fallback,reason:claim};
-  const result=await lookupSerper(merchantQuery(input),Deno.env.get("SERPER_API_KEY"));
-  const url=merchantResult(result.results,input);
-  const payload=url?{status:"resolved",url}:{...fallback,reason:result.status};
-  await saveResearch(key,payload,url?1440:10);
+  const merchant=domains[0];
+  const result=await lookupSerper(merchantQuery({...input,merchant}),secret);
+  const attempts=merchantResults(result.results,{...input,merchant}).slice(0,2);
+  const pages=await Promise.all(attempts.map(url=>verifyMerchantListing(url,input).catch(()=>null)));
+  const product=pages.find(Boolean);
+  const payload=product?{status:"resolved",url:product.url,product}:{...fallback,reason:result.status};
+  await saveResearch(key,payload,product?60:5);
   return payload;
+}
+
+async function verifyMarketCandidates(candidates:SearchProduct[],alreadyLinked:{url:string}[],lookupLimit=3):Promise<SearchProduct[]> {
+  const linked=new Set(alreadyLinked.map(product=>merchantProductLink(product.url)));
+  const eligible=candidates.filter(product=>retailerDomains(product.merchant).length&&(!product.url||!linked.has(product.url)));
+  const withDirect=eligible.filter(product=>product.url).slice(0,8);
+  const withoutDirect=eligible.filter(product=>!product.url).slice(0,lookupLimit);
+  const [direct,resolved]=await Promise.all([
+    Promise.all(withDirect.map(async candidate=>({
+      candidate,product:await verifyMerchantListing(candidate.url,candidate).catch(()=>null)
+    }))),
+    Promise.all(withoutDirect.map(async candidate=>({candidate,product:(await resolveOffer(candidate)).product})))
+  ]);
+  if(withoutDirect.length<lookupLimit){
+    const retry=direct.filter(row=>!row.product).slice(0,lookupLimit-withoutDirect.length);
+    resolved.push(...await Promise.all(retry.map(async ({candidate})=>({candidate,product:(await resolveOffer(candidate)).product}))));
+  }
+  return [...direct,...resolved].flatMap(({candidate,product})=>{
+    if(!product)return [];
+    return [{...candidate,...product,sku:candidate.sku||product.sku,manufacturer:candidate.manufacturer||product.manufacturer,
+      image:product.image||candidate.image,offer_link_type:"merchant",price_source:product.price!==null?"Händler-Produktseite":"",
+      image_source:product.image?"Händler-Produktseite":"Google Shopping",stale_price:false}];
+  });
 }
 
 Deno.serve(async (request:Request)=>{
@@ -306,7 +363,8 @@ Deno.serve(async (request:Request)=>{
     if(p?.action==="resolve_offer"){
       const input=offerInput(p);
       if(!input||Object.keys(p).some(key=>!["action","name","merchant"].includes(key)))return json({error:"Invalid offer"},422);
-      return json(await resolveOffer(input));
+      const {status,url,reason}=await resolveOffer(input);
+      return json({status,url,reason});
     }
     if (!p || typeof p!=="object" || Array.isArray(p) || Object.keys(p).some(key=>!fields.has(key))) {
       return json({error:"Invalid input"},422);
@@ -327,14 +385,14 @@ Deno.serve(async (request:Request)=>{
     const understanding=understandPartQuery(normalize(p.part),{literal:p.literal===true});
     if(understanding.status==="ambiguous")return json({status:"needs_clarification",understanding,products:[],results:[],references:[],provider:"none"});
     const category=p.literal ? "" : understanding.category || (understanding.status==="identifier"?normalize(p.category||""):"");
-    const plan=searchPlan(vehicle,understanding.query,category,details,[],[],{preflight:true});
+    const plan:SearchPlan=searchPlan(vehicle,understanding.query,category,details,[],[],{preflight:true});
     if (plan.status==="conflict") return json({error:plan.message,search_plan:plan,understanding,products:[],results:[],references:[]},422);
     if (plan.status==="unsupported") return json({status:"empty",search_plan:plan,understanding,products:[],results:[],references:[],provider:"none"});
     if (plan.requires_catalogue_match && plan.status==="needs_details") {
       return json({status:"needs_fitment_details",search_plan:plan,understanding,products:[],results:[],references:[],provider:"none"});
     }
     const term=searchTerm(understanding.query,details);
-    const version=plan.requires_catalogue_match?"bmw-camshaft-v3":specialistSources(vehicle,term,category).length?"market-specialist-v4":"market-search-v14";
+    const version=plan.requires_catalogue_match?"bmw-camshaft-v4":"market-direct-products-v1";
     const key = await hashKey([version,Boolean(Deno.env.get("SERPER_API_KEY")),vehicle,term,category,details,p.literal===true]);
     return json({...await research(vehicle,term,category,key,details),understanding});
   } catch (error) {

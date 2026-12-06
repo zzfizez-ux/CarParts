@@ -41,9 +41,9 @@ test("fresh merchant facts retain same-product Shopping ratings and attribution"
 });
 
 
-test("missing merchant links preserve the offer with a merchant lookup, never an invented Google product page",()=>{
+test("missing merchant links stay as lookup candidates until a product URL is verified",()=>{
  const rows=shoppingProducts([{...raw,link:undefined,productId:"1234567890123456789"}],vehicle,"Getriebesteuergerät","Getriebesteuergerät");
- assert.equal(rows.length,1);assert.equal(new URL(rows[0].url).pathname,"/search");assert.ok(new URL(rows[0].url).searchParams.get("q").includes(raw.title));assert.equal(rows[0].offer_link_type,"lookup");assert.ok(!rows[0].url.includes("1234567890123456789"));
+ assert.equal(rows.length,1);assert.equal(rows[0].url,"");assert.equal(rows[0].name,raw.title);assert.equal(rows[0].offer_link_type,"lookup");
  assert.deepEqual(shoppingProducts([{...raw,source:"eBay",link:undefined,productId:"1234567890123456789"}],vehicle,"Getriebesteuergerät","Getriebesteuergerät"),[]);
 });
 

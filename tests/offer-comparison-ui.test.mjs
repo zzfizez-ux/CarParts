@@ -5,10 +5,10 @@ import {renderOfferComparison} from "../offer-comparison-ui.js";
 function setup(){const {document}=parseHTML('<html><body><section id="comparison" hidden></section></body></html>');globalThis.document=document;return document.getElementById("comparison");}
 const product={url:"https://levoil.de/filter",name:'Ölfilter <script>alert(1)</script>',merchant:"levoil",manufacturer:"MANN-FILTER",sku:"HU 7020 z",description:"Herstellerbeschreibung",price:12.9,currency:"EUR",observed_at:"2026-11-27T11:00:00Z",fitment_status:"application_found",source_url:"https://catalogue.example/part",image:"https://levoil.de/item.jpg"};
 const now=Date.parse("2026-11-27T12:00:00Z");
-test("priced offers stay in the comparison without an image; category links stay in the source section",()=>{
+test("priced offers stay in the comparison without an image and category links are omitted",()=>{
  const container=setup();renderOfferComparison(container,{products:[product,{...product,url:"https://levoil.de/missing-photo",image:""}],sources:[{url:"https://www.autodoc.de/category",title:"Thermostat-Kategorie",snippet:"Baureihe"}]},{now});
  assert.equal(container.hidden,false);assert.equal(container.querySelectorAll(".comparison-card").length,2);assert.equal(container.querySelector("script"),null);
- const extra=container.querySelector(".comparison-incomplete");assert.equal(extra.hasAttribute("open"),false);assert.equal(extra.querySelectorAll("li").length,1);
+ assert.equal(container.querySelector(".comparison-incomplete"),null);
  assert.ok(container.textContent.includes("12,90"));assert.ok(!container.querySelector(".comparison-grid").textContent.includes("Preis nicht verfügbar"));assert.ok(container.querySelector(".comparison-grid").textContent.includes("Produktfoto beim Händler ansehen"));
  assert.ok([...container.querySelectorAll("a")].every(link=>link.rel==="noopener noreferrer"));
 });
@@ -80,7 +80,7 @@ test("merchant-only offers explain how to verify the selected car and do not cla
  assert.match(guide.textContent,/Ausstattungscode/);
  assert.match(guide.textContent,/Bremssystem/);
  assert.match(guide.textContent,/FIN/);
- assert.match(card.querySelector(".comparison-buy").textContent,/Fahrzeugliste/);
+ assert.match(card.querySelector(".comparison-buy").textContent,/Produktseite öffnen und Passform prüfen/);
  assert.equal(card.querySelector(".fitment-status").dataset.fitmentState,"check");
  assert.match(card.querySelector(".fitment-status").textContent,/Passform nicht bestätigt/);
 });

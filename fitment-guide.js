@@ -1,10 +1,10 @@
 import {ui,uiText,vehicleOptionLabel} from "./ui-language.js?v=68";
-import {hasFitmentEvidence} from "./offer-comparison.js?v=69";
-import {equipmentCodes,selectedDetails} from "./supabase/functions/live-web-search/search-guide.mjs?v=68";
+import {hasFitmentEvidence} from "./offer-comparison.js?v=71";
+import {equipmentCodes,selectedDetails} from "./supabase/functions/live-web-search/search-guide.mjs?v=71";
 import {batterySearch} from "./supabase/functions/live-web-search/product-kind.mjs?v=68";
 import {camshaftPosition,words} from "./supabase/functions/live-web-search/vehicle-fitment.mjs?v=68";
 
-const exact = ["reference_match", "catalogue_match"];
+const exact = ["reference_match","catalogue_match","manufacturer_match"];
 
 export function confirmedFitment(row) {
  return hasFitmentEvidence(row) && !!row.sku && !row.unresolved?.length && exact.includes(row.fitment);
@@ -38,6 +38,7 @@ const detailNames=()=>({
  engine:ui("Motorisierung","Engine variant"), engine_code:ui("Motorcode","Engine code"),
  engine_unconfirmed:ui("Motorisierung","Engine variant"), camshaft_position:ui("Einlass oder Auslass","Intake or exhaust"),
  series:ui("Baureihe","Generation"), year:ui("Baujahr","Model year"), transmission:ui("Getriebe","Transmission"),
+ build_date:ui("Produktionsdatum","Build date"),
  oe_number:ui("Teilenummer","Part number")
 });
 

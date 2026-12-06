@@ -11,6 +11,7 @@ const labels = {
   "Teilenummer vom vorhandenen Teil, falls bekannt": "Existing part number, if known",
   "Genaue Motorisierung / Elektro-Variante": "Exact engine or electric drivetrain",
   "Ford-Motorisierung bestätigen": "Confirm Ford engine",
+  "Motorcode aus dem Herstellerkatalog abgleichen": "Match the engine code against the manufacturer catalogue",
   "Motorcode, falls bekannt": "Engine code, if known",
   "Einlass oder Auslass?": "Intake or exhaust?",
   "Vorder- oder Hinterachse?": "Front or rear axle?",
@@ -36,6 +37,7 @@ const englishHelp = {
 };
 const englishMessage = {
  catalogue_match:"The BMW parts catalogue lists the application for your vehicle and engine. Check the linked part number.",
+ manufacturer_match:"The manufacturer lists this part for the selected generation, engine code and model year.",
  reference_match:"The part number matches the documented engine application. Check the manufacturer for any remaining conditions.",
  application_found:"Manufacturer applications were found. Check the offers for any remaining equipment requirements.",
  needs_details:"Add the vehicle details you know for more precise results. A part number is optional unless needed to distinguish the exact variant.",

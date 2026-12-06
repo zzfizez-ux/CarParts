@@ -1,16 +1,17 @@
 import {ui,uiText,refreshUiText,localizeStatic,partLabel,numberLocale,vehicleOptionLabel} from "./ui-language.js?v=68";
-import {offerOpeningLink} from "./supabase/functions/live-web-search/product-link.mjs?v=51";
-import {garageItem,garagePrice,garageTotals,garageVehicle,garageVehicleKey,readGarageParts} from "./garage-parts.js?v=68";
+import {merchantProductLink} from "./supabase/functions/live-web-search/product-link.mjs?v=71";
+import {lookupMerchantOffer} from "./offer.js?v=71";
+import {garageItem,garagePrice,garageTotals,garageVehicle,garageVehicleKey,readGarageParts} from "./garage-parts.js?v=71";
 import {understandPartQuery} from "./supabase/functions/live-web-search/part-search.mjs?v=68";
 import {bindPartSearchHints,renderQueryUnderstanding} from "./smart-search-ui.js?v=68";
-import {effectiveVehicle, searchPlan, validateSearchDetails} from "./supabase/functions/live-web-search/search-guide.mjs?v=68";
-import {renderOfferComparison} from "./offer-comparison-ui.js?v=70";
-import {comparisonUrl} from "./offer-comparison.js?v=69";
+import {effectiveVehicle, searchPlan, validateSearchDetails} from "./supabase/functions/live-web-search/search-guide.mjs?v=71";
+import {renderOfferComparison} from "./offer-comparison-ui.js?v=71";
+import {comparisonUrl} from "./offer-comparison.js?v=71";
 import {createFitmentGuide,createFitmentStatus,fitmentState,withVehicleFitment} from "./fitment-guide.js?v=70";
-import {renderSearchGuide} from "./search-guide-ui.js?v=69";
-import "./supabase-catalog.js?v=68";
+import {renderSearchGuide} from "./search-guide-ui.js?v=71";
+import "./supabase-catalog.js?v=71";
 import {availableSeries, displayModel, listedCatalogueEngines, loadSeries, selectedSeries, hasSeriesSelection, manualVehicleValue, modelYearEngines, selectedVehicleField, seriesEngines, updateSeriesYears, years} from "./vehicle-series.js?v=70";
-import {electricDrive,marketVehicleTerms,seriesEvidence,words} from "./supabase/functions/live-web-search/vehicle-fitment.mjs?v=68";
+import {seriesEvidence,words} from "./supabase/functions/live-web-search/vehicle-fitment.mjs?v=68";
 
 const API="https://vpic.nhtsa.dot.gov/api/vehicles";
 const hasSeries = !!document.getElementById("series");
@@ -421,10 +422,10 @@ function inlineCatalogEmpty(term,unavailable=false){
  const box=document.createElement("div");box.className="catalog-empty";
  box.innerHTML='<div class="catalog-empty-icon" aria-hidden="true">⌕</div><h3></h3><p></p><div class="catalog-empty-query"><span></span> <strong></strong></div><button id="emptySearchAction" type="button" class="outline-btn"></button>';
  uiText(box.querySelector("h3"),()=>unavailable?ui("Angebotssuche vorübergehend nicht verfügbar","Offer search temporarily unavailable"):
-  ui("Kein Angebot für diese Suche gefunden","No offers found for this search"));
+  ui("Kein direktes Händlerangebot gefunden","No direct retailer offers found"));
  uiText(box.querySelector("p"),()=>unavailable?ui("Einige Quellen waren gerade nicht erreichbar. Probiere es in Kürze erneut.","Some sources are temporarily unavailable. Try again shortly."):
-  ui("Die verfügbaren Quellen liefern gerade keinen passenden Treffer. Ergänze Fahrzeugdaten oder probiere eine andere Teilebezeichnung.",
-   "No matching result from the available sources. Add vehicle details or try another part name."));
+  ui("Ergänze Fahrzeugdaten oder suche nach der Original-Teilenummer, wenn du sie kennst.",
+   "Add vehicle details or search by the original part number if you know it."));
  uiText(box.querySelector(".catalog-empty-query span"),()=>ui("Suchbegriff","Search term"));
  uiText(box.querySelector("strong"),()=>literalSearch?term:partLabel(term));
  const button=box.querySelector("button");
@@ -473,11 +474,10 @@ function originalText(label,text){
 function catalogOfferList(offers) {
  const byProduct=new Map();
  for(const offer of offers) {
-  const amount=Number(offer.price_amount);
-  if(!Number.isFinite(amount)||amount<=0||!/^[A-Z]{3}$/.test(offer.currency)||
-     !/^https:\/\//i.test(offer.product_url))continue;
-  const earlier=byProduct.get(offer.product_url);
-  if(!earlier||Date.parse(offer.observed_at)>=Date.parse(earlier.observed_at))byProduct.set(offer.product_url,offer);
+  const amount=Number(offer.price_amount),url=merchantProductLink(offer.product_url);
+  if(!Number.isFinite(amount)||amount<=0||!/^[A-Z]{3}$/.test(offer.currency)||!url||offer.offer_link_type==="lookup")continue;
+  const earlier=byProduct.get(url);
+  if(!earlier||Date.parse(offer.observed_at)>=Date.parse(earlier.observed_at))byProduct.set(url,{...offer,product_url:url});
  }
  const sorted=[...byProduct.values()].sort((a,b)=>a.currency.localeCompare(b.currency)||Number(a.price_amount)-Number(b.price_amount));
  if(!sorted.length)return  '<div class="catalog-item-price unavailable"><strong>'+ui("Preis nicht verfügbar","Price unavailable")+'</strong>'+
@@ -505,7 +505,7 @@ function catalogueCards(rows,liveProducts=[],term=""){
    const products=liveProducts.filter(item=>item.part_id===p.id);
    const storedImage=p.images?.find(x=>validUrl(x.image_url));
    const merchantImage=products.find(item=>validUrl(item.image));
-   const savedMerchantImage=(p.offers||[]).find(item=>validUrl(item.image_url)&&validUrl(item.product_url));
+   const savedMerchantImage=(p.offers||[]).find(item=>validUrl(item.image_url)&&merchantProductLink(item.product_url)&&item.offer_link_type!=="lookup");
    const imageUrl=storedImage?.image_url||merchantImage?.image||savedMerchantImage?.image_url;
    const photo=imageUrl&&!failedImages.has(imageUrl);
    const image=photo?'<img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="'+
@@ -608,11 +608,9 @@ function showManufacturerReferences(panel,rows,fitmentContext){
   const vehicleInfo=[row.source_vehicle_variant,row.fitment_conditions].filter(Boolean).join(" · ");
   if(vehicleInfo)uiText(detail,()=>ui("Originalangabe der Quelle","Original source details")+" · "+vehicleInfo);
   card.append(name,detail);
-  if(/^https:\/\//i.test(row.source_url)){
-   const link=document.createElement("a");
-   link.href=row.source_url;link.target="_blank";link.rel="noopener noreferrer";
-   uiText(link,()=>ui("Herstellerquelle öffnen","Open manufacturer source"));card.append(link);
-  }
+  const link=document.createElement("a");
+  link.href=comparisonUrl(row.source_url);link.target="_blank";link.rel="noopener noreferrer";
+  uiText(link,()=>ui("Herstellerquelle öffnen","Open manufacturer source"));card.append(link);
   const fitment=withVehicleFitment({name:row.part_name,sku:row.manufacturer_part_number},fitmentContext?.vehicle);
   card.append(createFitmentStatus(fitment),createFitmentGuide(fitment,fitmentContext));
   container.append(card);
@@ -652,11 +650,11 @@ async function showSharedResearch(vehicle,term,requestId,catalogue){
   }
   const catalogIds=new Set(rows.map(row=>row.id));
   if(requestId!==catalogRequest)return {};
-  const products=(data.products||[]).filter(item=>/^https:\/\//i.test(item.url)&&
+  const products=(data.products||[]).filter(item=>merchantProductLink(item.url)&&item.offer_link_type!=="lookup"&&
    (item.fitment_status==="catalogue_match"||seriesMatches(vehicle,item.name)));
   const catalogueProducts=products.filter(item=>catalogIds.has(item.part_id));
-  const references=(data.references||[]).filter(row=>seriesMatches(vehicle,row.source_vehicle_variant));
-  const links=(data.results||[]).filter(item=>/^https:\/\//i.test(item.url)&&seriesMatches(vehicle,[item.title,item.snippet].join(" ")));
+  const references=(data.references||[]).filter(row=>comparisonUrl(row.source_url)&&seriesMatches(vehicle,row.source_vehicle_variant));
+  const links=(data.results||[]).filter(item=>item.source_kind==="manufacturer_catalogue"&&comparisonUrl(item.url)&&seriesMatches(vehicle,[item.title,item.snippet].join(" ")));
   if(data.search_plan && (data.search_plan.status==="catalogue_match" ||
    !rows.some(row=>row.assessment?.status==="catalogue_match")))showSearchGuide(data.search_plan,term);
   uiText(panel,null);
@@ -766,30 +764,10 @@ async function renderSupabaseResults(term,requestId){
  }
  if(!shown&&!sources.hasProducts&&!sources.hasReferences)inlineCatalogEmpty(term,unavailable||sources.unavailable);
  else setCatalogStatus(shown?"ready":sources.hasProducts?"merchant":"research");
- if(!sources.blocked)addSearchLinks(current,term,category,preflight.requires_catalogue_match,sources.hasProducts);
+ if(!sources.blocked)addVinSearchNotice();
  return true;
 }
-function addSearchLinks(vehicle,term,category,requiresCatalogue,hasProducts){
- const grid=$("resultsGrid");
- const battery=category==="Batterie";
- if(!requiresCatalogue&&(!hasProducts||battery)){
-  const part=battery?(electricDrive(vehicle)?"Niedervolt Zusatzbatterie":"Starterbatterie"):term;
-  const query=[part,...marketVehicleTerms(vehicle),vehicle.year,vehicle.engine,searchDetails.battery_technology?.toUpperCase(),
-   searchDetails.battery_capacity&&searchDetails.battery_capacity+" Ah",searchDetails.oe_number].filter(Boolean).join(" ");
-  const url=new URL("https://www.google.com/search");
-  url.search=new URLSearchParams({q:query,tbm:"shop",hl:"de",gl:"de"}).toString();
-  const box=document.createElement("aside");box.className="web-merchant-note";
-  const link=document.createElement("a");link.href=url.href;link.target="_blank";link.rel="noopener noreferrer";
-  uiText(link,()=>ui("Weitere Angebote in Google Shopping suchen ↗","Find more offers in Google Shopping ↗"));
-  box.append(link);
-  if(battery){
-   const source=document.createElement("a");source.href="https://www.varta-automotive.com/de-de/batteriesuche";
-   source.target="_blank";source.rel="noopener noreferrer";
-   uiText(source,()=>ui("Batterie am Fahrzeug abgleichen ↗","Check battery fitment ↗"));
-   box.append(" · ",source);
-  }
-  grid.prepend(box);
- }
+function addVinSearchNotice(){
  if(vinInput().vin){
   const confirmed=vinResult.status==="matched",notice=document.createElement("div");notice.className="vin-results-disclaimer";
   uiText(notice,()=>confirmed?
@@ -797,7 +775,7 @@ function addSearchLinks(vehicle,term,category,requiresCatalogue,hasProducts){
     "VIN vehicle details checked. Confirm the engine code, build date and equipment for the specific part."):
    ui("Die Suche nutzt deine Fahrzeugauswahl. Für den VIN-Abgleich klicke auf „VIN jetzt prüfen“.",
     "The search uses your vehicle selection. To cross-check the VIN, select “Check VIN”."));
-  grid.prepend(notice);
+  $("resultsGrid").prepend(notice);
  }
 }
 async function renderLiveResults(term){
@@ -1336,9 +1314,8 @@ function garageSaveButton(item){
 }
 function garageOfferActions(vehicle){
  return {saveControl:(row,url)=>{
-  const lookup=row.offerLinkType==="lookup";
   const status=fitmentState(row);
-  const item=garageItem({...row,url:lookup?row.url:url,lookup,quantity:1,
+  const item=garageItem({...row,url,quantity:1,
    fitment:status==="confirmed"?row.fitment:status==="conflict"?"conflict":"unconfirmed"},vehicle);
   return item?garageSaveButton(item):null;
  }};
@@ -1455,16 +1432,39 @@ function openGarage(restoreFocus){
     const photo=node("img");photo.src=item.image;photo.alt="";photo.loading="lazy";photo.referrerPolicy="no-referrer";
     photo.addEventListener("error",()=>photo.remove(),{once:true});pic.append(photo);
    }
-   const link=node("a","garage-product-link",item.kind==="reference"?ui("Herstellerbeleg ↗","Manufacturer source ↗"):item.lookup?ui("Angebot suchen ↗","Find offer ↗"):ui("Zum Händler ↗","Open retailer ↗"));
-   link.href=(item.lookup&&offerOpeningLink(item.name,item.merchant))||item.url;link.target="_blank";link.rel="noopener noreferrer";
    const seen=item.observedAt?ui(" · Stand "," · Checked ")+new Date(item.observedAt).toLocaleDateString(numberLocale()):"";
    const price=item.price===null?ui("Preis beim Händler","Check retailer price"):garagePrice(item.price)+ui(" je Angebot"," per offer")+seen;
    const fitment=item.fitment==="conflict"?ui("Passt nicht zur gespeicherten Fahrzeugauswahl","Does not fit the saved vehicle"):
-    ["catalogue_match","reference_match","application_found","cross_reference_found"].includes(item.fitment)
+    ["catalogue_match","manufacturer_match","reference_match","application_found","cross_reference_found"].includes(item.fitment)
     ?ui("Herstelleranwendung dokumentiert","Manufacturer application documented"):ui("Passform prüfen","Check fitment");
    info.append(node("strong","",partLabel(item.name)),node("p","garage-muted",[item.sku,item.merchant].filter(Boolean).join(" · ")),
-    node("p","garage-item-price",item.kind==="reference"?ui("Herstellerreferenz","Manufacturer reference"):price),node("small","garage-muted",fitment),link);
-   if(item.price!==null&&item.quantity>1)info.append(node("small","garage-line-total",garagePrice(garageTotals([item]).subtotal)+ui(" für "," for ")+unitCount(item.quantity)));
+    node("p","garage-item-price",item.kind==="reference"?ui("Herstellerreferenz","Manufacturer reference"):
+     item.lookup?ui("Händlerlink fehlt","Retailer link missing"):price),node("small","garage-muted",fitment));
+   if(item.lookup){
+    const retry=node("button","garage-product-link",ui("Produktseite suchen","Find product page"));
+    retry.type="button";
+    retry.onclick=async()=>{
+     retry.disabled=true;
+     uiText(retry,()=>ui("Produktseite wird gesucht …","Looking for the product page …"));
+     const url=await lookupMerchantOffer(item,window.CARPARTS_SUPABASE_CONFIG);
+     const current=readGarageParts(preference(partStorageKey,"[]"));
+     const existing=current.find(row=>row.id===item.id);
+     if(!existing)return;
+     const updated=garageItem({...existing,url,lookup:false,price:null,observedAt:""},existing.vehicle,existing.savedAt);
+     if(updated&&saveGarageParts([...current.filter(row=>row.id!==existing.id&&row.id!==updated.id),updated])){
+      if(partsDialog.open&&partsDialog.classList.contains("garage-dialog"))openGarage();
+      return;
+     }
+     uiText(retry,()=>ui("Keine Produktseite gefunden · erneut suchen","No product page found · try again"));
+     retry.disabled=false;
+    };
+    info.append(retry);
+   }else{
+    const link=node("a","garage-product-link",item.kind==="reference"?ui("Herstellerbeleg ↗","Manufacturer source ↗"):ui("Zum Händler ↗","Open retailer ↗"));
+    link.href=item.url;link.target="_blank";link.rel="noopener noreferrer";
+    info.append(link);
+   }
+   if(!item.lookup&&item.price!==null&&item.quantity>1)info.append(node("small","garage-line-total",garagePrice(garageTotals([item]).subtotal)+ui(" für "," for ")+unitCount(item.quantity)));
    const actions=node("div","garage-part-controls");
    if(item.kind==="product"){
     const quantity=node("select");quantity.setAttribute("aria-label",ui("Menge für ","Quantity for ")+partLabel(item.name)+(item.merchant?ui(" bei "," at ")+item.merchant:""));
@@ -1527,4 +1527,4 @@ document.addEventListener("partkryx:language",()=>{
  }
 });
 updateGarageCount();
-years();loadMakes();loadEngines();updatePartsCoverage();updateRegistryEvidence();updateVinUI();renderResults();
+years();loadMakes();loadEngines();updateVinUI();vehicleChanged();

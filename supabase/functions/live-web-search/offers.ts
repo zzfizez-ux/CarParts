@@ -1,7 +1,9 @@
 import {exhaustPart,requestedProduct} from "./product-kind.mjs";
 import {money, offerFacts} from "./offer-facts.mjs";
-import {parseHTML} from "npm:linkedom@0.18.12";
+import {DOMParser} from "npm:linkedom@0.18.12";
 import {estoreProduct,matchesCamshaftProduct,microdataProduct} from "./merchant-product.mjs";
+import {merchantHost,merchantProductLink} from "./product-link.mjs";
+import {sameMerchantArticle} from "./offer-resolver.mjs";
 import {hasPartNumber,isInternalEnginePart,matchesPartText,matchesPosition,matchesSelectedEngine,mechanicalEngineConflict,modelInText,partNumber,selectedEngineCode,seriesEvidence,seriesKey,variantConflict,words,yearConflict} from "./vehicle-fitment.mjs";
 
 const frankfurt = "shop.autoersatzteile-frankfurt.de";
@@ -13,6 +15,8 @@ const stores: Record<string,string> = {
   "www.kfzteile24.de":"kfzteile24", "www.kfzparts24.de":"KfzParts24",
   "www.motointegrator.de":"Motointegrator", "www.autoteiledirekt.de":"Autoteile Direkt",
   "www.filter-technik.de":"Filter-Technik",
+  "www.avp-shop.de":"AVP Shop", "shop.ahw-shop.de":"ahw-shop",
+  "www.bmc-sportluftfilter.de":"BMC-Sportluftfilter.de", "www.myparto.com":"myparto",
   "www.x1-autoteile.de":"X1 Autoteile", "autoteile-bielefeld.com":"Autoteile Bielefeld",
   "www.pkwteile.de":"PKWteile", "www.mister-auto.de":"Mister-Auto", "www.daparto.de":"Daparto",
   "www.cs-parts.de":"CS-Parts", "www.baum-bmwshop24.de":"Baum BMWshop24",
@@ -39,6 +43,8 @@ const articlePages: Record<string,string[]> = {
   HU6004X:["https://www.kfzparts24.de/de/i360493/mann-filter-oelfilter/864602","https://levoil.de/produkt/mann-filter-oelfilter-hu-6004-x-passend-fuer-bmw-1er-f20-3er-e90-f30-5er-f10-x1-x3-x5-diesel-n47-n57/"],
   HU60141Z:["https://levoil.de/produkt/mann-filter-oelfilter-hu-6014-1-z-passend-fuer-bmw-3er-g20-f30-5er-g30-x3-g01-1er-f20-b47-b48-b57-b58/"],
   W71294:["https://www.atp-autoteile.de/de/product/986309-mann-filter-oelfilter"],
+  W71295:["https://www.atp-autoteile.de/de/product/1117083-mann-filter-oelfilter",
+    "https://www.motointegrator.de/artikel/1071966-oelfilter-mann-filter-w-71295"],
   PU8014:["https://www.autodoc.de/mann-filter/11928707"],
   "11317563663":["https://www.baum-bmwshop24.de/p/bmw-einlassnockenwelle-11317563663","https://www.hubauer-shop.de/de/einlassnockenwelle-11317563663.html","https://www.estore-central.com/part/11317563663/"],
   "11317563665":["https://www.baum-bmwshop24.de/p/bmw-auslassnockenwelle-11317563665","https://www.estore-central.com/part/11317563665/"],
@@ -59,7 +65,7 @@ const sciroccoRExhaust=[
 const focusRear = {
   sku:"08.A725.11",
   source:"https://www.bremboparts.com/europe/de/catalogue/ford-focus-iii-2-0-st/000055540-1",
-  wagonSource:"https://www.bremboparts.com/europe/en/catalogue/ford-focus-iii-turnier-2-0-st/000055485-1",
+  wagonSource:"https://www.bremboparts.com/europe/de/catalogue/ford-focus-iii-turnier-2-0-st/000055485-1",
   urls:[
     "https://www.atp-autoteile.de/de/product/3790940-brembo-bremsscheibe-voll-hinten",
     "https://www.atp-autoteile.de/de/product/4376562-brembo-2x-bremsscheibe-voll-hinten",
@@ -68,7 +74,7 @@ const focusRear = {
   ]
 };
 function focusStWagon(vehicle:Vehicle) {
-  return /\b(?:wagon|turnier|kombi)\b/.test(words(vehicle.series+" "+vehicle.variant));
+  return seriesKey(vehicle.make,vehicle.model,vehicle.series)==="focus iii turnier" || /\b(?:wagon|turnier|kombi)\b/.test(words(vehicle.series));
 }
 function isFocusStRear(vehicle:Vehicle,term:string,category:string) {
   const engine=words(vehicle.engine);
@@ -76,10 +82,21 @@ function isFocusStRear(vehicle:Vehicle,term:string,category:string) {
   return words(vehicle.make)==="ford" && /^focus(?: st)?$/.test(words(vehicle.model)) &&
     ["focus iii","focus iii turnier"].includes(series) &&
     vehicle.year>=2012 && vehicle.year<=(focusStWagon(vehicle)?2020:2017) &&
+    !/\b(?:rs|limousine|sedan|saloon|awd|4wd|4x4|allrad)\b/.test(words(vehicle.series+" "+vehicle.variant)) &&
+    (!/\b(?:wagon|turnier|kombi|estate)\b/.test(words(vehicle.variant))||focusStWagon(vehicle)) &&
     /\b2 0l?\b/.test(engine) && /\b(?:250 (?:ps|hp)|184 kw)\b/.test(engine) &&
     !/\b(?:tdci|diesel|rs)\b/.test(engine) &&
     /\b(?:hinten|hinterachse|rear)\b/.test(words(term)) &&
     matchesPartText("Bremsscheiben hinten",term,category);
+}
+export function reviewedBrakeApplication(vehicle:Vehicle,term:string,category:string,offer:{name:string;sku:string;manufacturer:string}) {
+  if(!isFocusStRear(vehicle,term,category) || !/\bbrembo\b/.test(words(offer.manufacturer+" "+offer.name)) ||
+     !hasPartNumber(offer.name+" "+offer.sku,focusRear.sku))return;
+  const through=focusStWagon(vehicle)?2019:2017;
+  const yearPending=vehicle.year===2012||vehicle.year>through;
+  return {fitment_status:yearPending?"application_found":"manufacturer_match",fitment_conflicts:[],
+    fitment_unresolved:yearPending?["build_date"]:[],source_url:focusStWagon(vehicle)?focusRear.wagonSource:focusRear.source,
+    sku:focusRear.sku,manufacturer:"Brembo",fitment_proof:{axle:"rear",diameter_mm:271}};
 }
 function sciroccoRPages(vehicle:Vehicle,term:string,category:string):Page[] {
   const type=exhaustPart(term,category);
@@ -99,10 +116,10 @@ function sciroccoRPages(vehicle:Vehicle,term:string,category:string):Page[] {
   });
   return pages;
 }
-export function specialistSources(vehicle:Vehicle,term:string,category:string) {
+export function specialistSources(vehicle:Vehicle,term:string,category:string):{url:string; title:string; merchant:string; snippet:string; source_kind?:string}[] {
   if(isFocusStRear(vehicle,term,category))return [
     {url:focusStWagon(vehicle)?focusRear.wagonSource:focusRear.source,title:"Ford Focus III 2.0 ST · Brembo 08.A725.11 · Bremsscheibe hinten, 271 mm",
-      merchant:"Brembo",snippet:"Herstelleranwendung für den Focus III ST mit 184 kW."},
+      merchant:"Brembo",snippet:"Herstelleranwendung für den Focus III ST mit 184 kW.",source_kind:"manufacturer_catalogue"},
     {url:focusRear.urls[0],title:"Ford Focus III · BREMBO 08.A725.11 Bremsscheibe hinten",
       merchant:"ATP Autoteile",snippet:"Produktseite · Preis und Lieferumfang beim Händler prüfen."}
   ];
@@ -133,7 +150,7 @@ export type Article = {
 };
 type Page = {reviewedExhaust?: string; url:string; article?:Article; reviewed222?:boolean; reviewedFocusRear?:boolean; context?:string; expectedSku?:string};
 type SourceFailure = {merchant:string; reason:string};
-type Product = {
+export type Product = {
   name:string; price:number|null; currency:string; image:string; url:string; merchant:string;
   description:string; manufacturer:string; facts:ReturnType<typeof offerFacts>; metadata_status:string; part_id?:number; sku:string; condition:string; source_url:string; evidence:string; engine_listed:boolean; observed_at:string
   general_candidate?:boolean; stale_price?:boolean;
@@ -152,6 +169,18 @@ export function merchantUrl(raw:string, base?:string) {
   url.hash = "";
   return url;
 }
+
+export function retailerDomains(merchant:string) {
+  const domain=merchantHost(merchant),brand=words(merchant).replaceAll(" ","");
+  return Object.keys(stores).filter(host=>{
+    const simple=host.replace(/^www\./,"");
+    return domain ? simple===domain || simple.endsWith("."+domain)
+      : words(stores[host]).replaceAll(" ","")===brand || simple.split(".")[0].replaceAll("-","")===brand;
+  });
+}
+
+const parseShopDocument=(html:string)=>new DOMParser().parseFromString(html,"text/html");
+type ShopDocument=ReturnType<typeof parseShopDocument>;
 
 async function shopPage(input:string) {
   let url = merchantUrl(input);
@@ -183,7 +212,7 @@ async function shopPage(input:string) {
         html += decoder.decode(value,{stream:true});
       }
     } finally { reader.releaseLock(); }
-    return {doc:parseHTML(html+decoder.decode()).document,url};
+    return {doc:parseShopDocument(html+decoder.decode()),url};
   }
   throw new Error("redirect");
 }
@@ -204,7 +233,7 @@ function is222Search(vehicle:Vehicle, term:string, category:string) {
       partNumber(term)==="A2224212612");
 }
 
-function metadata(doc:ReturnType<typeof parseHTML>["document"], key:string) {
+function metadata(doc:ShopDocument, key:string) {
   const value = doc.querySelector('meta[property="'+key+'"],meta[name="'+key+'"],[itemprop="'+key+'"][content]');
   return value?.getAttribute("content") || "";
 }
@@ -217,8 +246,7 @@ function reviewedMechanicalPages(vehicle:Vehicle, term:string, category:string):
   return [{url:"https://www.cs-parts.de/Nockenwellenmodul-04L103044AE",expectedSku:"04L103044AE"}];
 }
 
-async function product(source:Page, vehicle:Vehicle, term:string, category:string, loaded?:Awaited<ReturnType<typeof shopPage>>):Promise<Product|null> {
-  const {doc,url} = loaded||await shopPage(source.url);
+function merchantItems(doc:ShopDocument,url:URL,includeMicrodata=false) {
   const nodes = [];
   for (const script of doc.querySelectorAll('script[type="application/ld+json"]')) {
     try {
@@ -231,34 +259,70 @@ async function product(source:Page, vehicle:Vehicle, term:string, category:strin
     } catch { /* Other metadata on the page may still contain the product. */ }
   }
   const productNodes=nodes.filter(node=>node && [node["@type"]].flat().some(t=>t==="Product"||t==="https://schema.org/Product"));
-  if (!productNodes.length || source.reviewedExhaust) {
+  if (!productNodes.length || includeMicrodata) {
     const selector=["www.rbmperformance.com","www.rbmsaabparts.com"].includes(url.hostname) ? '.detail-produit[itemscope][itemtype="http://data-vocabulary.org/Product"]'
-      : ["www.emiauto.eu","www.kfzparts24.de","www.aze-tuning.de","dein-sportauspuff.de","sportauspuff-guenstiger.de","wojstoperformance.de"].includes(url.hostname)
+      : ["www.emiauto.eu","www.kfzparts24.de","www.aze-tuning.de","dein-sportauspuff.de","sportauspuff-guenstiger.de","wojstoperformance.de","www.avp-shop.de","shop.ahw-shop.de"].includes(url.hostname)
       ? '[itemscope][itemtype$="/Product"]' : undefined;
     const structured=microdataProduct(doc,selector) || (url.hostname==="www.estore-central.com"?estoreProduct(doc):undefined);
     if (structured) productNodes.push(structured);
   }
+  return productNodes;
+}
+
+function merchantDetails(doc:ShopDocument,url:URL,item:any) {
+  const pageOffers=[item?.offers].flat().filter(value=>value && typeof value==="object");
+  const matchingOffers=pageOffers.filter(value=>httpsUrl(value.url,url.href)?.href===url.href);
+  const offer=pageOffers.length===1 ? pageOffers[0] : matchingOffers.length===1 ? matchingOffers[0] : undefined;
+  const ambiguous=pageOffers.length>1&&!offer;
+  const parsedPrice=ambiguous ? null : money(offer?.price ?? (metadata(doc,"product:price:amount") || metadata(doc,"price")));
+  const currency=String(offer?.priceCurrency || metadata(doc,"product:price:currency") || metadata(doc,"priceCurrency"));
+  const price=currency==="EUR" && parsedPrice!==null && parsedPrice>0 ? parsedPrice : null;
+  const image=[item?.image].flat()[0];
+  const imageRaw=(typeof image==="string" ? image : image?.url || image?.contentUrl) || metadata(doc,"og:image");
+  const photo=typeof imageRaw==="string" ? httpsUrl(imageRaw,url.href) : null;
+  const listingTitle=String(item?.name || doc.querySelector("h1")?.textContent || "").trim();
+  const name=url.hostname==="ovoko.de" ? listingTitle.replace(/,\s*[\d.,\s]+\s*€\s*\|\s*OVOKO$/i,"") : listingTitle;
+  const sku=String(item?.mpn || item?.sku || metadata(doc,"mpn") || metadata(doc,"sku") || "");
+  const brand=typeof item?.brand==="string" ? item.brand : item?.brand?.name;
+  return {name,sku,brand,price,currency:price===null?"":currency,image:photo?.href||"",facts:offerFacts(item,offer),
+    metadata_status:price!==null&&photo?"complete":price!==null?"price_only":photo?"image_only":"identity_only"};
+}
+
+export async function verifyMerchantListing(raw:string,input:{name:string;merchant:string}) {
+  const link=merchantProductLink(raw),domains=retailerDomains(input.merchant);
+  if(!link||!domains.includes(new URL(link).hostname))return null;
+  const {doc,url}=await shopPage(link);
+  const destination=merchantProductLink(url.href);
+  if(!destination||!domains.includes(url.hostname))return null;
+  const canonicalProduct=(raw:string)=>{
+    const link=merchantProductLink(httpsUrl(raw,url.href)?.href||"");
+    if(!link||url.hostname!=="shop.ahw-shop.de")return link;
+    const canonical=new URL(link);
+    canonical.searchParams.delete("c");
+    return canonical.href;
+  };
+  const items=merchantItems(doc,url);
+  const matches=items.filter(item=>item.url&&canonicalProduct(item.url)===canonicalProduct(destination));
+  const item=matches.length===1 ? matches[0] : items.length===1 && !items[0].url ? items[0] : null;
+  if(!item?.name)return null;
+  const {name,sku,brand,...details}=merchantDetails(doc,url,item);
+  if(!sameMerchantArticle(input.name,name,[name,sku,decodeURIComponent(url.pathname)].join(" ")))return null;
+  return {...details,name:name.slice(0,200),sku:sku.slice(0,90),manufacturer:String(brand||"").slice(0,120),merchant:stores[url.hostname],
+    url:canonicalProduct(destination),observed_at:new Date().toISOString()};
+}
+
+async function product(source:Page, vehicle:Vehicle, term:string, category:string, loaded?:Awaited<ReturnType<typeof shopPage>>):Promise<Product|null> {
+  const {doc,url} = loaded||await shopPage(source.url);
+  const productNodes=merchantItems(doc,url,!!source.reviewedExhaust);
   const requiredNumber=source.article?.manufacturer_part_number||source.reviewedExhaust||(source.reviewedFocusRear?focusRear.sku:undefined);
   const item=requiredNumber
     ? productNodes.find(node=>hasPartNumber([node.name,node.mpn,node.sku].join(" "),requiredNumber))
     : productNodes.length===1 ? productNodes[0] : productNodes.find(node=>httpsUrl(node.url)?.href===url.href);
   if(item?.url && httpsUrl(item.url,url.href)?.href!==url.href && !source.article)throw new Error("product_metadata");
-  const pageOffers=[item?.offers].flat().filter(value=>value && typeof value==="object");
-  const matchingOffers=pageOffers.filter(value=>httpsUrl(value.url,url.href)?.href===url.href);
-  const offer=pageOffers.length===1 ? pageOffers[0] : matchingOffers.length===1 ? matchingOffers[0] : undefined;
-  const ambiguous=pageOffers.length>1&&!offer;
-  const parsedPrice = ambiguous ? null : money(offer?.price ?? (metadata(doc,"product:price:amount") || metadata(doc,"price")));
-  const currency = String(offer?.priceCurrency || metadata(doc,"product:price:currency") || metadata(doc,"priceCurrency"));
-  const image = [item?.image].flat()[0];
-  const imageRaw = (typeof image==="string" ? image : image?.url || image?.contentUrl) || metadata(doc,"og:image");
-  const photo = typeof imageRaw==="string" ? httpsUrl(imageRaw,url.href) : null;
-  const listingTitle=String(item?.name || doc.querySelector("h1")?.textContent || "").trim();
-  const name=url.hostname==="ovoko.de" ? listingTitle.replace(/,\s*[\d.,\s]+\s*€\s*\|\s*OVOKO$/i,"") : listingTitle;
+  const {name,sku,brand,...details}=merchantDetails(doc,url,item);
   if (!name || (!item && !source.article)) throw new Error("product_metadata");
-  const price=currency==="EUR" && parsedPrice!==null && parsedPrice>0 ? parsedPrice : null;
 
   if(!requestedProduct(name,term,category))return null;
-  const sku = String(item?.mpn || item?.sku || metadata(doc,"mpn") || metadata(doc,"sku") || "");
   const identity = [name,sku,decodeURI(url.pathname)].join(" ");
   const detail=url.hostname==="www.cs-parts.de" ? doc.querySelector('[itemprop="mainEntity"] #tab-description .desc')?.cloneNode(true) : null;
   for (const lineBreak of detail?.querySelectorAll("br") || []) lineBreak.replaceWith(" ");
@@ -308,12 +372,10 @@ async function product(source:Page, vehicle:Vehicle, term:string, category:strin
     : engineListed ? "Der Händler führt deinen Motorcode auf. Einbaulage und Ausführung vor der Bestellung beim Händler abgleichen."
     : "Fahrzeuganwendung beim Händler prüfen. Motor, Ausstattung und OE-Nummer am Fahrzeug abgleichen.");
   return {
-    description,
-    name:name.slice(0,200), price, currency:price===null?"":currency, image:photo?.href||"",
-    manufacturer:(article?.manufacturer || (typeof item?.brand==="string"?item.brand:item?.brand?.name) || "").slice(0,120),
-    facts:offerFacts(item,offer),metadata_status:price!==null&&photo?"complete":price!==null?"price_only":photo?"image_only":"identity_only", url:url.href, merchant:stores[url.hostname],
+    ...details,description,name:name.slice(0,200),
+    manufacturer:(article?.manufacturer || brand || "").slice(0,120),url:url.href,merchant:stores[url.hostname],
     part_id:article?.part_id,
-    sku:(article?.manufacturer_part_number || source.reviewedExhaust || sku).slice(0,90), condition,
+    sku:(article?.manufacturer_part_number || (source.reviewedFocusRear ? focusRear.sku : undefined) || source.reviewedExhaust || sku).slice(0,90), condition,
     source_url:article?.source_url||(source.reviewedFocusRear?(focusStWagon(vehicle)?focusRear.wagonSource:focusRear.source):""), evidence:article ? "manufacturer" : "merchant", engine_listed:engineListed,
     observed_at:new Date().toISOString()
   };

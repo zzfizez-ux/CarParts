@@ -8,11 +8,11 @@ const cars = [
 ];
 
 const assets = new URL("./data/showroom/", import.meta.url);
-const assetUrl = path => new URL(path+"?v=69", assets).href;
+const assetUrl = path => new URL(path+"?v=71", assets).href;
 let viewerModule;
 function prepareViewer() {
   if (!viewerModule) viewerModule = import(new URL("vendor/model-viewer.min.js",assets).href).then(({ModelViewerElement}) => {
-    ModelViewerElement.meshoptDecoderLocation = new URL("vendor/meshopt_decoder.module.js",assets).href;
+    ModelViewerElement.meshoptDecoderLocation = assetUrl("vendor/meshopt_decoder.js");
   }).catch(error => { viewerModule=undefined; throw error; });
   return viewerModule;
 }
@@ -32,7 +32,7 @@ function turntable(image,car) {
   canvas.height=image.naturalHeight/rows;
   canvas.tabIndex=0;
   canvas.setAttribute("role","img");
-  canvas.setAttribute("aria-label",car.name+" in der 360°-Ansicht. Mit den Pfeiltasten drehen.");
+  canvas.setAttribute("aria-label",car.name+ui(" in der 360°-Ansicht. Mit den Pfeiltasten drehen."," in 360° view. Use arrow keys to rotate."));
   const context=canvas.getContext("2d");
   let frame=0, dragStart;
   function rotate(step) {
@@ -44,7 +44,7 @@ function turntable(image,car) {
   }
   const controls=document.createElement("div");
   controls.className="showroom-turntable-tools";
-  for(const [step,label,sign] of [[-1,"Nach links drehen","←"],[1,"Nach rechts drehen","→"]]) {
+  for(const [step,label,sign] of [[-1,ui("Nach links drehen","Rotate left"),"←"],[1,ui("Nach rechts drehen","Rotate right"),"→"]]) {
     const button=document.createElement("button");
     button.type="button";
     button.textContent=sign;
@@ -122,6 +122,7 @@ export function startShowroom(root) {
     status.textContent=copy[viewerStatus];
     const canvas=viewer.querySelector("canvas");
     if(canvas)canvas.setAttribute("aria-label",car.name+ui(" in der 360°-Ansicht. Mit den Pfeiltasten drehen."," in 360° view. Use arrow keys to rotate."));
+    viewer.querySelector("model-viewer")?.setAttribute("alt",car.name+ui(" von allen Seiten"," from all angles"));
     for(const [button,label] of [...viewer.querySelectorAll(".showroom-turntable-tools button")].map((btn,i)=>[btn,i?ui("Nach rechts drehen","Rotate right"):ui("Nach links drehen","Rotate left")]))button.setAttribute("aria-label",label);
   };
   const setStatus=value=>{viewerStatus=value;updateText();};
@@ -181,9 +182,9 @@ export function startShowroom(root) {
     try { await prepareViewer(); } catch { clearTimeout(timeout);await showTurntable();return; }
     if(generation!==viewerGeneration||fallbackStarted){clearTimeout(timeout);return;}
     const model=document.createElement("model-viewer");
-    for (const [attribute,value] of Object.entries({alt:car.name+" von allen Seiten", "camera-controls":"", "touch-action":"pan-y",
-      "interaction-prompt":"none","rotation-per-second":"11deg","shadow-intensity":"1", "shadow-softness":"0.85",
-      "environment-image":"neutral","camera-orbit":"35deg 68deg 99%","min-camera-orbit":"auto 22deg 75%","max-camera-orbit":"auto 87deg 200%"}))
+    for (const [attribute,value] of Object.entries({alt:car.name+ui(" von allen Seiten"," from all angles"), "camera-controls":"", "touch-action":"pan-y",
+      "interaction-prompt":"none","rotation-per-second":"11deg","shadow-intensity":"0.85", "shadow-softness":"0.85",
+      "environment-image":"neutral","exposure":"0.92","camera-orbit":"35deg 68deg 99%","min-camera-orbit":"auto 22deg 75%","max-camera-orbit":"auto 87deg 200%"}))
       model.setAttribute(attribute,value);
     model.toggleAttribute("auto-rotate",automatic);
     model.addEventListener("load",()=>{

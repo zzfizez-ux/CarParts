@@ -28,7 +28,7 @@ function stub({electric=false,directUnavailable=false,equipmentCase=false,partia
    assert.equal(options.headers["X-API-KEY"],"serper-private-test");
    if(u.pathname==="/shopping"){
     const offers=electric?[{title:"Inverter Tesla Model 3 (2023)",link:"https://levoil.de/tesla-inverter/",source:"levoil",price:"12,90 €",imageUrl:"https://levoil.de/inverter.jpg"}]:[];
-    if(twoShoppingSellers)offers.push({...offers[0],source:"Zweites Fachgeschäft",link:"https://example.com/tesla-inverter/"});
+    if(twoShoppingSellers)offers.push({...offers[0],source:"Motointegrator",link:"https://www.motointegrator.de/tesla-inverter/"});
     return Response.json({shopping:offers});
    }
    if(secondMerchant)return Response.json({organic:[{link:"https://www.motointegrator.de/artikel/hu-7020-z",title:"MANN-FILTER HU 7020 z Ölfilter",snippet:"Ölfilter HU 7020 z online kaufen"}]});
@@ -184,13 +184,15 @@ test("a rare part retries with its retailer name without accepting another gener
  const name="Widerstand, Innenraumgebläse Ford Focus III";
  globalThis.fetch=async(raw,options={})=>{
   const url=new URL(raw);
+  if(url.hostname==="www.motointegrator.de"&&url.pathname==="/artikel/widerstand-342094")
+   return html({...product,name,mpn:"342094",offers:{price:"29.90",priceCurrency:"EUR"}});
   if(url.hostname!=="google.serper.dev")return defaultFetch(raw,options);
   const {q}=JSON.parse(options.body);paid.push([url.pathname,q]);
   if (url.pathname==="/search")return Response.json({organic:[
    {link:"https://shop.example/login",title:name,snippet:"Ersatzteil"},
    {link:"https://shop.example/fahrzeuge/ford",title:"Ford Fahrzeugübersicht",snippet:name}
   ]});
-  const listing={title:name,link:"https://shop.example/widerstand-342094",price:"29,90 €",imageUrl:"https://shop.example/342094.jpg",source:"Händler"};
+  const listing={title:name,link:"https://www.motointegrator.de/artikel/widerstand-342094",price:"29,90 €",imageUrl:"https://www.motointegrator.de/342094.jpg",source:"Motointegrator"};
   return Response.json({shopping:q.startsWith("Widerstand Innenraumgebläse")?
    [listing,{...listing,title:"Widerstand, Innenraumgebläse Ford Focus IV",link:"https://shop.example/focus-iv"}]:[]});
  };
@@ -269,13 +271,13 @@ test("a specialist category resolves only its actual unconfirmed offers, with me
 });
 
 
-test("Focus III ST rear brake search exposes the exact Brembo and retailer pages without requiring an OE number",async()=>{
+test("Focus III ST rear brake search shows the exact Brembo source and verifies retailer pages before listing them",async()=>{
  const calls=stub();
  const focus={make:"Ford",model:"Focus",series:"Focus III",year:2016,engine:"2.0 ST 250 PS",variant:"",part:"rear brake discs"};
  const result=await (await handler(request(focus))).json();
  assert.ok(calls.some(url=>url.includes("/brembo/12812202")));
  assert.ok(result.results.some(row=>row.url.includes("000055540-1")&&row.title.includes("271 mm")));
- assert.ok(result.results.some(row=>row.url.includes("/3790940-")));
+ assert.ok(calls.some(url=>url.includes("/3790940-")));assert.deepEqual(result.products,[]);
  const modelSpecific=await (await handler(request({...focus,model:"Focus ST",series:"Focus ST 5 doors (2014)",engine:"2.0L EcoBoost 6MT FWD (250 HP)"}))).json();
  assert.ok(modelSpecific.results.some(row=>row.url.includes("000055540-1")));
  for(const change of [{part:"front brake discs"},{engine:"2.0 TDCi 185 PS"},{series:"Focus IV"}]){

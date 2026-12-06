@@ -4,8 +4,8 @@ import {buildComparison,comparisonRecommendations,recommendationEligible,sortCom
 const now=Date.parse("2026-11-27T12:00:00Z");
 const product={url:"https://levoil.de/item/",name:"MANN Ölfilter",price:10,currency:"EUR",manufacturer:"MANN-FILTER",sku:"HU 7020 z",image:"https://levoil.de/item.jpg",observed_at:"2026-11-27T11:00:00Z",fitment_status:"application_found",source_url:"https://catalogue.example/hu-7020-z",facts:{item_condition:"new",rating:{value:4.8,best:5,worst:1,count:20},pack_quantity:1,shipping_price:4.9,shipping_currency:"EUR"}};
 const row=(value={})=>buildComparison({products:[{...product,...value}]})[0];
-test("partial product facts and every safe source survive without inventing zero prices or photos",()=>{
- const rows=buildComparison({products:[{...product,price:null,image:""}],sources:[{url:product.url+"#reviews",title:"duplicate"},{url:"https://www.autodoc.de/category",title:"Kategorie",price:1,image:"https://example.org/category.jpg"},{url:"javascript:alert(1)"},{url:"https://example.org:8443/product"},{url:"https://name:password@example.org/product"},{url:"https://www.ebay.de/itm/1"}]});
+test("products without prices and manufacturer sources remain visible without fictitious prices or photos",()=>{
+ const rows=buildComparison({products:[{...product,price:null,image:""}],sources:[{url:product.url+"#reviews",title:"duplicate"},{url:"https://www.autodoc.de/category",title:"Kategorie"},{url:"https://catalogue.example/part",title:"Herstellerbeleg",price:1,image:"https://example.org/category.jpg",source_kind:"manufacturer_catalogue"},{url:"javascript:alert(1)",source_kind:"manufacturer_catalogue"},{url:"https://example.org:8443/product"},{url:"https://name:password@example.org/product"},{url:"https://www.ebay.de/itm/1"}]});
  assert.equal(rows.length,2);assert.equal(rows[0].price,null);assert.equal(rows[0].image,"");assert.equal(rows[1].kind,"source");assert.equal(rows[1].price,null);assert.equal(rows[1].image,"");
  assert.equal(comparisonRecommendations(rows,now).price,null);
 });

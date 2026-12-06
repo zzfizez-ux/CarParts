@@ -1,7 +1,6 @@
 import {ui,partLabel,numberLocale} from "./ui-language.js?v=68";
-import {buildComparison,comparisonRecommendations,sortComparison,cheaperIdentical,pricedOffer} from "./offer-comparison.js?v=69";
-import {confirmedFitment,createFitmentGuide,createFitmentStatus,fitmentLabel,fitmentState,withVehicleFitment} from "./fitment-guide.js?v=70";
-import {offerOpeningLink} from "./supabase/functions/live-web-search/product-link.mjs?v=51";
+import {buildComparison,comparisonRecommendations,sortComparison,cheaperIdentical,pricedOffer} from "./offer-comparison.js?v=71";
+import {confirmedFitment,createFitmentGuide,createFitmentStatus,fitmentLabel,fitmentState,withVehicleFitment} from "./fitment-guide.js?v=71";
 
 const formats=Object.fromEntries(["de-DE","en-GB"].map(locale=>[locale,{
  euros:new Intl.NumberFormat(locale,{style:"currency",currency:"EUR"}),
@@ -38,13 +37,11 @@ function fitmentNote(text){
    ui("Fahrzeugzuordnung beim Verkäufer prüfen.","Check vehicle fitment with the retailer.")
  })[text]||ui("Originalangabe der Quelle","Original source details")+" · "+text;
 }
-const destination=row=>row.offerLinkType==="lookup"?offerOpeningLink(row.name,row.merchant)||row.url:row.url;
 const priceDate=value=>Number.isFinite(Date.parse(value))?formats[numberLocale()].date.format(new Date(value)):"";
 const offerLink=row=>fitmentState(row)==="conflict"
- ? link(ui("Händlerangaben ansehen ↗","View retailer details ↗"),destination(row),"comparison-table-link")
- : link(row.offerLinkType==="lookup"?ui("Händlerlink suchen ↗","Find seller link ↗"):
- confirmedFitment(row)?ui("Angebot beim Händler öffnen ↗","Open retailer offer ↗"):
-  ui("Fahrzeugliste beim Händler prüfen ↗","Check the retailer’s vehicle list ↗"),destination(row),"comparison-buy");
+ ? link(ui("Händlerangaben ansehen ↗","View retailer details ↗"),row.url,"comparison-table-link")
+ : link(confirmedFitment(row)?ui("Angebot beim Händler öffnen ↗","Open retailer offer ↗"):
+  ui("Produktseite öffnen und Passform prüfen ↗","Open product page and check fitment ↗"),row.url,"comparison-buy");
 
 function el(tag,className,content){
  const node=document.createElement(tag);
@@ -115,7 +112,7 @@ function card(row,offers,recommendations,onPhotoError,saveControl,compareButton,
  if(cheaper)body.append(link(ui("Gleiches Teil und gleicher Lieferumfang bei ","Same part and pack size at ")+cheaper.merchant+" · "+euros.format(cheaper.price),cheaper.url,"comparison-alternative"));
 
  const actions=el("div","comparison-actions");
- const save=saveControl?.(row,destination(row));
+ const save=saveControl?.(row,row.url);
  if(save)actions.append(save);
  actions.append(offerLink(row));
  if(row.sourceUrl)actions.append(link(ui("Herstellerbeleg ↗","Manufacturer source ↗"),row.sourceUrl));
@@ -140,7 +137,7 @@ function featuredPanel(recommendations,onPhotoError){
   el("p","comparison-featured-price",euros.format(row.price)+" · "+row.merchant),el("p","",rating(row)));
  body.append(el("p","comparison-featured-reason",ui("Warum empfohlen · ","Why this is recommended · ")+fitmentLabel(row)+
   ui(". Der Vergleich berücksichtigt mindestens 4 von 5 Sternen und mindestens 5 Produktbewertungen.",". Requires at least 4 out of 5 stars and at least 5 product reviews.")));
- body.append(link(ui("Empfohlenes Angebot ansehen ↗","See recommended offer ↗"),destination(row),"comparison-buy"));
+ body.append(link(ui("Empfohlenes Angebot ansehen ↗","See recommended offer ↗"),row.url,"comparison-buy"));
  panel.append(visual,body);
  return panel;
 }
@@ -190,11 +187,11 @@ function sourceList(rows,hasOffers,saveControl,fitmentContext){
  for(const row of rows){
   const item=el("li");
   item.dataset.url=row.url;
-  item.append(link(partLabel(row.name)+" · "+row.merchant,destination(row)),
+  item.append(link(partLabel(row.name)+" · "+row.merchant,row.url),
    el("span","",row.sourceKind==="manufacturer_catalogue"?ui("Herstellerkatalog · Teilenummer abgleichen","Manufacturer catalogue · check the part number"):
     row.kind==="source"?ui("Händler- oder Recherchequelle","Retailer or research source"):ui("Kein konkreter EUR-Preis verfügbar","No verified EUR price")));
   if(row.kind==="product")item.append(createFitmentStatus(row),createFitmentGuide(row,fitmentContext));
-  const save=row.kind==="product"?saveControl?.(row,destination(row)):null;
+  const save=row.kind==="product"?saveControl?.(row,row.url):null;
   if(save)item.append(save);
   list.append(item);
  }
