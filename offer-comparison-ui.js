@@ -1,5 +1,6 @@
 import {ui,partLabel,numberLocale} from "./ui-language.js?v=68";
-import {buildComparison,comparisonRecommendations,sortComparison,cheaperIdentical,pricedOffer} from "./offer-comparison.js?v=68";
+import {buildComparison,comparisonRecommendations,sortComparison,cheaperIdentical,pricedOffer} from "./offer-comparison.js?v=69";
+import {confirmedFitment,createFitmentGuide,fitmentLabel} from "./fitment-guide.js?v=69";
 import {offerOpeningLink} from "./supabase/functions/live-web-search/product-link.mjs?v=51";
 
 const formats=Object.fromEntries(["de-DE","en-GB"].map(locale=>[locale,{
@@ -8,15 +9,6 @@ const formats=Object.fromEntries(["de-DE","en-GB"].map(locale=>[locale,{
 }]));
 const euros={format:value=>formats[numberLocale()].euros.format(value)};
 const conditions=()=>({new:ui("Neuware laut Anbieter","New, according to seller"),used:ui("Gebraucht laut Anbieter","Used, according to seller"),refurbished:ui("Überholt laut Anbieter","Refurbished, according to seller"),damaged:ui("Beschädigt laut Anbieter","Damaged, according to seller"),unknown:ui("Zustand beim Händler prüfen","Check condition with seller")});
-const unresolvedNames=()=>({axle:ui("Achse","Axle"),side:ui("Einbauseite","Installation side"),source:ui("Herstellerquelle","Manufacturer source"),equipment_code:ui("Ausstattungscode","Equipment code"),engine:ui("Motor","Engine"),engine_code:ui("Motorcode","Engine code"),camshaft_position:ui("Einlass oder Auslass","Intake or exhaust"),series:ui("Baureihe","Generation"),year:ui("Baujahr","Model year"),transmission:ui("Getriebe","Transmission")});
-const fitmentLabels=()=>({
- catalogue_match:ui("Passform laut BMW-Teilekatalog bestätigt","Fitment confirmed by the BMW parts catalogue"),
- reference_match:ui("Teilenummer & Herstelleranwendung abgeglichen","Part number and manufacturer application checked"),
- cross_reference_found:ui("OE-Referenz dokumentiert · Ausführung abgleichen","OE reference documented · check exact variant"),
- application_found:ui("Herstelleranwendung · Ausführung abgleichen","Manufacturer application · check exact variant")
-});
-const fitment=row=>row.generalCandidate?ui("Allgemeiner Produkttreffer · Passform offen","General result · fitment unconfirmed"):
- fitmentLabels()[row.fitment]||ui("Angebot gefunden · Passform noch prüfen","Offer found · check fitment");
 const shipping=row=>row.shipping===null?ui("Beim Händler prüfen","Check with retailer"):euros.format(row.shipping);
 const total=row=>row.total===null?ui("Versand noch offen","Shipping unknown"):euros.format(row.total);
 const quantity=row=>row.quantity?row.quantity+ui(" Stück pro Angebot",row.quantity===1?" unit per offer":" units per offer"):ui("Stück / Satz beim Händler prüfen","Check pack size with seller");
@@ -48,7 +40,9 @@ function fitmentNote(text){
 }
 const destination=row=>row.offerLinkType==="lookup"?offerOpeningLink(row.name,row.merchant)||row.url:row.url;
 const priceDate=value=>Number.isFinite(Date.parse(value))?formats[numberLocale()].date.format(new Date(value)):"";
-const offerLink=row=>link(row.offerLinkType==="lookup"?ui("Händlerlink suchen ↗","Find seller link ↗"):ui("Beim Händler bestellen ↗","Open retailer product page ↗"),destination(row),"comparison-buy");
+const offerLink=row=>link(row.offerLinkType==="lookup"?ui("Händlerlink suchen ↗","Find seller link ↗"):
+ confirmedFitment(row)?ui("Angebot beim Händler öffnen ↗","Open retailer offer ↗"):
+  ui("Fahrzeugliste beim Händler prüfen ↗","Check the retailer’s vehicle list ↗"),destination(row),"comparison-buy");
 
 function el(tag,className,content){
  const node=document.createElement(tag);
@@ -71,7 +65,7 @@ function photo(row,onError){
  return image;
 }
 
-function card(row,offers,recommendations,onPhotoError,saveControl,compareButton,photoFailed){
+function card(row,offers,recommendations,onPhotoError,saveControl,compareButton,photoFailed,fitmentContext){
  const article=el("article","comparison-card");article.dataset.url=row.url;
  const visual=el("div","comparison-visual");
  if(row.image){
@@ -85,9 +79,9 @@ function card(row,offers,recommendations,onPhotoError,saveControl,compareButton,
  if(recommendations.featured?.url===row.url)badges.append(el("span","comparison-badge comparison-recommended-badge",ui("Empfohlen","Recommended")));
  if(recommendations.price?.url===row.url)badges.append(el("span","comparison-badge",ui("Preis-Tipp","Price pick")));
  if(badges.childElementCount)body.append(badges);
- body.append(el("p","comparison-merchant",row.merchant),el("h3","",partLabel(row.name)),el("p","comparison-fitment",fitment(row)));
- if(row.unresolved.length)body.append(el("p","comparison-open",ui("Offen · ","Still needed · ")+row.unresolved.map(item=>unresolvedNames()[item]||item).join(", ")));
+ body.append(el("p","comparison-merchant",row.merchant),el("h3","",partLabel(row.name)),el("p","comparison-fitment",fitmentLabel(row)));
  if(row.manufacturer||row.sku)body.append(el("p","comparison-detail",[row.manufacturer,row.sku&&ui("Art.-Nr. ","Part no. ")+row.sku].filter(Boolean).join(" · ")));
+ body.append(createFitmentGuide(row,fitmentContext));
  const price=el("div","comparison-price");
  price.append(el("strong","",euros.format(row.price)),el("span","",row.priceSource?ui("Artikelpreis · ","Item price · ")+priceSource(row.priceSource):ui("Artikelpreis laut Händler","Retailer item price")));
  if(row.total!==null)price.append(el("span","comparison-delivered",euros.format(row.total)+ui(" inkl. ausgewiesenem Versand (DE)"," including listed German delivery")));
@@ -142,7 +136,7 @@ function featuredPanel(recommendations,onPhotoError){
  visual.append(photo(row,onPhotoError));
  body.append(el("span","comparison-badge comparison-recommended-badge",ui("Empfohlen","Recommended")),el("h3","",partLabel(row.name)),
   el("p","comparison-featured-price",euros.format(row.price)+" · "+row.merchant),el("p","",rating(row)));
- body.append(el("p","comparison-featured-reason",ui("Warum empfohlen · ","Why this is recommended · ")+fitment(row)+
+ body.append(el("p","comparison-featured-reason",ui("Warum empfohlen · ","Why this is recommended · ")+fitmentLabel(row)+
   ui(". Der Vergleich berücksichtigt mindestens 4 von 5 Sternen und mindestens 5 Produktbewertungen.",". Requires at least 4 out of 5 stars and at least 5 product reviews.")));
  body.append(link(ui("Empfohlenes Angebot ansehen ↗","See recommended offer ↗"),destination(row),"comparison-buy"));
  panel.append(visual,body);
@@ -166,7 +160,7 @@ function comparisonTable(rows){
  const body=el("tbody");
  for(const [label,getValue] of [
   [ui("Artikelpreis","Item price"),row=>euros.format(row.price)],[ui("Versand (DE)","Shipping (DE)"),shipping],[ui("Gesamt","Total"),total],
-  [ui("Passform","Fitment"),fitment],[ui("Lieferumfang","Pack size"),quantity],[ui("Zustand","Condition"),condition],[ui("Bewertung","Rating"),rating],
+  [ui("Passform","Fitment"),fitmentLabel],[ui("Lieferumfang","Pack size"),quantity],[ui("Zustand","Condition"),condition],[ui("Bewertung","Rating"),rating],
   [ui("Preisstand","Price checked"),row=>priceDate(row.observedAt)||ui("Abrufzeit unbekannt","Time checked unknown")]
  ]){
   const tr=el("tr"),th=el("th","",label);
@@ -187,16 +181,18 @@ function comparisonTable(rows){
  return viewport;
 }
 
-function sourceList(rows,hasOffers,saveControl){
+function sourceList(rows,hasOffers,saveControl,fitmentContext){
  const details=el("details","comparison-incomplete");
  details.open=!hasOffers;
  details.append(el("summary","",ui("Weitere Händler- und Recherchequellen (","More retailer and research sources (")+rows.length+")"));
  const list=el("ul");
  for(const row of rows){
   const item=el("li");
+  item.dataset.url=row.url;
   item.append(link(partLabel(row.name)+" · "+row.merchant,destination(row)),
    el("span","",row.sourceKind==="manufacturer_catalogue"?ui("Herstellerkatalog · Teilenummer abgleichen","Manufacturer catalogue · check the part number"):
     row.kind==="source"?ui("Händler- oder Recherchequelle","Retailer or research source"):ui("Kein konkreter EUR-Preis verfügbar","No verified EUR price")));
+  if(row.kind==="product")item.append(createFitmentGuide(row,fitmentContext));
   const save=row.kind==="product"?saveControl?.(row,destination(row)):null;
   if(save)item.append(save);
   list.append(item);
@@ -317,7 +313,7 @@ export function renderOfferComparison(container,data={},options={}){
    count.setAttribute("role","status");
    container.append(count);
   }
-  const makeCard=row=>card(row,offers,recommendations,onPhotoError,options.saveControl,offers.length>=2?compareButton(row):null,failed.has(row.url));
+  const makeCard=row=>card(row,offers,recommendations,onPhotoError,options.saveControl,offers.length>=2?compareButton(row):null,failed.has(row.url),options.fitmentContext);
   const specific=visible.filter(row=>!row.generalCandidate),general=visible.filter(row=>row.generalCandidate);
   if(specific.length){
    const grid=el("div","comparison-grid");
@@ -325,7 +321,7 @@ export function renderOfferComparison(container,data={},options={}){
   }
   if(general.length){
    const section=el("section","comparison-general"),grid=el("div","comparison-grid");
-   section.append(el("h4","",ui("Weitere Produkttreffer","Other product results")),el("p","",ui("Die Passform dieser Angebote ist offen.","Check fitment for these offers.")));
+   section.append(el("h4","",ui("Weitere Produkttreffer","Other product results")));
    grid.append(...general.map(makeCard));
    section.append(grid);container.append(section);
   }
@@ -342,7 +338,10 @@ export function renderOfferComparison(container,data={},options={}){
    }
    container.append(empty);
   }
-  if(sources.length)container.append(sourceList(sources,offers.length>0,options.saveControl));
+  if(sources.length){
+   container.append(sourceList(sources,offers.length>0,options.saveControl,options.fitmentContext));
+   if(!offers.length&&sources.every(row=>row.kind==="source"))container.append(createFitmentGuide({},options.fitmentContext));
+  }
 
   const method=el("details","comparison-method");
   method.append(el("summary","",ui("Preise und Empfehlungen","Pricing and recommendations")),

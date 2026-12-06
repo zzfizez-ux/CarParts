@@ -186,6 +186,23 @@ body.dark .hero { background: radial-gradient(ellipse at 82% 48%, #223040, trans
 .comparison-empty button { margin-top: 9px; }
 .comparison-offer-details { margin-top: 0; }
 .comparison-offer-details .comparison-facts { margin: 8px 0 0; }
+.fitment-guide {
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--soft-text);
+  font-size: 13px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.fitment-guide > summary { cursor: pointer; color: var(--ink); font-weight: 750; }
+.fitment-guide > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.fitment-guide > p { margin: 8px 0 0; color: var(--soft-text); }
+.fitment-guide > ol { display: grid; gap: 7px; margin: 8px 0 0; padding-inline-start: 20px; }
+.comparison-incomplete .fitment-guide li { display: list-item; }
+.legacy-catalogue .fitment-guide { margin-top: 12px; }
 .comparison-actions { flex-wrap: wrap; align-items: center; gap: 8px; }
 .comparison-actions .comparison-buy, .garage-save { display: inline-flex; align-items: center; min-height: 42px; }
 .garage-save {

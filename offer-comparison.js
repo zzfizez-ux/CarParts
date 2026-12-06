@@ -1,5 +1,10 @@
 import {googleProductLink,merchantSearchLink} from "./supabase/functions/live-web-search/product-link.mjs?v=51";
+import {partNumber,words} from "./supabase/functions/live-web-search/vehicle-fitment.mjs?v=68";
 const DAY=24*60*60*1000;
+const documentedFitment=["application_found","reference_match","cross_reference_found","catalogue_match"];
+export function hasFitmentEvidence({fitment,sourceUrl,conflicts=[],generalCandidate}){
+ return Boolean(sourceUrl)&&!generalCandidate&&!conflicts.length&&documentedFitment.includes(fitment);
+}
 export function comparisonUrl(raw){
  try{const url=new URL(raw);if(url.protocol!=="https:"||url.username||url.password||url.port||/(^|\.)ebay\.[a-z.]+$/i.test(url.hostname))return "";if(/(^|\.)google\.[a-z.]+$/i.test(url.hostname))return googleProductLink(raw);url.hash="";return url.href;}catch{return "";}
 }
@@ -21,9 +26,28 @@ function productRow(item,order){
   price,image:comparisonUrl(item.image),offerLinkType:google?"lookup":text(item.offer_link_type,20),priceSource:text(item.price_source,120),imageSource:text(item.image_source,120),observedAt:text(item.observed_at,40),stalePrice:item.stale_price===true,factsAt:"",sourceUrl:comparisonUrl(item.source_url),
   fitment:item.fitment_status||"unconfirmed",generalCandidate:item.general_candidate===true,unresolved:Array.isArray(item.fitment_unresolved)?item.fitment_unresolved:[],
   conflicts:Array.isArray(item.fitment_conflicts)?item.fitment_conflicts:[],condition:text(item.condition),
+  oeNumbers:Array.isArray(item.oe_numbers)?item.oe_numbers.filter(number=>typeof number==="string"&&number.length<=90):[],
   availability:text(facts.availability,60),itemCondition:text(facts.item_condition,30)||"unknown",
   quantity:Number.isInteger(facts.pack_quantity)&&facts.pack_quantity>0?facts.pack_quantity:null,
   rating:ratingFact(facts.rating),ratingSource:text(facts.rating_source,100),deliveryNote:text(facts.delivery_note,160),shipping,total:price!==null&&shipping!==null?Math.round((price+shipping)*100)/100:null};
+}
+
+function documentedArticle(row,catalogue) {
+ const number=partNumber(row.sku);
+ if(row.generalCandidate||row.conflicts.length||number.length<4||!/\d/.test(number)||!row.manufacturer)return row;
+ const maker=words(row.manufacturer);
+ const matches=catalogue.filter(part=>words(part.manufacturer)===maker&&partNumber(part.manufacturer_part_number)===number);
+ if(matches.length!==1)return row;
+ const [part]=matches;
+ const evidence={
+  fitment:part.assessment?.status,unresolved:part.assessment?.unresolved||[],conflicts:part.assessment?.conflicts||[],
+  sourceUrl:comparisonUrl(part.fitment?.source_url||part.source_url),
+  condition:part.fitment?.notes||part.engine||row.condition,oeNumbers:part.oe||[],
+ };
+ if(!hasFitmentEvidence(evidence))return row;
+ if(hasFitmentEvidence(row)&&["reference_match","catalogue_match"].includes(row.fitment))
+  return {...row,oeNumbers:evidence.oeNumbers,unresolved:[...new Set([...evidence.unresolved,...row.unresolved])]};
+ return {...row,...evidence,unresolved:[...new Set([...evidence.unresolved,...row.unresolved])]};
 }
 
 // A current retailer response replaces an older observation, including a withdrawn price.
@@ -35,22 +59,24 @@ export function buildComparison({catalogue=[],products=[],sources=[]}={}){
     manufacturer:part.manufacturer,sku:part.manufacturer_part_number,description:part.part_name,merchant:offer.merchant_name,
     price:offer.price_amount,currency:offer.currency,image:offer.image_url,observed_at:offer.observed_at,
     source_url:part.fitment?.source_url||part.source_url,condition:part.fitment?.notes||part.engine,
-    fitment_status:part.assessment?.status,fitment_unresolved:part.assessment?.unresolved,fitment_conflicts:part.assessment?.conflicts,
+    fitment_status:part.assessment?.status,fitment_unresolved:part.assessment?.unresolved,fitment_conflicts:part.assessment?.conflicts,oe_numbers:part.oe,
     facts:{availability:offer.availability}},order++);
    if(!row)continue;
    const prior=rows.get(row.url);if(!prior||Date.parse(row.observedAt)>=Date.parse(prior.observedAt))rows.set(row.url,row);
   }
  }
  for(const item of products){
-  const row=productRow(item,order++);if(!row)continue;
+  const product=productRow(item,order++);if(!product)continue;
+  const row=documentedArticle(product,catalogue);
   const prior=rows.get(row.url);
   const older=prior&&Number.isFinite(Date.parse(prior.observedAt))&&Number.isFinite(Date.parse(row.observedAt))&&Date.parse(row.observedAt)<Date.parse(prior.observedAt);
   if(!older)rows.set(row.url,{...row,order:prior?.order??row.order});
-  else if(Date.parse(prior.observedAt)-Date.parse(row.observedAt)<=60*60*1000){
+  else if(Date.parse(prior.observedAt)-Date.parse(row.observedAt)<=60*60*1000&&
+     key(prior.manufacturer)&&key(prior.manufacturer)===key(row.manufacturer)&&key(prior.sku)&&key(prior.sku)===key(row.sku)){
    // Preserve recent product facts while keeping the newest observed article price.
    // The two observation times stay separate and visible.
-   rows.set(row.url,{...row,price:prior.price,image:prior.image||row.image,observedAt:prior.observedAt,stalePrice:prior.stalePrice,factsAt:row.observedAt,
-    fitment:prior.fitment,unresolved:prior.unresolved,conflicts:prior.conflicts,order:prior.order,
+   rows.set(row.url,{...prior,...row,price:prior.price,image:prior.image||row.image,observedAt:prior.observedAt,stalePrice:prior.stalePrice,factsAt:row.observedAt,
+    order:prior.order,
     total:prior.price!==null&&row.shipping!==null?Math.round((prior.price+row.shipping)*100)/100:null});
   }
  }
@@ -59,14 +85,13 @@ export function buildComparison({catalogue=[],products=[],sources=[]}={}){
   rows.set(url,{url,kind:"source",order:order++,name:text(source.title,200)||new URL(url).hostname,
    description:text(source.snippet),merchant:source.source_kind==="manufacturer_catalogue"?text(source.merchant,120)||new URL(url).hostname:new URL(url).hostname,
    sourceKind:text(source.source_kind,25),manufacturer:"",sku:"",price:null,image:"",observedAt:"",sourceUrl:"",
-   fitment:"unconfirmed",unresolved:[],conflicts:[],condition:"",availability:"",itemCondition:"unknown",quantity:null,rating:null,shipping:null,total:null});
+   fitment:"unconfirmed",unresolved:[],conflicts:[],oeNumbers:[],condition:"",availability:"",itemCondition:"unknown",quantity:null,rating:null,shipping:null,total:null});
  }
  return [...rows.values()];
 }
 export function recommendationEligible(row,now=Date.now()){
  const age=now-Date.parse(row.observedAt);
- return completeOffer(row)&&!row.stalePrice&&["application_found","reference_match","cross_reference_found","catalogue_match"].includes(row.fitment)&&
-  !row.conflicts.length&&!row.unresolved.length&&Number.isFinite(age)&&age>=-5*60*1000&&age<=DAY&&
+ return completeOffer(row)&&!row.stalePrice&&hasFitmentEvidence(row)&&!!row.sku&&!row.unresolved.length&&Number.isFinite(age)&&age>=-5*60*1000&&age<=DAY&&
   !/outofstock|soldout|discontinued|preorder|backorder|nicht.*lieferbar|ausverkauft/i.test(row.availability.replace(/[\s_-]/g,""))&&
   ["new","unknown"].includes(row.itemCondition);
 }

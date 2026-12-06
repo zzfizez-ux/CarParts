@@ -1,5 +1,4 @@
 import {ui} from "./ui-language.js?v=68";
-import {restoreShowroomMaterials} from "./showroom-materials.js";
 const cars = [
   {key:"x5",name:"BMW X5",series:"G05 · SUV",author:"BMW Car IT",source:"https://github.com/bmwcarit/digital-car-3d"},
   {key:"m3",name:"BMW M3 Competition",series:"G80 · Sportlimousine",author:"Drifter Models",
@@ -9,6 +8,7 @@ const cars = [
 ];
 
 const assets = new URL("./data/showroom/", import.meta.url);
+const assetUrl = path => new URL(path+"?v=69", assets).href;
 let viewerModule;
 function prepareViewer() {
   if (!viewerModule) viewerModule = import(new URL("vendor/model-viewer.min.js",assets).href).then(({ModelViewerElement}) => {
@@ -27,17 +27,20 @@ function webglAvailable() {
 
 function turntable(image,car) {
   const canvas=document.createElement("canvas");
-  canvas.width=416;
-  canvas.height=234;
+  const columns=6, rows=4, frameCount=columns*rows;
+  canvas.width=image.naturalWidth/columns;
+  canvas.height=image.naturalHeight/rows;
   canvas.tabIndex=0;
   canvas.setAttribute("role","img");
   canvas.setAttribute("aria-label",car.name+" in der 360°-Ansicht. Mit den Pfeiltasten drehen.");
   const context=canvas.getContext("2d");
   let frame=0, dragStart;
   function rotate(step) {
-    frame=(frame+step+24)%24;
-    context.drawImage(image,frame%6*416,Math.floor(frame/6)*234,416,234,0,0,416,234);
-    canvas.dataset.angle=String(frame*15);
+    frame=(frame+step+frameCount)%frameCount;
+    const {width,height}=canvas;
+    context.clearRect(0,0,width,height);
+    context.drawImage(image,frame%columns*width,Math.floor(frame/columns)*height,width,height,0,0,width,height);
+    canvas.dataset.angle=String(frame*360/frameCount);
   }
   const controls=document.createElement("div");
   controls.className="showroom-turntable-tools";
@@ -63,7 +66,7 @@ function turntable(image,car) {
     if(dragStart===undefined)return;
     const step=Math.trunc((dragStart-event.clientX)/12);
     if(!step)return;
-    rotate(step%24);
+    rotate(step%frameCount);
     dragStart-=step*12;
   };
   canvas.onlostpointercapture=()=>{dragStart=undefined;};
@@ -159,11 +162,10 @@ export function startShowroom(root) {
     async function showTurntable() {
       if(generation!==viewerGeneration||fallbackStarted)return;
       fallbackStarted=true;
-      supports3D=false;
       viewer.replaceChildren();
       setStatus("fallback");
       const image=new Image();
-      image.src=new URL(car.key+"-studio-360.webp",assets).href;
+      image.src=assetUrl(car.key+"-studio-360.webp");
       try {
         await image.decode();
         if(generation!==viewerGeneration)return;
@@ -187,13 +189,12 @@ export function startShowroom(root) {
     model.addEventListener("load",()=>{
       clearTimeout(timeout);
       if(generation!==viewerGeneration||fallbackStarted)return;
-      try {restoreShowroomMaterials(model.model,car.key);} catch {void showTurntable();return;}
       root.dataset.ready="true";
       setStatus("active");
       schedule();
     },{once:true});
     model.addEventListener("error",()=>{clearTimeout(timeout);showTurntable();},{once:true});
-    model.setAttribute("src",new URL("models/"+car.key+".glb",assets).href);
+    model.setAttribute("src",assetUrl("models/"+car.key+".glb"));
     viewer.append(model);
   }
 
@@ -203,7 +204,7 @@ export function startShowroom(root) {
     root.dataset.car = car.key;
     title.textContent = car.name;
     updateText();
-    poster.src = "data/showroom/" + car.key + "-studio.webp";
+    poster.src = assetUrl(car.key+"-studio.webp");
     source.textContent = car.author;
     source.href = car.source;
     tabs.forEach((button, i) => button.setAttribute("aria-pressed", String(index === i)));

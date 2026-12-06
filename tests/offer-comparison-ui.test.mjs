@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {parseHTML} from "linkedom";
 import {renderOfferComparison} from "../offer-comparison-ui.js";
 function setup(){const {document}=parseHTML('<html><body><section id="comparison" hidden></section></body></html>');globalThis.document=document;return document.getElementById("comparison");}
-const product={url:"https://levoil.de/filter",name:'Ölfilter <script>alert(1)</script>',merchant:"levoil",manufacturer:"MANN-FILTER",description:"Herstellerbeschreibung",price:12.9,currency:"EUR",observed_at:"2026-11-27T11:00:00Z",fitment_status:"application_found",image:"https://levoil.de/item.jpg"};
+const product={url:"https://levoil.de/filter",name:'Ölfilter <script>alert(1)</script>',merchant:"levoil",manufacturer:"MANN-FILTER",sku:"HU 7020 z",description:"Herstellerbeschreibung",price:12.9,currency:"EUR",observed_at:"2026-11-27T11:00:00Z",fitment_status:"application_found",source_url:"https://catalogue.example/part",image:"https://levoil.de/item.jpg"};
 const now=Date.parse("2026-11-27T12:00:00Z");
 test("priced offers stay in the comparison without an image; category links stay in the source section",()=>{
  const container=setup();renderOfferComparison(container,{products:[product,{...product,url:"https://levoil.de/missing-photo",image:""}],sources:[{url:"https://www.autodoc.de/category",title:"Thermostat-Kategorie",snippet:"Baureihe"}]},{now});
@@ -58,7 +58,7 @@ test("two or three chosen offers show their exact totals and fitment side by sid
  const table=container.querySelector(".comparison-table");
  assert.match(table.textContent,/17,80/);
  assert.match(table.textContent,/Versand noch offen/);
- assert.match(table.textContent,/Passform noch prüfen/);
+ assert.match(table.textContent,/Passform beim Händler abgleichen/);
  byName("Dritter Filter").onclick();
  assert.equal(byName("Vierter Filter").disabled,true);
  container.querySelector(".comparison-card img").dispatchEvent(new document.defaultView.Event("error"));
@@ -66,4 +66,20 @@ test("two or three chosen offers show their exact totals and fitment side by sid
  container.querySelector(".comparison-selection-clear").onclick();
  assert.equal(container.querySelector(".comparison-selection").hidden,true);
  assert.equal(byName("Vierter Filter").disabled,false);
+});
+
+test("merchant-only offers explain how to verify the selected car and do not claim a match",()=>{
+ const container=setup();
+ renderOfferComparison(container,{products:[{...product,name:"Bremsbeläge",fitment_status:"unconfirmed",source_url:"",fitment_unresolved:["equipment_code"]}]},
+  {now,fitmentContext:{vehicle:{make:"Volkswagen",model:"Golf",series:"Golf VII",year:2018,engine:"2.0 TDI"},term:"Bremsbeläge vorne"}});
+ const card=container.querySelector(".comparison-card");
+ const guide=card.querySelector(".fitment-guide");
+ assert.equal(guide.querySelector("summary").textContent,"Passform prüfen");
+ assert.match(guide.textContent,/Volkswagen Golf VII · 2018 · 2.0 TDI/);
+ assert.match(guide.textContent,/Vorderachse/);
+ assert.match(guide.textContent,/Ausstattungscode/);
+ assert.match(guide.textContent,/Bremssystem/);
+ assert.match(guide.textContent,/FIN/);
+ assert.match(card.querySelector(".comparison-buy").textContent,/Fahrzeugliste/);
+ assert.doesNotMatch(card.textContent,/bestätigt/);
 });

@@ -4,8 +4,10 @@ import {garageItem,garagePrice,garageTotals,garageVehicle,garageVehicleKey,readG
 import {understandPartQuery} from "./supabase/functions/live-web-search/part-search.mjs?v=68";
 import {bindPartSearchHints,renderQueryUnderstanding} from "./smart-search-ui.js?v=68";
 import {effectiveVehicle, searchPlan, validateSearchDetails} from "./supabase/functions/live-web-search/search-guide.mjs?v=68";
-import {renderOfferComparison} from "./offer-comparison-ui.js?v=68";
-import {renderSearchGuide} from "./search-guide-ui.js?v=68";
+import {renderOfferComparison} from "./offer-comparison-ui.js?v=69";
+import {comparisonUrl} from "./offer-comparison.js?v=69";
+import {createFitmentGuide,fitmentLabel} from "./fitment-guide.js?v=69";
+import {renderSearchGuide} from "./search-guide-ui.js?v=69";
 import "./supabase-catalog.js?v=68";
 import {availableSeries, displayModel, listedCatalogueEngines, loadSeries, selectedSeries, hasSeriesSelection, seriesEngines, updateSeriesYears, years} from "./vehicle-series.js?v=68";
 import {electricDrive,marketVehicleTerms,seriesEvidence} from "./supabase/functions/live-web-search/vehicle-fitment.mjs?v=68";
@@ -347,8 +349,8 @@ function setCatalogStatus(status){
  status==="error"?ui("Einige Quellen sind nicht erreichbar","Some sources are unavailable"):
  status==="conflict"?ui("Fahrzeugangaben prüfen","Check vehicle details"):
  status==="empty"?ui("Noch keine belegten Angebote für diese Auswahl","No documented offers for this selection yet"):
- status==="research"?ui("Recherchierte Quellen · Ausführung am Fahrzeug prüfen","Research sources · check exact fitment"):
- status==="merchant"?ui("Händlerangebote · Ausführung am Fahrzeug prüfen","Retailer offers · check exact fitment"):
+ status==="research"?ui("Recherchierte Teilequellen","Part research sources"):
+ status==="merchant"?ui("Händlerangebote für deine Suche","Retailer offers for your search"):
  status==="diagnostic"?ui("Diagnosehinweise · Teilepassform offen","Diagnostic hints · part fitment unconfirmed"):ui("PartKryx Teilekatalog · Suchergebnisse direkt auf dieser Seite","PartKryx parts catalogue · results appear here");
 }
 function paintSearchControl(status){
@@ -484,9 +486,7 @@ function catalogueCards(rows,liveProducts=[]){
    const imageSourceUrl=storedImage?.source_url||merchantImage?.url||savedMerchantImage?.product_url;
    const imageSource=validUrl(imageSourceUrl)?'<a href="'+esc(imageSourceUrl)+
     '" target="_blank" rel="noopener noreferrer">'+ui("Bildquelle ↗","Image source ↗")+'</a>':"";
-   const assessment=p.assessment?.status==="catalogue_match"?ui("Passform laut BMW-Teilekatalog bestätigt","Fitment confirmed by the BMW parts catalogue"):
-    p.assessment?.status==="reference_match"?ui("Teilenummer und Herstelleranwendung abgeglichen","Part number and manufacturer application checked"):
-    ui("Herstelleranwendung · Ausführung abgleichen","Manufacturer application · check exact variant");
+   const assessment=fitmentLabel(catalogueFitment(p));
    return '<article class="catalog-item">'+
     '<div class="catalog-item-visual">'+image+'<span>'+imageBadge+'</span></div>'+
     '<div class="catalog-item-body"><span class="catalog-item-status">'+assessment+'</span>'+
@@ -496,9 +496,12 @@ function catalogueCards(rows,liveProducts=[]){
     (p.oe?.length?'<p class="catalog-item-engine">'+ui("OE-Referenzen · ","OE references · ")+esc(p.oe.join(", "))+'</p>':"")+
     originalText(ui("Originalhinweis des Herstellers","Original manufacturer note"),p.fitment?.notes)+
     originalText(ui("Originalbeschreibung des Händlers","Original retailer description"),products[0]?.description)+
-    catalogOfferList(offers)+'<div class="catalog-item-actions">'+source+imageSource+'</div></div></article>';
+    '<div class="catalog-fitment"></div>'+catalogOfferList(offers)+'<div class="catalog-item-actions">'+source+imageSource+'</div></div></article>';
   }).join("");
   view.innerHTML=intro+'<div class="catalog-item-grid">'+cards+'</div>';
+  view.querySelectorAll(".catalog-fitment").forEach((slot,index)=>{
+   slot.replaceWith(createFitmentGuide(catalogueFitment(rows[index]),{vehicle:car,details:searchDetails}));
+  });
   view.querySelectorAll(".catalog-item-actions").forEach((actions,index)=>{
    const part=rows[index],url=part.fitment?.source_url||part.source_url;
    if(!url)return;
@@ -514,6 +517,11 @@ function catalogueCards(rows,liveProducts=[]){
    photo.remove();
   },{once:true}));
  });
+}
+function catalogueFitment(part){
+ return {name:part.part_name,sku:part.manufacturer_part_number,oeNumbers:part.oe,condition:part.fitment?.notes,
+  sourceUrl:comparisonUrl(part.fitment?.source_url||part.source_url),
+  fitment:part.assessment?.status,unresolved:part.assessment?.unresolved,conflicts:part.assessment?.conflicts};
 }
 function renderSupabaseCards(rows,liveProducts=[]){
  setResultsTitle("Ersatzteile für ","Parts for ",state.vehicle,true);
@@ -548,7 +556,7 @@ function seriesMatches(vehicle,text){
  return seriesEvidence(vehicle,text,availableSeries())!=="conflict";
 }
 
-function showManufacturerReferences(panel,rows){
+function showManufacturerReferences(panel,rows,fitmentContext){
  if(!rows.length)return;
  const container=document.createElement("section");
  container.innerHTML='<div class="catalog-grid-heading"><h3></h3><p></p></div>';
@@ -569,6 +577,7 @@ function showManufacturerReferences(panel,rows){
    link.href=row.source_url;link.target="_blank";link.rel="noopener noreferrer";
    uiText(link,()=>ui("Herstellerquelle öffnen","Open manufacturer source"));card.append(link);
   }
+  card.append(createFitmentGuide({name:row.part_name,sku:row.manufacturer_part_number},fitmentContext));
   container.append(card);
  }
  panel.append(container);
@@ -593,6 +602,8 @@ function merchantNotice(data){
 }
 async function showSharedResearch(vehicle,term,requestId,catalogue){
  const panel=$("sharedResearch");
+ const fitmentContext={vehicle,term,details:searchDetails};
+ const comparisonOptions={...garageOfferActions(vehicle),fitmentContext};
  uiText(panel,()=>ui("Händlerangebote und Teilequellen werden gesucht…","Looking for retailer offers and manufacturer sources…"));
  try{
   const data=await window.CarPartsDB.searchLiveWeb(vehicle,term,searchDetails,literalSearch);
@@ -613,7 +624,7 @@ async function showSharedResearch(vehicle,term,requestId,catalogue){
    !rows.some(row=>row.assessment?.status==="catalogue_match")))showSearchGuide(data.search_plan,term);
   uiText(panel,null);
   if(["unsupported","conflict"].includes(data.search_plan?.status)||data.status==="needs_fitment_details")return {blocked:true};
-  const comparison=renderOfferComparison($("offerComparison"),{catalogue:rows,products,sources:links,provider:data.provider},garageOfferActions(vehicle));
+  const comparison=renderOfferComparison($("offerComparison"),{catalogue:rows,products,sources:links,provider:data.provider},comparisonOptions);
   const missingPart=!comparison.offers.length&&!literalSearch?understandPartQuery(term).recognized:"";
   const alternativePart=missingPart==="Getriebesteuergerät"?"Getriebemechatronik":missingPart==="Ladebuchse"?"Ladebuchsenverriegelung":"";
   if(alternativePart){
@@ -627,7 +638,7 @@ async function showSharedResearch(vehicle,term,requestId,catalogue){
    button.onclick=()=>choosePartSuggestion({query:alternativePart});alternative.append(text,button);panel.append(alternative);
   }
   const offered=new Set(products.map(item=>item.sku).filter(Boolean));
-  showManufacturerReferences(panel,references.filter(row=>!offered.has(row.manufacturer_part_number)));
+  showManufacturerReferences(panel,references.filter(row=>!offered.has(row.manufacturer_part_number)),fitmentContext);
   const notice=merchantNotice(data);
   if(notice || (products.length&&data.status==="cached")){
    const message=document.createElement("p");
@@ -644,7 +655,7 @@ async function showSharedResearch(vehicle,term,requestId,catalogue){
   uiText(panel,()=>ui("Händlerrecherche gerade nicht erreichbar.","Retailer research is temporarily unavailable."));
   const rows=await catalogue;
   if(requestId!==catalogRequest)return {};
-  const comparison=renderOfferComparison($("offerComparison"),{catalogue:rows},garageOfferActions(vehicle));
+  const comparison=renderOfferComparison($("offerComparison"),{catalogue:rows},comparisonOptions);
   return {hasProducts:comparison.offers.length>0,hasReferences:comparison.rows.length>0,comparison:comparison.rows.length>0,unavailable:true};
  }
 }
@@ -788,14 +799,17 @@ async function renderLiveResults(term){
      esc(part.seller||ui("Händler unbekannt","Retailer unknown"))+'</div><div class="price-row"><div class="price">'+esc(price)+
      '</div><button class="view-btn" data-live-index="'+index+'">'+ui("Details","Details")+'</button></div></article>';
    }).join("");
-   view.querySelectorAll("[data-live-index]").forEach(button=>button.onclick=()=>{
+   view.querySelectorAll("[data-live-index]").forEach(button=>{
     const part=rows[Number(button.dataset.liveIndex)];
-    const link=typeof part.url==="string"&&/^https:\/\//i.test(part.url)?'<p><a href="'+esc(part.url)+
-     '" target="_blank" rel="noopener noreferrer">'+ui("Zum Händler ↗","Open retailer ↗")+'</a></p>':"";
-    openModal("<h2>"+esc(partLabel(part.name))+"</h2><p>"+esc(part.brand)+" · "+esc(part.articleNumber)+"</p><p>"+
-     label(ui("OE-Nummern","OE numbers"),(part.oeNumbers||[]).join(", "))+"</p><p>"+label(ui("Querverweise","Cross references"),references(part))+
-     "</p><p>"+fitment(part)+"</p>"+originalText(ui("Originalhinweis der Quelle","Original source note"),part.fitment?.reason)+
-     "<p>"+label(ui("Händler","Retailer"),part.seller)+"</p>"+originalText(ui("Verfügbarkeit laut Quelle","Availability from source"),part.availability)+link);
+    button.closest(".part-card").append(createFitmentGuide({name:part.name,oeNumbers:part.oeNumbers},{vehicle,term}));
+    button.onclick=()=>{
+     const link=typeof part.url==="string"&&/^https:\/\//i.test(part.url)?'<p><a href="'+esc(part.url)+
+      '" target="_blank" rel="noopener noreferrer">'+ui("Zum Händler ↗","Open retailer ↗")+'</a></p>':"";
+     openModal("<h2>"+esc(partLabel(part.name))+"</h2><p>"+esc(part.brand)+" · "+esc(part.articleNumber)+"</p><p>"+
+      label(ui("OE-Nummern","OE numbers"),(part.oeNumbers||[]).join(", "))+"</p><p>"+label(ui("Querverweise","Cross references"),references(part))+
+      "</p><p>"+fitment(part)+"</p>"+originalText(ui("Originalhinweis der Quelle","Original source note"),part.fitment?.reason)+
+      "<p>"+label(ui("Händler","Retailer"),part.seller)+"</p>"+originalText(ui("Verfügbarkeit laut Quelle","Availability from source"),part.availability)+link);
+    };
    });
   },"results-language-view legacy-catalogue"));
   setCatalogStatus("ready");
@@ -981,7 +995,7 @@ const T={
   comparison:"Offer comparison",
   close:"Close",
   version:"Website version",
-  versionLabel:"PartKryx Build 68 · 6 December 2026",
+  versionLabel:"PartKryx Build 69 · 6 December 2026",
   vehicleCredit:"Vehicle data by",
   sourceCredit:"Source credits",
   diagnosticCredit:"Diagnostic hints",
@@ -1007,7 +1021,7 @@ const T={
   step2:"Compare offers",step2p:"Compare retailers and check whether the manufacturer lists your vehicle for the part.",
   step3:"Save for later",step3p:"Save offers to your garage and open the retailer’s site to order.",
   fitmentQuestion:"What details help check fitment?",
-  fitmentAnswer:"Depending on the part, look for the engine code, equipment code, installation side or the number on the old part. The search asks for specific details when needed."
+  fitmentAnswer:"Open Check fitment on a result. Compare your vehicle with the retailer’s vehicle list and match the original part number and installation position. If the pairing is unclear, ask the retailer to check it using the VIN."
  },
  de:{
   pageTitle:"PartKryx · Ersatzteile finden und Preise vergleichen",
@@ -1028,7 +1042,7 @@ const T={
   comparison:"Angebotsvergleich",
   close:"Schließen",
   version:"Website-Version",
-  versionLabel:"PartKryx Version 68 · 06.12.2026",
+  versionLabel:"PartKryx Version 69 · 06.12.2026",
   vehicleCredit:"Fahrzeugdaten von",
   sourceCredit:"Quellnachweise",
   diagnosticCredit:"Diagnosehinweise",
@@ -1054,7 +1068,7 @@ const T={
   step2:"Angebote vergleichen",step2p:"Vergleiche Preise mehrerer Händler und prüfe, ob die Herstelleranwendung für dein Fahrzeug belegt ist.",
   step3:"Für später speichern",step3p:"Sammle Angebote in deiner Garage. Von dort gelangst du zum Händler, bei dem du bestellen kannst.",
   fitmentQuestion:"Welche Daten helfen beim Abgleich?",
-  fitmentAnswer:"Je nach Teil sind Motorkennbuchstabe, Ausstattungscode, Einbauseite oder die Nummer auf dem Altteil hilfreich. Wenn Angaben fehlen, fragt die Suche gezielt danach."
+  fitmentAnswer:"Öffne „Passform prüfen“ bei einem Treffer. Vergleiche dein Fahrzeug mit der Fahrzeugliste des Händlers und gleiche Originalteilenummer und Einbauposition ab. Ist die Zuordnung unklar, lass sie beim Händler anhand der FIN prüfen."
  }
 };
 function updateThemeControl(){

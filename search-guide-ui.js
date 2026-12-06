@@ -39,7 +39,7 @@ const englishMessage = {
  reference_match:"The part number matches the documented engine application. Check the manufacturer for any remaining conditions.",
  application_found:"Manufacturer applications were found. Check the offers for any remaining equipment requirements.",
  needs_details:"Add the vehicle details you know for more precise results. A part number is optional unless needed to distinguish the exact variant.",
- needs_source:"We’ll search using your vehicle details. A part number is optional. Fitment remains unconfirmed until supported by manufacturer evidence.",
+ needs_source:"Open “Check fitment” on an offer to compare your vehicle details and the part number with the retailer’s listing.",
  unsupported:"This part belongs to a combustion engine. Choose a part for your electric drivetrain.",
  conflict:"The installation positions conflict. Check the search term and extra details.",
  ready_to_search:"Checking the manufacturer catalogue for your selected engine and installation position."
@@ -68,7 +68,8 @@ export function renderSearchGuide(container,plan,details,onApply,{onSkip}={}) {
    conflict:ui("Einbauposition prüfen","Check the installation position"),
   })[plan.status]||ui("Welche Ausführung brauchst du?","Which version do you need?"));
   const intro=document.createElement("p");
-  uiText(intro,()=>(isEnglish()?plan.english_message||englishMessage[plan.status]:plan.message)||
+  uiText(intro,()=>plan.status==="needs_source"?ui("Unter „Passform prüfen“ findest du beim Treffer deine Fahrzeugdaten und die Schritte für den Abgleich beim Händler.",englishMessage.needs_source):
+   (isEnglish()?plan.english_message||englishMessage[plan.status]:plan.message)||
    ui("Ergänze bekannte Angaben für genauere Treffer. Lass unbekannte Felder frei.","Add the details you know for more precise results. Leave unknown fields blank."));
   container.append(heading,intro);
   if (Object.keys(details).length) {

@@ -55,7 +55,7 @@ body.dark .showroom {
   aspect-ratio: auto;
   height: clamp(180px, 23vw, 258px);
   border-color: var(--studio-edge);
-  background: radial-gradient(ellipse at 50% 34%, #fff, #dce5ed 85%);
+  background: radial-gradient(ellipse at 50% 36%, #eef3f8, #d3dfe9 90%);
 }
 body.dark .hero .showroom .showroom-stage {
   background: radial-gradient(ellipse at 50% 34%, #3b5064, #1d2935 85%);
