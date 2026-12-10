@@ -1,8 +1,8 @@
 import {ui,uiText,vehicleOptionLabel} from "./ui-language.js?v=68";
-import {hasFitmentEvidence} from "./offer-comparison.js?v=71";
-import {equipmentCodes,selectedDetails} from "./supabase/functions/live-web-search/search-guide.mjs?v=71";
+import {hasFitmentEvidence} from "./offer-comparison.js?v=73";
+import {equipmentCodes,selectedDetails} from "./supabase/functions/live-web-search/search-guide.mjs?v=73";
 import {batterySearch} from "./supabase/functions/live-web-search/product-kind.mjs?v=68";
-import {camshaftPosition,words} from "./supabase/functions/live-web-search/vehicle-fitment.mjs?v=68";
+import {camshaftPosition,words} from "./supabase/functions/live-web-search/vehicle-fitment.mjs?v=73";
 
 const exact = ["reference_match","catalogue_match","manufacturer_match"];
 

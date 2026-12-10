@@ -27,6 +27,7 @@ const assets = [
   "supabase/functions/live-web-search/product-kind.mjs",
   "supabase/functions/live-web-search/product-link.mjs",
   "supabase/functions/live-web-search/search-guide.mjs",
+  "supabase/functions/live-web-search/vehicle-brake-sources.mjs",
   "supabase/functions/live-web-search/e92-camshafts.mjs",
   "supabase/functions/live-web-search/catalogue.mjs",
   "supabase/functions/live-web-search/vehicle-fitment.mjs",

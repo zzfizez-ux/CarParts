@@ -1,5 +1,5 @@
 import {batterySearch,batterySpecifications,exhaustPart,requestedProduct} from "./product-kind.mjs?v=60";
-import {camshaftPosition,electricDrive,hasPartNumber,isInternalEnginePart,partNumber,selectedEngineCode,seriesEvidence,seriesKey,transmissionConflict,words} from "./vehicle-fitment.mjs?v=68";
+import {camshaftPosition,electricDrive,hasPartNumber,isInternalEnginePart,partNumber,selectedEngineCode,seriesEvidence,seriesKey,transmissionConflict,words} from "./vehicle-fitment.mjs?v=73";
 import {e92Camshaft} from "./e92-camshafts.mjs?v=68";
 
 const limits = {battery_technology:3, battery_capacity:3, engine:160, engine_code:16, transmission:80, oe_number:40, axle:10, side:10, equipment_code:3, camshaft_position:8};
@@ -255,7 +255,8 @@ export function searchPlan(vehicle,term,category,details={},engines=[],applicati
     ask("camshaft_position","Einlass oder Auslass?","Wähle die Einbaulage, falls du sie kennst.",camshaftOptions,true,true);
   }
   if (/brems|brake|stossdampfer|querlenker|radlager|antriebswelle|achse/.test(type) && !selected.axle)
-    ask("axle","Vorder- oder Hinterachse?","Die Einbauposition unterscheidet die Ausführungen.",[{value:"front",label:"Vorne"},{value:"rear",label:"Hinten"}]);
+    ask("axle","Vorder- oder Hinterachse?","Die Einbauposition unterscheidet die Ausführungen.",[{value:"front",label:"Vorne"},{value:"rear",label:"Hinten"}],
+      type==="bremsscheiben",type==="bremsscheiben");
   if (type==="niveausensor" && !selected.axle)
     ask("axle","Wo sitzt der Niveausensor?","Die Einbauposition grenzt die Auswahl ein.",[{value:"front",label:"Vorne"},{value:"rear",label:"Hinten"}],true);
   if (/spiegel|scheinwerfer|ruckleucht|querlenker|antriebswelle|spurstangenkopf/.test(type) && !selected.side)

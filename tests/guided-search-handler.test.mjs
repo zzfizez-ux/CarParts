@@ -309,3 +309,39 @@ test("the verified Tesla catalogue appears as a source when a rare charging lock
  assert.equal(body.results[0].source_kind,"manufacturer_catalogue");
  assert.equal(body.results[0].url,"https://parts.tesla.com/catalogs/");
 });
+
+test("Sandero and E61 recover direct brake disc offers with no axle or engine selected",async()=>{
+ const sanderoCatalogue="https://www.atp-autoteile.de/de/search/mo-7335/n-248/dacia-sandero-ii-bremsscheibe";
+ const front="https://www.atp-autoteile.de/de/product/225325-ate-bremsscheibe-belueftet-vorne";
+ const bmw="https://www.atp-autoteile.de/de/product/3830875-brembo-bremsscheibe";
+ const fake="https://www.kfzteile24.de/auto/dacia/sandero-ii/bremsanlage/scheibenbremse/bremsscheibe";
+ const brief=(name,brand,mpn)=>html({"@type":"Product",name,brand:{name:brand},mpn,offers:{price:"38.00",priceCurrency:"EUR"}});
+ stub({electric:true});
+ const db=globalThis.fetch;
+ globalThis.fetch=async(raw,options={})=>{
+  const url=new URL(raw);
+  if(url.hostname==="test.supabase.co")return db(raw,options);
+  if(url.href===sanderoCatalogue)return new Response('<h1>Bremsscheiben für Dacia Sandero II</h1><a href="'+new URL(front).pathname+'">ATE Bremsscheibe belüftet vorne</a><a href="'+fake+'">Bremsscheibe</a>',
+   {headers:{"Content-Type":"text/html"}});
+  if(url.href===front)return brief("ATE Bremsscheibe belüftet vorne","ATE","24.0122-0270.1");
+  if(url.href===bmw)return brief("BREMBO Bremsscheibe 09.C894.11","Brembo","09.C894.11");
+  return new Response("",{status:404});
+ };
+ for(const [car,link] of [
+  [{make:"Dacia",model:"Sandero",series:"Sandero (2016)",year:2017},front],
+  [{make:"BMW",model:"5er",series:"E61",year:2008},bmw],
+ ]){
+  const res=await handler(request({...car,part:"Bremsscheiben"}));
+  assert.equal(res.status,200);
+  const body=await res.json();
+  assert.equal(body.products.length,1);
+  assert.equal(body.products[0].url,link);
+  assert.equal(body.products[0].fitment_status,"unconfirmed");
+  assert.ok(body.search_plan.questions.find(q=>q.key==="axle").optional);
+  assert.deepEqual(body.results,[]);
+ }
+ const rear=await(await handler(request({make:"Dacia",model:"Sandero",series:"Sandero II",year:2017,part:"Bremsscheiben hinten"}))).json();
+ assert.deepEqual(rear.products,[]);
+ assert.equal(rear.results[0].source_kind,"retailer_catalogue");
+ assert.equal(rear.results[0].url,sanderoCatalogue);
+});

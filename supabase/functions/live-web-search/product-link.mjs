@@ -11,6 +11,7 @@ export function merchantProductLink(raw){
  const url=new URL(link);
  let path;
  try{path=decodeURIComponent(url.pathname);}catch{return "";}
+ if (url.hostname==="www.kfzteile24.de" && /^\/(?:auto|ersatzteile-verschleissteile)\//i.test(path)) return "";
  if(!path.replaceAll("/","")||
     /(?:^|\/)(?:search|suche|suchen|searchresult(?:s)?|suchergebnisse|category|categories|kategorien?|catalog|catalogue|collections|cart|basket|warenkorb|checkout|account|login|redirect)(?:[\/.]|$)/i.test(path)||
     /^\/(?:de|en|de-de|en-gb|shop|index(?:\.html?|\.php)?)\/?$/i.test(path)||

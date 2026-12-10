@@ -18,6 +18,7 @@ const catalogueSeries = {
   "bmw/3er": {"E92":["E92 LCI","E92N","3 Series Coupe (2006)","3 Series Coupe (2010)"], "F30":["3 Series Sedan (2011)","3 Series Sedan (2015)"], "F31":["3 Series Touring (2012)","3 Series Touring (2015)"]},
   "bmw/3 series": {"E92":["E92 LCI","E92N","3 Series Coupe (2006)","3 Series Coupe (2010)"]},
   "bmw/1er": {"F20":["1 Series (2011)","1 Series (2015)","1 Series (2017)"], "F21":["1 Series 3 doors (2012)","1 Series 3 doors (2015)","1 Series 3 doors (2017)"]},
+  "bmw/5er": {"E61":["E61 LCI","5 Series Touring (2004)","5 Series Touring (2007)"],"E60":["E60 LCI"]},
   "bmw/x3": {"F25":["X3 (2010)","X3 (2014)"]},
   "bmw/x5": {"E70":["X5 (2007)","X5 (2010)"]},
   "bmw/i3": {"I01":["i3 (2013)","i3 (2017)"]},
@@ -29,6 +30,11 @@ const catalogueSeries = {
     "Logan I":["Logan (2004)","Logan (2008)","Logan I (LS)"],
     "Logan II":["Logan (2012)","Logan (2016)","Logan MCV II"],
     "Logan III":["Logan (2020)"]
+  },
+  "dacia/sandero": {
+    "Sandero I":["Sandero 1","Sandero (2008)","Sandero (2011)","Sandero BS","Sandero SD"],
+    "Sandero II":["Sandero 2","Sandero (2012)","Sandero (2013)","Sandero (2016)","Sandero (2017)","Sandero B8"],
+    "Sandero III":["Sandero 3","Sandero (2020)","Sandero (2021)","Sandero B3"]
   },
   "ford/focus": {
     "Focus I":["Focus Mk1","Focus 3 Doors (1998)","Focus 3 Doors (2001)","Focus 5 Doors (1998)","Focus 5 Doors (2001)","Focus Sedan (1999)","Focus Sedan (2001)","Focus Wagon (1999)","Focus Wagon (2001)"],

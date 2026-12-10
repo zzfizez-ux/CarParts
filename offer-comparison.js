@@ -1,5 +1,5 @@
-import {merchantLink,merchantProductLink,productLinkKey} from "./supabase/functions/live-web-search/product-link.mjs?v=72";
-import {partNumber,words} from "./supabase/functions/live-web-search/vehicle-fitment.mjs?v=68";
+import {merchantLink,merchantProductLink,productLinkKey} from "./supabase/functions/live-web-search/product-link.mjs?v=73";
+import {partNumber,words} from "./supabase/functions/live-web-search/vehicle-fitment.mjs?v=73";
 const DAY=24*60*60*1000;
 const documentedFitment=["application_found","reference_match","cross_reference_found","catalogue_match","manufacturer_match"];
 export function hasFitmentEvidence({fitment,sourceUrl,conflicts=[],generalCandidate}){
@@ -79,10 +79,10 @@ export function buildComparison({catalogue=[],products=[],sources=[]}={}){
   }
  }
  for(const source of sources){
-  if(source.source_kind!=="manufacturer_catalogue")continue;
+  if(!["manufacturer_catalogue","retailer_catalogue"].includes(source.source_kind))continue;
   const url=comparisonUrl(source.url);if(!url||rows.has(url))continue;
   rows.set(url,{url,kind:"source",order:order++,name:text(source.title,200)||new URL(url).hostname,
-   description:text(source.snippet),merchant:source.source_kind==="manufacturer_catalogue"?text(source.merchant,120)||new URL(url).hostname:new URL(url).hostname,
+   description:text(source.snippet),merchant:text(source.merchant,120)||new URL(url).hostname,
    sourceKind:text(source.source_kind,25),manufacturer:"",sku:"",price:null,image:"",observedAt:"",sourceUrl:"",
    fitment:"unconfirmed",unresolved:[],conflicts:[],oeNumbers:[],condition:"",availability:"",itemCondition:"unknown",quantity:null,rating:null,shipping:null,total:null});
  }

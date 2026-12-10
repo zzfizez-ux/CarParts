@@ -4,6 +4,7 @@ import {DOMParser} from "npm:linkedom@0.18.12";
 import {estoreProduct,matchesCamshaftProduct,microdataProduct} from "./merchant-product.mjs";
 import {merchantHost,merchantProductLink} from "./product-link.mjs";
 import {sameMerchantArticle} from "./offer-resolver.mjs";
+import {vehicleBrakeSource} from "./vehicle-brake-sources.mjs";
 import {hasPartNumber,isInternalEnginePart,matchesPartText,matchesPosition,matchesSelectedEngine,mechanicalEngineConflict,modelInText,partNumber,selectedEngineCode,seriesEvidence,seriesKey,variantConflict,words,yearConflict} from "./vehicle-fitment.mjs";
 
 const frankfurt = "shop.autoersatzteile-frankfurt.de";
@@ -18,6 +19,7 @@ const stores: Record<string,string> = {
   "www.avp-shop.de":"AVP Shop", "shop.ahw-shop.de":"ahw-shop",
   "volkswagen.steingruppe.de":"Steingruppe", "www.wagner-autoteile.de":"Wagner Autoteile",
   "www.bmc-sportluftfilter.de":"BMC-Sportluftfilter.de", "www.myparto.com":"myparto",
+  "www.car-parts24.com":"Car-Parts24",
   "www.x1-autoteile.de":"X1 Autoteile", "autoteile-bielefeld.com":"Autoteile Bielefeld",
   "www.pkwteile.de":"PKWteile", "www.mister-auto.de":"Mister-Auto", "www.daparto.de":"Daparto",
   "www.cs-parts.de":"CS-Parts", "www.baum-bmwshop24.de":"Baum BMWshop24",
@@ -176,7 +178,8 @@ export type Article = {
   source_url:string; urls:string[];
   camshaft_position?:string;
 };
-type Page = {reviewedExhaust?: string; url:string; article?:Article; reviewed222?:boolean; reviewedFocusRear?:boolean; context?:string; expectedSku?:string};
+type Page = {reviewedExhaust?: string; url:string; article?:Article; reviewed222?:boolean; reviewedFocusRear?:boolean; context?:string; expectedSku?:string;
+  brakeDisc?:{brand:string;number:string;axle:string}};
 type SourceFailure = {merchant:string; reason:string};
 export type Product = {
   name:string; price:number|null; currency:string; image:string; url:string; merchant:string;
@@ -321,6 +324,11 @@ function merchantDetails(doc:ShopDocument,url:URL,item:any) {
     metadata_status:price!==null&&photo?"complete":price!==null?"price_only":photo?"image_only":"identity_only"};
 }
 
+function identifiesProduct(item:any) {
+  return Boolean(item?.sku || item?.mpn || item?.gtin || item?.gtin13 ||
+    [item?.offers].flat().some(offer=>offer?.priceCurrency && money(offer.price)!==null));
+}
+
 export async function verifyMerchantListing(raw:string,input:{name:string;merchant:string}) {
   const link=merchantProductLink(raw),domains=retailerDomains(input.merchant);
   if(!link||!domains.includes(new URL(link).hostname))return null;
@@ -337,7 +345,7 @@ export async function verifyMerchantListing(raw:string,input:{name:string;mercha
   const items=merchantItems(doc,url);
   const matches=items.filter(item=>item.url&&canonicalProduct(item.url)===canonicalProduct(destination));
   const item=matches.length===1 ? matches[0] : items.length===1 && !items[0].url ? items[0] : null;
-  if(!item?.name)return null;
+  if(!item?.name||!identifiesProduct(item))return null;
   const {name,sku,brand,...details}=merchantDetails(doc,url,item);
   if(!sameMerchantArticle(input.name,name,[name,sku,decodeURIComponent(url.pathname)].join(" ")))return null;
   return {...details,name:name.slice(0,200),sku:sku.slice(0,90),manufacturer:String(brand||"").slice(0,120),merchant:stores[url.hostname],
@@ -348,13 +356,13 @@ async function product(source:Page, vehicle:Vehicle, term:string, category:strin
   const {doc,url} = loaded||await shopPage(source.url);
   if(!merchantProductLink(url.href))throw new Error("product_metadata");
   const productNodes=merchantItems(doc,url,!!source.reviewedExhaust);
-  const requiredNumber=source.article?.manufacturer_part_number||source.reviewedExhaust||(source.reviewedFocusRear?focusRear.sku:undefined);
+  const requiredNumber=source.article?.manufacturer_part_number||source.reviewedExhaust||source.brakeDisc?.number||(source.reviewedFocusRear?focusRear.sku:undefined);
   const item=requiredNumber
     ? productNodes.find(node=>hasPartNumber([node.name,node.mpn,node.sku].join(" "),requiredNumber))
     : productNodes.length===1 ? productNodes[0] : productNodes.find(node=>httpsUrl(node.url)?.href===url.href);
   if(item?.url && httpsUrl(item.url,url.href)?.href!==url.href && !source.article)throw new Error("product_metadata");
   const {name,sku,brand,...details}=merchantDetails(doc,url,item);
-  if (!name || !item) throw new Error("product_metadata");
+  if (!name || !identifiesProduct(item)) throw new Error("product_metadata");
 
   if(!requestedProduct(name,term,category))return null;
   const identity = [name,sku,decodeURI(url.pathname)].join(" ");
@@ -364,10 +372,13 @@ async function product(source:Page, vehicle:Vehicle, term:string, category:strin
     .replace(/<[^>]*>|\{oenumbers\}/gi," ").replace(/\s+/g," ").trim().slice(0,1400);
   const evidence = seriesEvidence(vehicle,identity);
   const article = source.article;
+  const brake = source.brakeDisc;
+  const axle = brake && (brake.axle==="front"?"Vorderachse":"Hinterachse");
+  const positionLabels=[name,source.expectedSku||source.context?description:"",axle||""];
   const mechanical=isInternalEnginePart(term,category);
   const engineListed=mechanical&&matchesSelectedEngine(vehicle,[identity,description].join(" "));
   if ((!article?.camshaft_position&&evidence==="conflict") || (!article && (variantConflict(vehicle,identity)||yearConflict(vehicle,name))) ||
-      (!article && !matchesPosition(term,name,source.expectedSku?description:""))) return null;
+      (!article && !matchesPosition(term,...positionLabels))) return null;
   if (mechanical && !article && mechanicalEngineConflict(vehicle,identity)) return null;
   if (article) {
     if (!hasPartNumber(identity,article.manufacturer_part_number)) return null;
@@ -376,6 +387,11 @@ async function product(source:Page, vehicle:Vehicle, term:string, category:strin
     const listedBrand = words(typeof item?.brand==="string" ? item.brand : item?.brand?.name);
     if (!(words(name).includes(brand) || listedBrand===brand)) return null;
     if (article.camshaft_position && !matchesCamshaftProduct(item,article)) return null;
+  } else if (brake) {
+    if (!hasPartNumber([name,sku].join(" "),brake.number) ||
+        ![words(brand),...words(name).split(" ")].includes(words(brake.brand)) ||
+        !matchesPartText(name+" "+axle,term,category) ||
+        matchesPosition(brake.axle==="front"?"hinten":"vorne",name)) return null;
   } else if (source.reviewedExhaust) {
     const brand=source.reviewedExhaust==="SSXVW159"?"milltek":"fox";
     if(!hasPartNumber(identity,source.reviewedExhaust) || !words(name).split(" ").includes(brand) ||
@@ -393,7 +409,7 @@ async function product(source:Page, vehicle:Vehicle, term:string, category:strin
     const make=words(vehicle.make);
     const namedModel=modelInText(vehicle,application) && (" "+words(application)+" ").includes(" "+make+" ");
     if (broaderEvidence==="conflict" || (broaderEvidence!=="match" && !engineListed && !namedModel && seriesEvidence(vehicle,source.context||"")!=="match") ||
-        !matchesPartText(name,term,category)) return null;
+        !matchesPartText(name+(source.context?" "+description:""),term,category)) return null;
     // These remain unconfirmed merchant candidates, including safety-relevant parts.
   }
 
@@ -406,10 +422,10 @@ async function product(source:Page, vehicle:Vehicle, term:string, category:strin
     : engineListed ? "Der Händler führt deinen Motorcode auf. Einbaulage und Ausführung vor der Bestellung beim Händler abgleichen."
     : "Fahrzeuganwendung beim Händler prüfen. Motor, Ausstattung und OE-Nummer am Fahrzeug abgleichen.");
   return {
-    ...details,description,name:name.slice(0,200),
-    manufacturer:(article?.manufacturer || brand || "").slice(0,120),url:url.href,merchant:stores[url.hostname],
+    ...details,description,name:(axle&&!matchesPosition(axle,name)?name+" · "+axle:name).slice(0,200),
+    manufacturer:(article?.manufacturer || brake?.brand || brand || "").slice(0,120),url:url.href,merchant:stores[url.hostname],
     part_id:article?.part_id,
-    sku:(article?.manufacturer_part_number || (source.reviewedFocusRear ? focusRear.sku : undefined) || source.reviewedExhaust || sku).slice(0,90), condition,
+    sku:(article?.manufacturer_part_number || (source.reviewedFocusRear ? focusRear.sku : undefined) || source.reviewedExhaust || brake?.number || sku).slice(0,90), condition,
     source_url:article?.source_url||(source.reviewedFocusRear?(focusStWagon(vehicle)?focusRear.wagonSource:focusRear.source):""), evidence:article ? "manufacturer" : "merchant", engine_listed:engineListed,
     observed_at:new Date().toISOString()
   };
@@ -418,7 +434,11 @@ async function product(source:Page, vehicle:Vehicle, term:string, category:strin
 async function findPages(input:string, article:Article|undefined, vehicle:Vehicle, term:string, category:string, loaded?:Awaited<ReturnType<typeof shopPage>>) {
   const {doc,url} = loaded||await shopPage(input);
   const pages:Page[] = [];
-  const links = doc.querySelectorAll(url.hostname==="ovoko.de" ? 'a[href*="/gebrauchte-ersatzteile/"]'
+  const atpCatalogue=url.hostname==="www.atp-autoteile.de"&&/^\/de\/search\/mo-\d+\/n-\d+\//.test(url.pathname);
+  const catalogueHeading=doc.querySelector("h1")?.textContent||"";
+  if(atpCatalogue&&seriesEvidence(vehicle,catalogueHeading)!=="match")return [];
+  const links = doc.querySelectorAll(atpCatalogue ? 'a[href^="/de/product/"]'
+    : url.hostname==="ovoko.de" ? 'a[href*="/gebrauchte-ersatzteile/"]'
     : '.productbox a[href], .product-wrapper a[href], .listing-item a[href], .listing-item__name a[href], .product-list__item a[href], a.woocommerce-LoopProduct-link[href], a.woocommerce-loop-product__link[href]');
   const context=[doc.querySelector("h1")?.textContent,doc.title].filter(Boolean).join(" ");
   const candidates=[...links].map(link=>({href:link.getAttribute("href")||"",text:link.textContent||""}));
@@ -436,7 +456,7 @@ async function findPages(input:string, article:Article|undefined, vehicle:Vehicl
   }
   for (const link of candidates) {
     const target = merchantUrl(link.href,url.href);
-    if (!target || target.hostname!==url.hostname || target.search || target.pathname==="/" ||
+    if (!target || target.hostname!==url.hostname || target.search || !merchantProductLink(target.href) ||
         pages.some(page=>page.url===target.href)) continue;
     const text = decodeURI(target.pathname)+" "+link.text;
     if(!requestedProduct(link.text||text,term,category))continue;
@@ -444,7 +464,7 @@ async function findPages(input:string, article:Article|undefined, vehicle:Vehicl
       : (seriesEvidence(vehicle,text+" "+context)==="match" ||
         isInternalEnginePart(term,category)&&matchesSelectedEngine(vehicle,text)) && matchesPartText(text,term,category);
     if (relevant) pages.push({url:target.href,article,context});
-    if (pages.length===2) break;
+    if (pages.length===(atpCatalogue?6:2)) break;
   }
   return pages;
 }
@@ -454,7 +474,7 @@ async function productsAt(source:Page,vehicle:Vehicle,term:string,category:strin
  let loaded:Awaited<ReturnType<typeof shopPage>>|undefined=await shopPage(source.url);
  try{const found=await product(source,vehicle,term,category,loaded);if(found)return [found];}catch(error){if(!(error instanceof Error)||error.message!=="product_metadata")throw error;}
  const pages=await findPages(source.url,source.article,vehicle,term,category,loaded);
- const targets=pages.filter(page=>page.url!==loaded!.url.href).slice(0,2);
+ const targets=pages.filter(page=>page.url!==loaded!.url.href);
  loaded=undefined;
  const rows=await Promise.all(targets.map(async page=>{
   try{return await product(page,vehicle,term,category);}catch{return null;}
@@ -491,6 +511,13 @@ export async function searchOffers(vehicle:Vehicle, term:string, category:string
   const pages:Page[] = is222Search(vehicle,term,category) ? s63Discs.map(url=>({url,reviewed222:true}))
     : isFocusStRear(vehicle,term,category) ? focusRear.urls.map(url=>({url,reviewedFocusRear:true}))
     : [...sciroccoRPages(vehicle,term,category),...reviewedMechanicalPages(vehicle,term,category),...specialistSources(vehicle,term,category)];
+  const brakeSource=vehicleBrakeSource(vehicle,term,category);
+  if(brakeSource){
+    for (const brakeDisc of brakeSource.offers) {
+      if(matchesPosition(term,brakeDisc.axle==="front"?"Vorderachse":"Hinterachse"))pages.push({url:brakeDisc.url,brakeDisc});
+    }
+    pages.push({url:brakeSource.catalogue});
+  }
   const failures:SourceFailure[] = [];
   for (const article of articles.slice(0,3)) {
     for (const url of [...article.urls, ...(articlePages[partNumber(article.manufacturer_part_number)]||[])]) {

@@ -1,5 +1,5 @@
 import {ui,uiText,vehicleOptionLabel} from "./ui-language.js?v=68";
-import {catalogueSeriesNames, seriesKey as keyForSeries, words} from "./supabase/functions/live-web-search/vehicle-fitment.mjs?v=68";
+import {catalogueSeriesNames, seriesKey as keyForSeries, words} from "./supabase/functions/live-web-search/vehicle-fitment.mjs?v=73";
 import {claBodyLabel,claSeries,historicalClaEngines,newClaEngines,savedClaSeries} from "./cla-vehicle-data.js";
 
 const $=id=>document.getElementById(id);

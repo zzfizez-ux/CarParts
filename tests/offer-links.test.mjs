@@ -129,3 +129,16 @@ test("quota, missing pages and malformed input never create a placeholder or red
  assert.equal((await handler(request({action:"resolve_offer",...offer},"wrong"))).status,401);
  assert.deepEqual(counts,{provider:0,budget:0,page:0});
 });
+
+test("the kfzteile24 vehicle catalogue is a link for selecting a vehicle and never an offer",()=>{
+ const url="https://www.kfzteile24.de/auto/dacia/sandero-ii/bremsanlage/scheibenbremse/bremsscheibe";
+ assert.equal(merchantProductLink(url),"");
+ const {document}=parseHTML('<html><body><section id="comparison"></section></body></html>');globalThis.document=document;
+ const state=renderOfferComparison(document.getElementById("comparison"),{
+  products:[{name:"Bremsscheibe für Dacia Sandero II",url,merchant:"kfzteile24",price:39,currency:"EUR"}],
+  sources:[{title:"Dacia Sandero II",url,source_kind:"retailer_catalogue"}]
+ });
+ assert.equal(state.offers.length,0);
+ assert.equal(state.rows[0].kind,"source");
+ assert.equal(document.querySelector(".comparison-incomplete a").href,url);
+});

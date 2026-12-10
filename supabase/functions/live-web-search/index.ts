@@ -6,6 +6,7 @@ import {hasPartNumber,isInternalEnginePart,matchesPartText,matchesSelectedEngine
 import {siteRequest} from "../_shared/site-config.mjs";
 import {JsonBodyError, readJson} from "../_shared/read-json.mjs";
 import {assessApplication, conflictsWithApplications, effectiveVehicle, filterApplications, filterProducts, matchesRequestedReference, searchPlan, searchTerm, validateSearchDetails} from "./search-guide.mjs";
+import {brakeCatalogueSources} from "./vehicle-brake-sources.mjs";
 import {lookupSerper,lookupShopping,organicPartsQuery,researchSourceUrl} from "./search-providers.mjs";
 import {retailerPartQuery,understandPartQuery} from "./part-search.mjs";
 import {batteryMarketQuery,shoppingProducts,shoppingQuery,combineProducts} from "./shopping-products.mjs";
@@ -167,6 +168,7 @@ async function webResearch(secret:string|undefined, vehicle:Vehicle, term:string
 async function research(vehicle:Vehicle, term:string, category:string, key:string, details:any) {
   const cached = await savedResearch(key);
   if (cached) return cached;
+  const brakeCatalogue=brakeCatalogueSources(vehicle,term,category,details);
   const merchantClaim = await database("rpc/reserve_parts_merchant_lookup",{},{key_hash:key});
   if (merchantClaim==="busy") {
     for (const delay of [400,800,1500,2500]) {
@@ -174,7 +176,7 @@ async function research(vehicle:Vehicle, term:string, category:string, key:strin
       const hit = await savedResearch(key);
       if (hit) return hit;
     }
-    return {status:"busy",products:[],references:[],results:[]};
+    return {status:"busy",products:[],references:[],results:brakeCatalogue};
   }
 
   const engines = await catalogueEngines(database,vehicle).catch(()=>[]);
@@ -247,6 +249,7 @@ async function research(vehicle:Vehicle, term:string, category:string, key:strin
   const web = enough || repeatedShopping ? {status:"skipped",provider:"",results:[]} : await webResearch(secret,vehicle,term,category,details,foundParts,excluded);
   const fallback = merchantClaim==="reserved" && web.results.length
     ? await offersFromWeb(web.results,vehicle,term,category,articles) : {products:[],failures:[]};
+  const alternateTerm=retailerPartQuery(term,category,vehicle.make);
   let additionalStatus="skipped";
   const seen=combineProducts([...market,...direct.products,...fallback.products]);
   const comparableSources:SearchProduct[]=seen;
@@ -254,7 +257,7 @@ async function research(vehicle:Vehicle, term:string, category:string, key:strin
     .filter(item=>item.price!==null&&!item.general_candidate&&merchantProductLink(item.url))
     .map(item=>new URL(item.url).hostname.replace(/^www\./,"")));
   if(merchantClaim==="reserved"&&secret&&!reviewedCamshaft&&distinct.size<4&&
-     (foundParts.length||seen.length)&&["live","cached","skipped"].includes(web.status)){
+     (foundParts.length||seen.length||alternateTerm===term)&&["live","cached","skipped"].includes(web.status)){
     const extra=await webResearch(secret,vehicle,term,category,details,foundParts,excluded,additionalRetailerHosts(seen));
     additionalStatus=extra.status;
     const visited=new Set(seen.map((item:SearchProduct)=>merchantProductLink(item.url)));
@@ -262,7 +265,6 @@ async function research(vehicle:Vehicle, term:string, category:string, key:strin
     fallback.products.push(...other.products);
     fallback.failures.push(...other.failures);
   }
-  const alternateTerm=retailerPartQuery(term,category,vehicle.make);
   let alternateStatus="skipped";
   if (secret && alternateTerm!==term && !details.oe_number && !foundParts.length &&
       ["live","cached"].includes(shopping.status) && ["live","cached"].includes(web.status) &&
@@ -302,8 +304,10 @@ async function research(vehicle:Vehicle, term:string, category:string, key:strin
   }
   const failures = [...direct.failures,...fallback.failures];
   for (const {merchant,reason} of failures) console.warn("PartKryx merchant",merchant,reason);
-  const results=products.length||details.oe_number||details.transmission?[]:specialistSources(vehicle,term,category)
-    .filter(row=>row.source_kind==="manufacturer_catalogue");
+  const results=products.length||details.oe_number||details.transmission?[]:[
+    ...specialistSources(vehicle,term,category).filter(row=>row.source_kind==="manufacturer_catalogue"),
+    ...brakeCatalogue
+  ];
   const payload = {
     products, search_plan:plan, shopping_status:shopping.status, relaxed_shopping_status:alternateStatus, additional_retailer_status:additionalStatus,
     results:reviewedCamshaft?[]:results, references:reviewedCamshaft?[]:references, web_status:web.status,
@@ -413,7 +417,7 @@ Deno.serve(async (request:Request)=>{
       return json({status:"needs_fitment_details",search_plan:plan,understanding,products:[],results:[],references:[],provider:"none"});
     }
     const term=searchTerm(understanding.query,details);
-    const version=plan.requires_catalogue_match?"bmw-camshaft-v4":"market-direct-products-v3";
+    const version=plan.requires_catalogue_match?"bmw-camshaft-v4":"market-direct-products-v4";
     const key = await hashKey([version,Boolean(Deno.env.get("SERPER_API_KEY")),vehicle,term,category,details,p.literal===true]);
     return json({...await research(vehicle,term,category,key,details),understanding});
   } catch (error) {

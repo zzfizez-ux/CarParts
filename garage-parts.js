@@ -1,6 +1,6 @@
 import {numberLocale} from "./ui-language.js?v=68";
-import {googleProductLink,merchantProductLink,offerInput} from "./supabase/functions/live-web-search/product-link.mjs?v=71";
-import {comparisonUrl} from "./offer-comparison.js?v=71";
+import {googleProductLink,merchantProductLink,offerInput} from "./supabase/functions/live-web-search/product-link.mjs?v=73";
+import {comparisonUrl} from "./offer-comparison.js?v=73";
 
 export function garageVehicle(vehicle) {
  if (!vehicle?.make || !vehicle.model || !Number.isInteger(Number(vehicle.year)) || Number(vehicle.year)<1886) return null;

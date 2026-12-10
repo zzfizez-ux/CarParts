@@ -41,7 +41,7 @@ export function shoppingProducts(rows,vehicle,term,category,applications=[],deta
  const products=new Map(), general=new Map();
  const mechanical=isInternalEnginePart(term,category),battery=batterySearch(term,category);
  const allowGeneral=!mechanical&&!exhaustPart(term,category)&&!details.oe_number&&(battery||!/\d/.test(term))&&
-  !/steuergerat|mechatronik|hochvolt|niveausensor|lenksaulenmodul|onboard ladegerat|warmepumpe|ladebuchs/.test(words(category||term))&&!applications.length;
+  !/bremsscheibe|bremsbelag|bremsbelage|steuergerat|mechatronik|hochvolt|niveausensor|lenksaulenmodul|onboard ladegerat|warmepumpe|ladebuchs/.test(words(category||term))&&!applications.length;
  for(const row of Array.isArray(rows)?rows.slice(0,40):[]){
   if(/\bebay\b/i.test(String(row.source||"")+" "+String(row.title||"")))continue;
   const original=safeSourceUrl(row.link);

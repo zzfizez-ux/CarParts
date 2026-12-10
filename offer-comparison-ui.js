@@ -1,7 +1,7 @@
 import {ui,partLabel,numberLocale} from "./ui-language.js?v=68";
 import {englishPartLabels,understandPartQuery} from "./supabase/functions/live-web-search/part-search.mjs?v=68";
-import {buildComparison,comparisonRecommendations,sortComparison,cheaperIdentical,pricedOffer,comparisonArticle} from "./offer-comparison.js?v=72";
-import {confirmedFitment,createFitmentGuide,createFitmentStatus,fitmentLabel,fitmentState,withVehicleFitment} from "./fitment-guide.js?v=71";
+import {buildComparison,comparisonRecommendations,sortComparison,cheaperIdentical,pricedOffer,comparisonArticle} from "./offer-comparison.js?v=73";
+import {confirmedFitment,createFitmentGuide,createFitmentStatus,fitmentLabel,fitmentState,withVehicleFitment} from "./fitment-guide.js?v=73";
 
 const formats=Object.fromEntries(["de-DE","en-GB"].map(locale=>[locale,{
  euros:new Intl.NumberFormat(locale,{style:"currency",currency:"EUR"}),
@@ -228,6 +228,7 @@ function sourceList(rows,hasOffers,saveControl,fitmentContext){
   item.dataset.url=row.url;
   item.append(link([offerTitle(row),row.sku,row.merchant].filter(Boolean).join(" · "),row.url),
    el("span","",row.sourceKind==="manufacturer_catalogue"?ui("Herstellerkatalog · Teilenummer abgleichen","Manufacturer catalogue · check the part number"):
+    row.sourceKind==="retailer_catalogue"?ui("Fahrzeugkatalog · Motor und Bremssystem auswählen","Vehicle catalogue · select the engine and brake system"):
     row.kind==="source"?ui("Händler- oder Recherchequelle","Retailer or research source"):ui("Kein konkreter EUR-Preis verfügbar","No verified EUR price")));
   if(row.kind==="product")item.append(createFitmentStatus(row),createFitmentGuide(row,fitmentContext));
   const save=row.kind==="product"?saveControl?.(row,row.url):null;
@@ -399,7 +400,7 @@ export function renderOfferComparison(container,data={},options={}){
    grid.append(...general.map(makeCard));
    section.append(grid);container.append(section);
   }
-  if(!visible.length){
+  if(!visible.length&&(!sources.length||offers.length)){
    const empty=el("div","comparison-empty");
    empty.append(el("p","",offers.length?ui("Für diese Filterauswahl gibt es kein Angebot.","No offers match these filters."):ui("Kein Angebot mit Artikelpreis gefunden.","No offers with an item price found.")));
    if(offers.length){
