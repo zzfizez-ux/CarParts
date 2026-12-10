@@ -61,3 +61,15 @@ test("documented OE cross-references can support a recommendation, while unknown
  const documented=row({fitment_status:"cross_reference_found"});assert.equal(recommendationEligible(documented,now),true);assert.equal(comparisonRecommendations([documented],now).featured.url,documented.url);
  const open=row({fitment_status:"cross_reference_found",fitment_unresolved:["equipment_code"]});assert.equal(comparisonRecommendations([open],now).featured,null);
 });
+
+test("KfzParts24 title aliases share an offer while different retailer item IDs stay separate",()=>{
+ const base="https://www.kfzparts24.de/de/i360552/";
+ const products=[
+  {...product,url:base+"mann-filter-oelfilter/1106439"},
+  {...product,url:base+"mann-filter-oelfilter-hu-7020-z/1106439"},
+  {...product,url:base+"mann-filter-oelfilter-hu-7020-z/1106440"}
+ ];
+ const rows=buildComparison({products});
+ assert.equal(rows.length,2);
+ assert.ok(rows.every(row=>products.some(item=>item.url===row.url)));
+});

@@ -77,3 +77,7 @@ body.dark .hero .showroom .showroom-stage {
 .showroom-stage img, .showroom-viewer canvas { object-fit: contain; }
 .showroom-viewer model-viewer { min-width: 0; max-width: none; }
 .showroom [data-car-title] { color: var(--studio-text); }
+
+.showroom-angles { display: none; position: absolute; bottom: 9px; left: 9px; gap: 6px; }
+.showroom[data-ready="true"] .showroom-angles { display: flex; }
+.hero .showroom .showroom-stage { height: clamp(220px, 25vw, 300px); }

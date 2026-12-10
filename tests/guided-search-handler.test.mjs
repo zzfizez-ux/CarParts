@@ -12,7 +12,7 @@ const application={id:11,engine_id:7,series_keys:["golf vii"],source_url:"https:
 const product={"@type":"Product",name:"MANN-FILTER Ölfilter HU 7020 z Golf VII",brand:{name:"MANN-FILTER"},mpn:"HU 7020 z",description:"<b>Ölfiltereinsatz</b> für die dokumentierte Anwendung.",image:"https://levoil.de/hu7020z.jpg",offers:{price:"12.90",priceCurrency:"EUR"}};
 const html=p=>new Response('<html><h1>'+p.name+'</h1><script type="application/ld+json">'+JSON.stringify(p)+'</script></html>',{headers:{"Content-Type":"text/html"}});
 function request(body,key="public-test"){return new Request("https://test.supabase.co/functions/v1/live-web-search",{method:"POST",headers:{apikey:key,Origin:"https://zzfizez-ux.github.io","Content-Type":"application/json"},body:JSON.stringify(body)});}
-function stub({electric=false,directUnavailable=false,equipmentCase=false,partialDirect=false,secondMerchant=false,twoShoppingSellers=false}={}){
+function stub({electric=false,directUnavailable=false,equipmentCase=false,partialDirect=false,secondMerchant=false,fourShoppingSellers=false}={}){
  const calls=[];
  globalThis.fetch=async(raw,options={})=>{
   const u=new URL(raw);calls.push(u.href);
@@ -28,7 +28,10 @@ function stub({electric=false,directUnavailable=false,equipmentCase=false,partia
    assert.equal(options.headers["X-API-KEY"],"serper-private-test");
    if(u.pathname==="/shopping"){
     const offers=electric?[{title:"Inverter Tesla Model 3 (2023)",link:"https://levoil.de/tesla-inverter/",source:"levoil",price:"12,90 €",imageUrl:"https://levoil.de/inverter.jpg"}]:[];
-    if(twoShoppingSellers)offers.push({...offers[0],source:"Motointegrator",link:"https://www.motointegrator.de/tesla-inverter/"});
+    if(fourShoppingSellers)offers.push(
+     {...offers[0],source:"Motointegrator",link:"https://www.motointegrator.de/tesla-inverter/"},
+     {...offers[0],source:"AUTODOC",link:"https://www.autodoc.de/tesla-inverter/"},
+     {...offers[0],source:"KfzParts24",link:"https://www.kfzparts24.de/tesla-inverter/"});
     return Response.json({shopping:offers});
    }
    if(secondMerchant)return Response.json({organic:[{link:"https://www.motointegrator.de/artikel/hu-7020-z",title:"MANN-FILTER HU 7020 z Ölfilter",snippet:"Ölfilter HU 7020 z online kaufen"}]});
@@ -70,7 +73,7 @@ test("Serper finds a complete EV product, which remains unconfirmed without manu
  assert.equal(body.search_plan.status,"needs_source");
  assert.ok(body.search_plan.questions.every(q=>q.optional));
  assert.ok(body.search_plan.questions.some(q=>q.key==="oe_number"));
- assert.equal(calls.filter(url=>url.includes("google.serper.dev")).length,2);
+ assert.equal(calls.filter(url=>url.includes("google.serper.dev")).length,3);
  delete env.SERPER_API_KEY;
 });
 
@@ -82,15 +85,15 @@ test("one complete offer triggers discovery of a second seller for the same arti
  assert.deepEqual(body.products.map(item=>item.price).sort((a,b)=>a-b),[11.75,12.9]);
  assert.equal(new Set(body.products.map(item=>item.merchant)).size,2);
  assert.ok(body.products.every(item=>item.fitment_status==="reference_match"));
- assert.equal(calls.filter(url=>url.includes("google.serper.dev")).length,2);
+ assert.equal(calls.filter(url=>url.includes("google.serper.dev")).length,3);
 });
 
-test("two shopping sellers with vehicle-related priced photos need no further paid query",async(t)=>{
+test("four shopping sellers with vehicle-related priced photos need no further paid query",async(t)=>{
  env.SERPER_API_KEY="serper-private-test";
  t.after(()=>delete env.SERPER_API_KEY);
- const calls=stub({electric:true,twoShoppingSellers:true});
+ const calls=stub({electric:true,fourShoppingSellers:true});
  const body=await (await handler(request({...vehicle,make:"Tesla",model:"Model 3",series:"Model 3 (2023)",year:2024,engine:"Elektro Long Range",part:"Inverter",category:"Inverter"}))).json();
- assert.equal(body.products.length,2);
+ assert.equal(body.products.length,4);
  assert.equal(body.web_status,"skipped");
  assert.equal(calls.filter(url=>url.includes("google.serper.dev")).length,1);
 });
@@ -152,7 +155,7 @@ test("a price-only direct product survives alongside a complete web-discovered p
  const body=await (await handler(request({...vehicle,details:{}}))).json();
  assert.ok(body.products.some(p=>p.metadata_status==="price_only"&&p.price===12.9&&p.image===""));
  assert.ok(body.products.some(p=>p.metadata_status==="complete"&&p.url==="https://levoil.de/sourced-filter/"));
- assert.equal(calls.filter(url=>url.includes("google.serper.dev")).length,2);
+ assert.equal(calls.filter(url=>url.includes("google.serper.dev")).length,3);
  assert.ok(body.products.every(p=>Array.isArray(p.fitment_conflicts)&&Array.isArray(p.fitment_unresolved)));
  }finally{delete env.SERPER_API_KEY;}
 });

@@ -8,7 +8,7 @@ const cars = [
 ];
 
 const assets = new URL("./data/showroom/", import.meta.url);
-const assetUrl = path => new URL(path+"?v=71", assets).href;
+const assetUrl = path => new URL(path+"?v=72", assets).href;
 let viewerModule;
 function prepareViewer() {
   if (!viewerModule) viewerModule = import(new URL("vendor/model-viewer.min.js",assets).href).then(({ModelViewerElement}) => {
@@ -35,13 +35,14 @@ function turntable(image,car) {
   canvas.setAttribute("aria-label",car.name+ui(" in der 360°-Ansicht. Mit den Pfeiltasten drehen."," in 360° view. Use arrow keys to rotate."));
   const context=canvas.getContext("2d");
   let frame=0, dragStart;
-  function rotate(step) {
-    frame=(frame+step+frameCount)%frameCount;
+  function draw(angle) {
+    frame=(angle+frameCount)%frameCount;
     const {width,height}=canvas;
     context.clearRect(0,0,width,height);
     context.drawImage(image,frame%columns*width,Math.floor(frame/columns)*height,width,height,0,0,width,height);
     canvas.dataset.angle=String(frame*360/frameCount);
   }
+  const rotate=step=>draw(frame+step);
   const controls=document.createElement("div");
   controls.className="showroom-turntable-tools";
   for(const [step,label,sign] of [[-1,ui("Nach links drehen","Rotate left"),"←"],[1,ui("Nach rechts drehen","Rotate right"),"→"]]) {
@@ -71,7 +72,7 @@ function turntable(image,car) {
   };
   canvas.onlostpointercapture=()=>{dragStart=undefined;};
   rotate(0);
-  return [canvas,controls];
+  return {elements:[canvas,controls],setAngle:draw};
 }
 
 export function startShowroom(root) {
@@ -85,6 +86,7 @@ export function startShowroom(root) {
   const title = root.querySelector("[data-car-title]");
   const subtitle = root.querySelector("[data-car-subtitle]");
   const status = root.querySelector("[data-car-status]");
+  const angles = [...root.querySelectorAll("[data-car-angle]")];
   const source = root.querySelector("[data-car-source]");
   const tabs = [...root.querySelectorAll("[data-car-index]")];
   const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -97,16 +99,18 @@ export function startShowroom(root) {
   let timer;
   let viewerGeneration=0;
   let viewerStatus="poster";
+  let setAngle;
   const updateText=()=>{
     const car=cars[index];
     root.setAttribute("aria-label",ui("Drehbare Fahrzeugansicht","Interactive vehicle view"));
     start.textContent=ui("3D-Ansicht starten","Open 3D view");
     stop.textContent=ui("Ansicht beenden","Close view");
     pause.textContent=automatic?ui("Pause","Pause"):ui("Weiter","Resume");
-    pause.setAttribute("aria-label",automatic?ui("Automatischen Fahrzeugwechsel pausieren","Pause automatic car changes"):ui("Automatischen Fahrzeugwechsel starten","Resume automatic car changes"));
+    pause.setAttribute("aria-label",automatic?ui("Automatik pausieren","Pause automatic rotation"):ui("Automatik starten","Resume automatic rotation"));
     root.querySelector("[data-car-prev]").setAttribute("aria-label",ui("Vorheriges Auto","Previous car"));
     root.querySelector("[data-car-next]").setAttribute("aria-label",ui("Nächstes Auto","Next car"));
     subtitle.textContent=ui(car.series,car.series.replace("Sportlimousine","Sports saloon").replace("Elektro-Limousine","Electric saloon"));
+    angles.forEach((button,index)=>{button.textContent=index?ui("Heck","Rear"):ui("Front","Front");});
     poster.alt=ui("Vorschau · ","Preview · ")+car.name;
     document.querySelectorAll("[data-showroom-translate]").forEach(node=>{
       node.textContent=ui(node.dataset.de,node.dataset.en);
@@ -130,11 +134,11 @@ export function startShowroom(root) {
 
   function schedule() {
     clearTimeout(timer);
-    if (!automatic || !visible || document.hidden) return;
+    if (!automatic || !visible || document.hidden || active) return;
     timer = setTimeout(() => {
       if (stage.matches(":hover") || (active && viewer.contains(document.activeElement))) schedule();
       else select(index + 1);
-    }, active ? 25000 : 14000);
+    }, 14000);
   }
 
   function updatePause() {
@@ -148,6 +152,7 @@ export function startShowroom(root) {
     const generation=++viewerGeneration;
     let fallbackStarted=false;
     viewer.replaceChildren();
+    setAngle=undefined;
     root.dataset.ready="false";
     setStatus("loading");
     const unavailable=()=>{
@@ -170,7 +175,9 @@ export function startShowroom(root) {
       try {
         await image.decode();
         if(generation!==viewerGeneration)return;
-        viewer.replaceChildren(...turntable(image,car));
+        const view=turntable(image,car);
+        viewer.replaceChildren(...view.elements);
+        setAngle=angle=>view.setAngle(angle==="rear"?12:0);
       } catch {unavailable();return;}
       root.dataset.ready="true";
       setStatus("turntable");
@@ -184,12 +191,13 @@ export function startShowroom(root) {
     const model=document.createElement("model-viewer");
     for (const [attribute,value] of Object.entries({alt:car.name+ui(" von allen Seiten"," from all angles"), "camera-controls":"", "touch-action":"pan-y",
       "interaction-prompt":"none","rotation-per-second":"11deg","shadow-intensity":"0.85", "shadow-softness":"0.85",
-      "environment-image":"neutral","exposure":"0.92","camera-orbit":"35deg 68deg 99%","min-camera-orbit":"auto 22deg 75%","max-camera-orbit":"auto 87deg 200%"}))
+      "environment-image":"neutral","exposure":"0.92","camera-orbit":"35deg 75deg 91%","min-camera-orbit":"auto 40deg 75%","max-camera-orbit":"auto 88deg 180%"}))
       model.setAttribute(attribute,value);
     model.toggleAttribute("auto-rotate",automatic);
     model.addEventListener("load",()=>{
       clearTimeout(timeout);
       if(generation!==viewerGeneration||fallbackStarted)return;
+      setAngle=angle=>{model.cameraOrbit=(angle==="rear"?145:35)+"deg 75deg 91%";};
       root.dataset.ready="true";
       setStatus("active");
       schedule();
@@ -234,6 +242,12 @@ export function startShowroom(root) {
     start.focus();
   };
   pause.onclick = () => { automatic = !automatic; updatePause(); };
+  for(const button of angles)button.onclick=()=>{
+    if(!setAngle)return;
+    automatic=false;
+    updatePause();
+    setAngle(button.dataset.carAngle);
+  };
   root.querySelector("[data-car-prev]").onclick = () => select(index - 1);
   root.querySelector("[data-car-next]").onclick = () => select(index + 1);
   tabs.forEach((button, i) => button.onclick = () => { if (index !== i) select(i); });

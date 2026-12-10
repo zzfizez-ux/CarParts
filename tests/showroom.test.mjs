@@ -44,6 +44,8 @@ test("the 360-degree viewer clears each transparent frame before drawing the nex
    ["clear",0,0,512,288],["draw",0,0,512,288,0,0,512,288],
    ["clear",0,0,512,288],["draw",512,0,512,288,0,0,512,288]
   ]);
+  showroom.querySelector('[data-car-angle="rear"]').onclick();
+  assert.equal(showroom.querySelector("canvas").dataset.angle,"180");
  }finally{
   for(const [key,descriptor] of Object.entries(before)){
    if(descriptor)Object.defineProperty(globalThis,key,descriptor);

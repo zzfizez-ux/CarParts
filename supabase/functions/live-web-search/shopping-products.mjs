@@ -1,4 +1,4 @@
-import {merchantProductLink,offerInput} from "./product-link.mjs";
+import {merchantProductLink,offerInput,productLinkKey} from "./product-link.mjs";
 import {money} from "./offer-facts.mjs";
 import {electricDrive,hasPartNumber,isInternalEnginePart,marketVehicleTerms,matchesPartText,matchesSelectedEngine,mechanicalEngineConflict,modelInText,selectedEngineCode,seriesEvidence,variantConflict,words,yearConflict} from "./vehicle-fitment.mjs";
 import {safeSourceUrl} from "./search-providers.mjs";
@@ -91,7 +91,7 @@ export function shoppingProducts(rows,vehicle,term,category,applications=[],deta
  return [...products.values(),...[...general.values()].slice(0,Math.max(0,8-products.size))];
 }
 
-const productKey=item=>item.url||JSON.stringify([item.merchant,item.name]);
+const productKey=item=>productLinkKey(item.url)||JSON.stringify([item.merchant,item.name]);
 export function combineProducts(products){
  const found=new Map();
  for(const item of products){

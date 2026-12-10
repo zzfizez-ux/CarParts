@@ -16,6 +16,7 @@ const stores: Record<string,string> = {
   "www.motointegrator.de":"Motointegrator", "www.autoteiledirekt.de":"Autoteile Direkt",
   "www.filter-technik.de":"Filter-Technik",
   "www.avp-shop.de":"AVP Shop", "shop.ahw-shop.de":"ahw-shop",
+  "volkswagen.steingruppe.de":"Steingruppe", "www.wagner-autoteile.de":"Wagner Autoteile",
   "www.bmc-sportluftfilter.de":"BMC-Sportluftfilter.de", "www.myparto.com":"myparto",
   "www.x1-autoteile.de":"X1 Autoteile", "autoteile-bielefeld.com":"Autoteile Bielefeld",
   "www.pkwteile.de":"PKWteile", "www.mister-auto.de":"Mister-Auto", "www.daparto.de":"Daparto",
@@ -25,7 +26,34 @@ const stores: Record<string,string> = {
   "www.hubauer-shop.de":"HUBAUER-Shop", "www.estore-central.com":"eStore Central", "www.emiauto.eu":"EmiAuto",
   "www.rbmperformance.com":"RBM Performance", "www.rbmsaabparts.com":"RBM Performance", "ovoko.de":"Ovoko"
 };
+// A shop with many indexed pages should not crowd out the other retailers.
+export function spreadRetailers<T>(rows:T[], key:(row:T)=>string):T[] {
+  const groups=new Map<string,T[]>();
+  for(const row of rows){
+    const retailer=key(row);
+    if(!groups.has(retailer))groups.set(retailer,[]);
+    groups.get(retailer)!.push(row);
+  }
+  const groupsByRetailer=[...groups.values()];
+  const ranked:T[]=[];
+  for(let index=0;ranked.length<rows.length;index++){
+    for(const group of groupsByRetailer)if(index<group.length)ranked.push(group[index]);
+  }
+  return ranked;
+}
+
+export function additionalRetailerHosts(existing:{url:string}[]) {
+  const present=new Set(existing.map(product=>merchantUrl(product.url)?.hostname));
+  return ["www.autodoc.de","www.atp-autoteile.de","www.motointegrator.de","www.kfzteile24.de",
+    "www.kfzparts24.de","www.avp-shop.de","shop.ahw-shop.de","www.daparto.de"]
+    .filter(host=>!present.has(host));
+}
+
 const articlePages: Record<string,string[]> = {
+  CUK28013:["https://www.kfzparts24.de/de/i678145/mann-filter-filter-innenraumluft/2679988",
+    "https://www.motointegrator.de/artikel/1803646-innenraumluftfilter-mit-aktivkohle-mann-filter-cuk-28-013",
+    "https://www.wagner-autoteile.de/filter-innenraumluft-mann-filter-cuk-28-013--3181506"],
+  FP28013:["https://www.kfzparts24.de/de/i672966/mann-filter-filter-innenraumluft-freciousplus/2679998"],
   W7015:["https://www.kfzparts24.de/de/i673041/mann-filter-oelfilter-w-7015/1187526","https://www.atp-autoteile.de/de/product/985661-mann-filter-oelfilter","https://levoil.de/produkt/mann-filter-oelfilter-w-7015-passend-fuer-ford-fiesta-focus-c-max-kuga-mondeo-transit-connect-volvo-land-rover/","https://www.motointegrator.de/artikel/1272184-oelfilter-mann-filter-w-7015"],
   W7008:["https://www.atp-autoteile.de/de/product/982896-mann-filter-oelfilter"],
   W7057:["https://www.kfzparts24.de/de/i673150/mann-filter-oelfilter-w-7057/1385303","https://www.motointegrator.de/artikel/1443977-oelfilter-mann-filter-w-7057","https://www.atp-autoteile.de/de/product/3830984-mann-filter-oelfilter"],
@@ -168,6 +196,11 @@ export function merchantUrl(raw:string, base?:string) {
   if (!url || !Object.hasOwn(stores,url.hostname)) return null;
   url.hash = "";
   return url;
+}
+
+export function retailerFromLink(raw:string) {
+  const url=merchantUrl(raw);
+  return url&&merchantProductLink(url.href)?stores[url.hostname]:"";
 }
 
 export function retailerDomains(merchant:string) {
@@ -313,6 +346,7 @@ export async function verifyMerchantListing(raw:string,input:{name:string;mercha
 
 async function product(source:Page, vehicle:Vehicle, term:string, category:string, loaded?:Awaited<ReturnType<typeof shopPage>>):Promise<Product|null> {
   const {doc,url} = loaded||await shopPage(source.url);
+  if(!merchantProductLink(url.href))throw new Error("product_metadata");
   const productNodes=merchantItems(doc,url,!!source.reviewedExhaust);
   const requiredNumber=source.article?.manufacturer_part_number||source.reviewedExhaust||(source.reviewedFocusRear?focusRear.sku:undefined);
   const item=requiredNumber
@@ -320,7 +354,7 @@ async function product(source:Page, vehicle:Vehicle, term:string, category:strin
     : productNodes.length===1 ? productNodes[0] : productNodes.find(node=>httpsUrl(node.url)?.href===url.href);
   if(item?.url && httpsUrl(item.url,url.href)?.href!==url.href && !source.article)throw new Error("product_metadata");
   const {name,sku,brand,...details}=merchantDetails(doc,url,item);
-  if (!name || (!item && !source.article)) throw new Error("product_metadata");
+  if (!name || !item) throw new Error("product_metadata");
 
   if(!requestedProduct(name,term,category))return null;
   const identity = [name,sku,decodeURI(url.pathname)].join(" ");
@@ -436,6 +470,23 @@ function recordFailure(failures:SourceFailure[], url:string, error:unknown) {
   if (!failures.some(f=>f.merchant===merchant && f.reason===reason)) failures.push({merchant,reason});
 }
 
+async function poloCabinOffers(vehicle:Vehicle,term:string,category:string) {
+  const group=seriesKey(vehicle.make,vehicle.model,vehicle.series);
+  if(words(vehicle.make)!=="volkswagen"||words(vehicle.model)!=="polo"||group!=="polo v"||
+     vehicle.year<2011||vehicle.year>2017||category!=="Innenraumfilter"||!matchesPartText("Innenraumfilter Aktivkohle",term,category))return [];
+  const sources=[
+    "https://www.avp-shop.de/Original-Audi-A1-VW-Fox-Polo-SEAT-Ibiza-Skoda-Fabia-Staub-und-Pollenfilter-Aktivkohle/6R0819653",
+    "https://shop.ahw-shop.de/pollenfilter-original-vw-polo-audi-a1-innenraumfilter-staubfilter-aktivkohle",
+    "https://www.myparto.com/de/i462/vw-innenraumfilter-6r0819653",
+    "https://volkswagen.steingruppe.de/karosserie/klimatisierung/pollenfilter/6r0819653/original-vw/audi-pollenfilter-6r0819653"
+  ];
+  const results=await Promise.all(sources.map(url=>verifyMerchantListing(url,{
+    name:"Original VW Innenraumfilter 6R0819653",merchant:new URL(url).hostname
+  }).catch(()=>null)));
+  return results.flatMap(product=>product?[{...product,sku:"6R0819653",manufacturer:"Volkswagen",evidence:"merchant",
+    engine_listed:false,description:"",condition:"",source_url:""}]:[]);
+}
+
 export async function searchOffers(vehicle:Vehicle, term:string, category:string, articles:Article[]) {
   const pages:Page[] = is222Search(vehicle,term,category) ? s63Discs.map(url=>({url,reviewed222:true}))
     : isFocusStRear(vehicle,term,category) ? focusRear.urls.map(url=>({url,reviewedFocusRear:true}))
@@ -443,15 +494,16 @@ export async function searchOffers(vehicle:Vehicle, term:string, category:string
   const failures:SourceFailure[] = [];
   for (const article of articles.slice(0,3)) {
     for (const url of [...article.urls, ...(articlePages[partNumber(article.manufacturer_part_number)]||[])]) {
-      if (merchantUrl(url) && !pages.some(page=>page.url===url)) pages.push({url,article});
+      if (merchantProductLink(url) && merchantUrl(url) && !pages.some(page=>page.url===url)) pages.push({url,article});
     }
   }
-  const fetchProducts = (sources:Page[]) => Promise.all(sources.slice(0,5).map(async source => {
+  const fetchProducts = (sources:Page[]) => Promise.all(spreadRetailers(sources,source=>merchantUrl(source.url)?.hostname||"").slice(0,9).map(async source => {
     try { return await productsAt(source,vehicle,term,category); }
     catch(error) { recordFailure(failures,source.url,error); return []; }
   })).then(rows => rows.flat());
 
-  let products = await fetchProducts(pages);
+  const [direct,polo]=await Promise.all([fetchProducts(pages),poloCabinOffers(vehicle,term,category)]);
+  let products=[...direct,...polo];
   if (!products.length) {
     const article = articles[0];
     const needle = article?.manufacturer_part_number || [term,vehicle.make,vehicle.model,vehicle.series].filter(Boolean).join(" ");
@@ -472,7 +524,8 @@ export async function searchOffers(vehicle:Vehicle, term:string, category:string
 
 export async function offersFromWeb(hits:{url:string}[], vehicle:Vehicle, term:string, category:string, articles:Article[] = []) {
   const failures:SourceFailure[] = [];
-  const sources = [...new Map(hits.filter(hit=>merchantUrl(hit.url)).map(hit=>[hit.url,hit])).values()].slice(0,4);
+  const unique=[...new Map(hits.filter(hit=>merchantUrl(hit.url)).map(hit=>[hit.url,hit])).values()];
+  const sources=spreadRetailers(unique,hit=>new URL(hit.url).hostname).slice(0,8);
   let cursor=0;
   const rows:Product[][]=[];
   const worker=async()=>{while(cursor<sources.length){const hit=sources[cursor++];
@@ -485,6 +538,6 @@ export async function offersFromWeb(hits:{url:string}[], vehicle:Vehicle, term:s
     catch(error) { recordFailure(failures,hit.url,error); return []; }
    })();rows.push(result);
   }};
-  await Promise.all([worker(),worker()]);
+  await Promise.all([worker(),worker(),worker(),worker()]);
   return {products:rows.flat().sort((a,b)=>(a.price??Infinity)-(b.price??Infinity)),failures};
 }

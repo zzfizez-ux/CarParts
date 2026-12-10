@@ -1,4 +1,4 @@
-import {merchantLink,merchantProductLink} from "./supabase/functions/live-web-search/product-link.mjs?v=71";
+import {merchantLink,merchantProductLink,productLinkKey} from "./supabase/functions/live-web-search/product-link.mjs?v=72";
 import {partNumber,words} from "./supabase/functions/live-web-search/vehicle-fitment.mjs?v=68";
 const DAY=24*60*60*1000;
 const documentedFitment=["application_found","reference_match","cross_reference_found","catalogue_match","manufacturer_match"];
@@ -60,20 +60,20 @@ export function buildComparison({catalogue=[],products=[],sources=[]}={}){
     fitment_status:part.assessment?.status,fitment_unresolved:part.assessment?.unresolved,fitment_conflicts:part.assessment?.conflicts,oe_numbers:part.oe,
     facts:{availability:offer.availability}},order++);
    if(!row)continue;
-   const prior=rows.get(row.url);if(!prior||Date.parse(row.observedAt)>=Date.parse(prior.observedAt))rows.set(row.url,row);
+   const id=productLinkKey(row.url),prior=rows.get(id);if(!prior||Date.parse(row.observedAt)>=Date.parse(prior.observedAt))rows.set(id,row);
   }
  }
  for(const item of products){
   const product=productRow(item,order++);if(!product)continue;
   const row=documentedArticle(product,catalogue);
-  const prior=rows.get(row.url);
+  const id=productLinkKey(row.url),prior=rows.get(id);
   const older=prior&&Number.isFinite(Date.parse(prior.observedAt))&&Number.isFinite(Date.parse(row.observedAt))&&Date.parse(row.observedAt)<Date.parse(prior.observedAt);
-  if(!older)rows.set(row.url,{...row,order:prior?.order??row.order});
+  if(!older)rows.set(id,{...row,order:prior?.order??row.order});
   else if(Date.parse(prior.observedAt)-Date.parse(row.observedAt)<=60*60*1000&&
      key(prior.manufacturer)&&key(prior.manufacturer)===key(row.manufacturer)&&key(prior.sku)&&key(prior.sku)===key(row.sku)){
    // Preserve recent product facts while keeping the newest observed article price.
    // The two observation times stay separate and visible.
-   rows.set(row.url,{...prior,...row,price:prior.price,image:prior.image||row.image,observedAt:prior.observedAt,stalePrice:prior.stalePrice,factsAt:row.observedAt,
+   rows.set(id,{...prior,...row,price:prior.price,image:prior.image||row.image,observedAt:prior.observedAt,stalePrice:prior.stalePrice,factsAt:row.observedAt,
     order:prior.order,
     total:prior.price!==null&&row.shipping!==null?Math.round((prior.price+row.shipping)*100)/100:null});
   }
@@ -114,6 +114,12 @@ export function sortComparison(rows,mode="recommended",now=Date.now()){
  return copy.sort((a,b)=>Number(recommendationEligible(b,now)&&rated(b)&&b.rating.value>=4)-Number(recommendationEligible(a,now)&&rated(a)&&a.rating.value>=4)||Number(recommendationEligible(b,now))-Number(recommendationEligible(a,now))||byRating(a,b));
 }
 // Savings are only computed for an identical, explicitly quantified manufacturer article.
+export function comparisonArticle(row){
+ const maker=words(row.manufacturer),number=partNumber(row.sku);
+ if(!maker||number.length<4||!/\d/.test(number))return "";
+ return JSON.stringify([maker,number]);
+}
+
 export function cheaperIdentical(row,rows){
  if(row.price===null||row.stalePrice||!row.quantity||!key(row.manufacturer)||!key(row.sku))return null;
  return rows.filter(other=>other.url!==row.url&&pricedOffer(other)&&!other.stalePrice&&other.price<row.price&&

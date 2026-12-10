@@ -4,9 +4,11 @@ import {parseHTML} from "linkedom";
 import {renderOfferComparison} from "../offer-comparison-ui.js";
 function setup(){const {document}=parseHTML('<html><body><section id="comparison" hidden></section></body></html>');globalThis.document=document;return document.getElementById("comparison");}
 const product={url:"https://levoil.de/filter",name:'Ölfilter <script>alert(1)</script>',merchant:"levoil",manufacturer:"MANN-FILTER",sku:"HU 7020 z",description:"Herstellerbeschreibung",price:12.9,currency:"EUR",observed_at:"2026-11-27T11:00:00Z",fitment_status:"application_found",source_url:"https://catalogue.example/part",image:"https://levoil.de/item.jpg"};
+const showCards=container=>container.querySelector('[data-comparison-control="cards"]').onclick();
 const now=Date.parse("2026-11-27T12:00:00Z");
 test("priced offers stay in the comparison without an image and category links are omitted",()=>{
  const container=setup();renderOfferComparison(container,{products:[product,{...product,url:"https://levoil.de/missing-photo",image:""}],sources:[{url:"https://www.autodoc.de/category",title:"Thermostat-Kategorie",snippet:"Baureihe"}]},{now});
+ showCards(container);
  assert.equal(container.hidden,false);assert.equal(container.querySelectorAll(".comparison-card").length,2);assert.equal(container.querySelector("script"),null);
  assert.equal(container.querySelector(".comparison-incomplete"),null);
  assert.ok(container.textContent.includes("12,90"));assert.ok(!container.querySelector(".comparison-grid").textContent.includes("Preis nicht verfügbar"));assert.ok(container.querySelector(".comparison-grid").textContent.includes("Produktfoto beim Händler ansehen"));
@@ -43,7 +45,7 @@ test("a catalogue-matched direct offer retains its price and purchase link if th
 test("local sorting and merchant filtering work without another search request",()=>{
  const container=setup();let requests=0;globalThis.fetch=()=>{requests++;throw new Error("must stay local");};
  renderOfferComparison(container,{products:[product,{...product,url:"https://levoil.de/cheap",name:"Günstiger",merchant:"Anderer Händler",price:7}],sources:[{url:"https://www.autodoc.de/category"}]},{now});
- let select=container.querySelector('[aria-label="Angebote sortieren"]');Object.defineProperty(select,"value",{value:"price",configurable:true});select.onchange();assert.ok(container.querySelector(".comparison-card").textContent.includes("Günstiger"));
+ let select=container.querySelector('[aria-label="Angebote sortieren"]');Object.defineProperty(select,"value",{value:"price",configurable:true});select.onchange();assert.ok(container.querySelector(".comparison-retailers tbody tr").textContent.includes("Günstiger"));
  select=container.querySelector('[aria-label="Händler filtern"]');Object.defineProperty(select,"value",{value:"levoil",configurable:true});select.onchange();assert.equal(container.querySelectorAll(".comparison-card").length,1);assert.equal(requests,0);
  renderOfferComparison(container,{});assert.equal(container.hidden,true);assert.equal(container.childElementCount,0);
 });
@@ -66,14 +68,15 @@ test("two or three chosen offers show their exact totals and fitment side by sid
  byName("Erster Filter").onclick();byName("Zweiter Filter").onclick();
  assert.equal(byName("Zweiter Filter").getAttribute("aria-pressed"),"true");
  container.querySelector(".comparison-selection-open").onclick();
- const table=container.querySelector(".comparison-table");
+ const table=container.querySelector(".comparison-selection .comparison-table");
  assert.match(table.textContent,/17,80/);
  assert.match(table.textContent,/Versand noch offen/);
  assert.match(table.textContent,/Passform nicht bestätigt/);
  byName("Dritter Filter").onclick();
  assert.equal(byName("Vierter Filter").disabled,true);
+ showCards(container);
  container.querySelector(".comparison-card img").dispatchEvent(new document.defaultView.Event("error"));
- assert.equal(container.querySelectorAll(".comparison-table th[scope=col]").length,3);
+ assert.equal(container.querySelectorAll(".comparison-selection th[scope=col]").length,3);
  container.querySelector(".comparison-selection-clear").onclick();
  assert.equal(container.querySelector(".comparison-selection").hidden,true);
  assert.equal(byName("Vierter Filter").disabled,false);
@@ -102,6 +105,7 @@ test("conflicting offers are flagged, and shoppers can filter to confirmed fitme
  const wrong={...product,url:"https://levoil.de/other",fitment_status:"conflict",fitment_conflicts:["series","axle"]};
  const options={now,fitmentContext:{vehicle:{make:"Mercedes-Benz",model:"CLA",series:"C118",year:2021,engine:"CLA 200"}}};
  renderOfferComparison(container,{products:[confirmed,wrong]},options);
+ showCards(container);
  const conflict=container.querySelector('[data-fitment-state="conflict"]');
  assert.match(conflict.textContent,/Passt nicht zu deiner Auswahl/);
  assert.match(conflict.textContent,/Baureihe, Achse/);
@@ -115,4 +119,20 @@ test("conflicting offers are flagged, and shoppers can filter to confirmed fitme
  renderOfferComparison(container,{products:[confirmed]},options);
  assert.equal(container.querySelector('[data-fitment-state="confirmed"]'),null);
  assert.match(container.querySelector(".fitment-status").textContent,/Baureihe/);
+});
+
+
+test("the retailer table shows more offers on demand and filters by the same manufacturer article",()=>{
+ const container=setup();
+ const products=Array.from({length:10},(_,i)=>({...product,merchant:"Shop "+i,
+  url:"https://shop"+i+".example/part",sku:i<2?"HU 7020 z":"OTHER"+i}));
+ renderOfferComparison(container,{products},{now});
+ assert.equal(container.querySelectorAll(".comparison-retailers tbody tr").length,8);
+ container.querySelector(".comparison-more").onclick();
+ assert.equal(container.querySelectorAll(".comparison-retailers tbody tr").length,10);
+ const select=container.querySelector('[data-comparison-control="article"]');
+ assert.match(select.options[1].textContent,/HU 7020 z/);
+ Object.defineProperty(select,"value",{value:select.options[1].value,configurable:true});
+ select.onchange();
+ assert.equal(container.querySelectorAll(".comparison-retailers tbody tr").length,2);
 });

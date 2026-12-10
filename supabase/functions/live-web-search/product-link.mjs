@@ -20,6 +20,13 @@ export function merchantProductLink(raw){
  }
  return url.href;
 }
+export function productLinkKey(url){
+ if(!url)return "";
+ const candidate=new URL(url);
+ // KfzParts24 routes the same item through multiple title slugs.
+ const match=candidate.hostname==="www.kfzparts24.de"&&candidate.pathname.match(/^\/de\/(i\d+)\/[^/]+\/(\d+)\/?$/);
+ return match?candidate.origin+"/"+match[1]+"/"+match[2]:url;
+}
 export function offerInput(value){
  if(!value||typeof value!=="object"||typeof value.name!=="string"||typeof value.merchant!=="string")return null;
  const name=value.name.normalize("NFKC").trim().replace(/\s+/g," "),merchant=value.merchant.normalize("NFKC").trim().replace(/\s+/g," ");

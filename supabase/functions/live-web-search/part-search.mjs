@@ -21,7 +21,7 @@ ABS-Hydraulikblock|ABS hydraulic unit|ABS Hydraulikeinheit;ABS Hydraulikaggregat
 Ölfilter|Oil filter|Motorölfilter;oil filter;oilfilter;engine oil filter;oil filters
 Kraftstofffilter|Fuel filter|Dieselfilter;Benzinfilter;Spritfilter;fuel filter
 Luftfilter|Air filter|Motorluftfilter;air filter;air filters;engine air filter
-Innenraumfilter|Cabin filter|Pollenfilter;Klimafilter;cabin filter;cabin air filter;cabin pollen filter;pollen filter
+Innenraumfilter|Cabin filter|Innenraumluftfilter;Filter Innenraumluft;Pollenfilter;Klimafilter;cabin filter;cabin air filter;cabin pollen filter;pollen filter
 Zündkerzen|Spark plugs|Zündkerze;spark plugs;spark plug
 Glühkerzen|Glow plugs|Glühkerze;glow plugs;glow plug
 Zündspulen|Ignition coils|Zündspule;ignition coil;coil pack;coil packs

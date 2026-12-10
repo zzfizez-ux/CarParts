@@ -1,0 +1,150 @@
+[
+  {
+    "make": "Mercedes-Benz",
+    "model": "CLA",
+    "designation": "CLA 200 6MT FWD (163 HP)",
+    "engine_code": "M282.914",
+    "fuel_type": "Benzin",
+    "series_keys": [
+      "c118"
+    ],
+    "year_from": 2019,
+    "year_to": 2023,
+    "manufacturer": "MANN-FILTER",
+    "source_type": "manufacturer_application",
+    "reviewed": true,
+    "manufacturer_part_number": "CUK 28 013",
+    "part_name": "Innenraumfilter mit Aktivkohle",
+    "category": "Innenraumfilter",
+    "fitment_notes": "MANN-FILTER führt den Innenraumfilter für Mercedes-Benz CLA 200 C118, Motor M282.914 mit 120 kW, Produktion ab 03/2019. Ausstattung und Originalteilenummer am Fahrzeug abgleichen.",
+    "source_url": "https://www.mann-filter.com/de-de/katalog/suchergebnisse/produkt.html/cuk28013_mann-filter.html",
+    "oe_numbers": [
+      {
+        "number": "A 247 830 06 04",
+        "manufacturer": "Mercedes-Benz",
+        "source_url": "https://www.mann-filter.com/de-de/katalog/suchergebnisse/produkt.html/cuk28013_mann-filter.html"
+      },
+      {
+        "number": "A 247 830 72 03",
+        "manufacturer": "Mercedes-Benz",
+        "source_url": "https://www.mann-filter.com/de-de/katalog/suchergebnisse/produkt.html/cuk28013_mann-filter.html"
+      },
+      {
+        "number": "A 247 830 08 00",
+        "manufacturer": "Mercedes-Benz",
+        "source_url": "https://www.mann-filter.com/de-de/katalog/suchergebnisse/produkt.html/cuk28013_mann-filter.html"
+      }
+    ]
+  },
+  {
+    "make": "Mercedes-Benz",
+    "model": "CLA",
+    "designation": "CLA 200 6MT FWD (163 HP)",
+    "engine_code": "M282.914",
+    "fuel_type": "Benzin",
+    "series_keys": [
+      "c118"
+    ],
+    "year_from": 2019,
+    "year_to": 2023,
+    "manufacturer": "MANN-FILTER",
+    "source_type": "manufacturer_application",
+    "reviewed": true,
+    "manufacturer_part_number": "FP 28 013",
+    "part_name": "Innenraumfilter FreciousPlus",
+    "category": "Innenraumfilter",
+    "fitment_notes": "MANN-FILTER führt den Innenraumfilter für Mercedes-Benz CLA 200 C118, Motor M282.914 mit 120 kW, Produktion ab 03/2019. Ausstattung und Originalteilenummer am Fahrzeug abgleichen.",
+    "source_url": "https://www.mann-filter.com/de-de/katalog/suchergebnisse/produkt.html/fp28013_mann-filter.html",
+    "oe_numbers": [
+      {
+        "number": "A 247 830 06 04",
+        "manufacturer": "Mercedes-Benz",
+        "source_url": "https://www.mann-filter.com/de-de/katalog/suchergebnisse/produkt.html/fp28013_mann-filter.html"
+      },
+      {
+        "number": "A 247 830 72 03",
+        "manufacturer": "Mercedes-Benz",
+        "source_url": "https://www.mann-filter.com/de-de/katalog/suchergebnisse/produkt.html/fp28013_mann-filter.html"
+      },
+      {
+        "number": "A 247 830 08 00",
+        "manufacturer": "Mercedes-Benz",
+        "source_url": "https://www.mann-filter.com/de-de/katalog/suchergebnisse/produkt.html/fp28013_mann-filter.html"
+      }
+    ]
+  },
+  {
+    "make": "Mercedes-Benz",
+    "model": "CLA",
+    "designation": "CLA 200 7AT FWD (163 HP)",
+    "engine_code": "M282.914",
+    "fuel_type": "Benzin",
+    "series_keys": [
+      "c118"
+    ],
+    "year_from": 2019,
+    "year_to": 2023,
+    "manufacturer": "MANN-FILTER",
+    "source_type": "manufacturer_application",
+    "reviewed": true,
+    "manufacturer_part_number": "CUK 28 013",
+    "part_name": "Innenraumfilter mit Aktivkohle",
+    "category": "Innenraumfilter",
+    "fitment_notes": "MANN-FILTER führt den Innenraumfilter für Mercedes-Benz CLA 200 C118, Motor M282.914 mit 120 kW, Produktion ab 03/2019. Ausstattung und Originalteilenummer am Fahrzeug abgleichen.",
+    "source_url": "https://www.mann-filter.com/de-de/katalog/suchergebnisse/produkt.html/cuk28013_mann-filter.html",
+    "oe_numbers": [
+      {
+        "number": "A 247 830 06 04",
+        "manufacturer": "Mercedes-Benz",
+        "source_url": "https://www.mann-filter.com/de-de/katalog/suchergebnisse/produkt.html/cuk28013_mann-filter.html"
+      },
+      {
+        "number": "A 247 830 72 03",
+        "manufacturer": "Mercedes-Benz",
+        "source_url": "https://www.mann-filter.com/de-de/katalog/suchergebnisse/produkt.html/cuk28013_mann-filter.html"
+      },
+      {
+        "number": "A 247 830 08 00",
+        "manufacturer": "Mercedes-Benz",
+        "source_url": "https://www.mann-filter.com/de-de/katalog/suchergebnisse/produkt.html/cuk28013_mann-filter.html"
+      }
+    ]
+  },
+  {
+    "make": "Mercedes-Benz",
+    "model": "CLA",
+    "designation": "CLA 200 7AT FWD (163 HP)",
+    "engine_code": "M282.914",
+    "fuel_type": "Benzin",
+    "series_keys": [
+      "c118"
+    ],
+    "year_from": 2019,
+    "year_to": 2023,
+    "manufacturer": "MANN-FILTER",
+    "source_type": "manufacturer_application",
+    "reviewed": true,
+    "manufacturer_part_number": "FP 28 013",
+    "part_name": "Innenraumfilter FreciousPlus",
+    "category": "Innenraumfilter",
+    "fitment_notes": "MANN-FILTER führt den Innenraumfilter für Mercedes-Benz CLA 200 C118, Motor M282.914 mit 120 kW, Produktion ab 03/2019. Ausstattung und Originalteilenummer am Fahrzeug abgleichen.",
+    "source_url": "https://www.mann-filter.com/de-de/katalog/suchergebnisse/produkt.html/fp28013_mann-filter.html",
+    "oe_numbers": [
+      {
+        "number": "A 247 830 06 04",
+        "manufacturer": "Mercedes-Benz",
+        "source_url": "https://www.mann-filter.com/de-de/katalog/suchergebnisse/produkt.html/fp28013_mann-filter.html"
+      },
+      {
+        "number": "A 247 830 72 03",
+        "manufacturer": "Mercedes-Benz",
+        "source_url": "https://www.mann-filter.com/de-de/katalog/suchergebnisse/produkt.html/fp28013_mann-filter.html"
+      },
+      {
+        "number": "A 247 830 08 00",
+        "manufacturer": "Mercedes-Benz",
+        "source_url": "https://www.mann-filter.com/de-de/katalog/suchergebnisse/produkt.html/fp28013_mann-filter.html"
+      }
+    ]
+  }
+]

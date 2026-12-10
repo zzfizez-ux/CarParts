@@ -441,3 +441,30 @@ body.dark .search-guide {
 
 .results-language-view { grid-column: 1 / -1; display: grid; gap: 16px; }
 .results-language-view.legacy-catalogue { grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
+
+.comparison-view-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+.comparison-view-buttons button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.comparison-retailers-scroll { margin-bottom: 12px; }
+.comparison-retailers { width: 100%; }
+.comparison-retailers tbody :is(td,th) { min-width: 90px; font-size: 13px; vertical-align: middle; }
+.comparison-retailers tbody th { min-width: 175px; }
+.comparison-retailers tbody td:nth-child(2) { white-space: nowrap; font-weight: 800; }
+.comparison-retailers th:first-child { position: sticky; left: 0; z-index: 1; background: var(--surface); }
+.comparison-retailer-actions .comparison-buy { display: block; min-width: 124px; }
+.comparison-retailer-actions .comparison-select { margin-top: 6px; min-height: 36px; }
+.comparison-more { margin-bottom: 12px; }
+@media (max-width: 600px) {
+ .comparison-retailers tbody th { min-width: 132px; }
+ .comparison-retailers th, .comparison-retailers td { padding-inline: 8px; }
+}
+@media (max-width: 600px) {
+ .comparison-retailers, .comparison-retailers tbody { display: block; }
+ .comparison-retailers thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+ .comparison-retailers tbody tr { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); padding: 8px; border-bottom: 1px solid var(--line); }
+ .comparison-retailers tbody :is(th,td) { min-width: 0; border: 0; white-space: normal; }
+ .comparison-retailers tbody th, .comparison-retailers tbody td:nth-last-child(-n+2) { grid-column: 1/-1; }
+ .comparison-retailers tbody td:nth-child(2) { white-space: normal; }
+ .comparison-retailers tbody td:nth-child(-n+4)::before { content: attr(data-label); display: block; font-size: 11px; font-weight: 400; color: var(--soft-text); }
+ .comparison-retailer-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+ .comparison-retailer-actions .comparison-select { margin-top: 0; }
+}
