@@ -636,12 +636,11 @@ function merchantNotice(data){
  if(data.merchant_failures?.length)return ui("Einige Händlerdaten waren gerade nicht abrufbar.","Some retailer data was temporarily unavailable.");
  return "";
 }
-async function showSharedResearch(vehicle,term,requestId,catalogue){
+async function showSharedResearch(vehicle,term,category,requestId,catalogue){
  const panel=$("sharedResearch");
  const fitmentContext={vehicle,term,details:searchDetails};
  const comparisonOptions={...garageOfferActions(vehicle),fitmentContext};
- const part=searchTerm(term,searchDetails);
- const catalogueFallback=brakeCatalogueSources(vehicle,part,window.CarPartsDB.researchCategory(term),searchDetails);
+ const catalogueFallback=brakeCatalogueSources(vehicle,term,category,searchDetails);
  uiText(panel,()=>ui("Händlerangebote und Teilequellen werden gesucht…","Looking for retailer offers and manufacturer sources…"));
  try{
   const data=await window.CarPartsDB.searchLiveWeb(vehicle,term,searchDetails,literalSearch);
@@ -742,7 +741,7 @@ async function renderSupabaseResults(term,requestId){
  showSearchGuide(preflight.requires_catalogue_match?preflight:searchPlan(current,term,category,searchDetails,engines,[]),term);
  let unavailable=false;
  const catalogue=db.findVerifiedParts(current,term,searchDetails,literalSearch).catch(()=>{unavailable=true;return [];});
- const shared=showSharedResearch(current,term,requestId,catalogue);
+ const shared=showSharedResearch(current,term,category,requestId,catalogue);
  const rows=await catalogue;
  if(requestId!==catalogRequest)return false;
  const shown=rows.length>0;
@@ -1044,7 +1043,7 @@ const T={
   comparison:"Offer comparison",
   close:"Close",
   version:"Website version",
-  versionLabel:"PartKryx Build 73 · 10 December 2026",
+  versionLabel:"PartKryx Build 74 · 10 December 2026",
   vehicleCredit:"Vehicle data by",
   sourceCredit:"Source credits",
   diagnosticCredit:"Diagnostic hints",
@@ -1093,7 +1092,7 @@ const T={
   comparison:"Angebotsvergleich",
   close:"Schließen",
   version:"Website-Version",
-  versionLabel:"PartKryx Version 73 · 10.12.2026",
+  versionLabel:"PartKryx Version 74 · 10.12.2026",
   vehicleCredit:"Fahrzeugdaten von",
   sourceCredit:"Quellnachweise",
   diagnosticCredit:"Diagnosehinweise",

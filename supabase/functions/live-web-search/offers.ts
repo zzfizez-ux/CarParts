@@ -530,7 +530,7 @@ export async function searchOffers(vehicle:Vehicle, term:string, category:string
   })).then(rows => rows.flat());
 
   const [direct,polo]=await Promise.all([fetchProducts(pages),poloCabinOffers(vehicle,term,category)]);
-  let products=[...direct,...polo];
+  let products:Product[]=[...direct,...polo];
   if (!products.length) {
     const article = articles[0];
     const needle = article?.manufacturer_part_number || [term,vehicle.make,vehicle.model,vehicle.series].filter(Boolean).join(" ");

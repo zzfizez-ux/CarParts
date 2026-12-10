@@ -5,6 +5,9 @@ import {runInNewContext} from "node:vm";
 import {ui,uiText} from "../ui-language.js";
 import {understandPartQuery} from "../supabase/functions/live-web-search/part-search.mjs";
 import {validateSearchDetails} from "../supabase/functions/live-web-search/search-guide.mjs";
+import {brakeCatalogueSources} from "../supabase/functions/live-web-search/vehicle-brake-sources.mjs";
+import {merchantProductLink} from "../supabase/functions/live-web-search/product-link.mjs";
+import {comparisonUrl} from "../offer-comparison.js";
 const app=readFileSync(new URL("../app.js",import.meta.url),"utf8");
 const code=app.slice(app.indexOf("function checkedVehicleText("),app.indexOf("function sourceStatus("))+
  app.slice(app.indexOf("async function search(options={})"),app.indexOf("function clearEngine()"));
@@ -57,4 +60,29 @@ test("a full part-number search checks the number in the catalogue without askin
  assert.equal(reference.oe_number,"HU 711/6 z");
  assert.equal((await context.renderLiveResults("P0300")).oe_number,undefined);
  assert.equal((await context.renderLiveResults("Ölfilter")).oe_number,undefined);
+});
+
+test("the actual results flow renders direct brake offers and can recover to a vehicle catalogue",async()=>{
+ const appFlow=app.slice(app.indexOf("async function showSharedResearch("),app.indexOf("async function renderSupabaseResults("));
+ const vehicle={make:"BMW",model:"5er",series:"E61",year:2008};
+ const url="https://www.atp-autoteile.de/de/product/4375365-brembo-2x-bremsscheibe-hinterachse-belueftet";
+ const panel={setAttribute(){},removeAttribute(){}};
+ const context={
+  $:()=>panel,ui,uiText,brakeCatalogueSources,merchantProductLink,comparisonUrl,
+  searchDetails:{axle:"rear"},literalSearch:false,catalogRequest:1,garageOfferActions:()=>({}),seriesMatches:()=>true,
+  window:{CarPartsDB:{searchLiveWeb:async()=>({status:"ok",products:[{url,sku:"09.9425.11"}]})}},
+  showManufacturerReferences(){},merchantNotice:()=>"",renderOfferComparison:(_,results)=>{
+   context.rendered=results;
+   return {offers:results.products||[],rows:[...(results.products||[]),...results.sources]};
+  }
+ };
+ runInNewContext(appFlow+"\nthis.showSharedResearch=showSharedResearch;",context);
+ const search=()=>context.showSharedResearch(vehicle,"Bremsscheiben","Bremsscheiben",1,Promise.resolve([]));
+ assert.equal((await search()).hasProducts,true);
+ assert.equal(context.rendered.products[0].url,url);
+ assert.equal(context.rendered.sources.length,0);
+ context.window.CarPartsDB.searchLiveWeb=async()=>{throw new Error("Offline");};
+ assert.equal((await search()).hasProducts,false);
+ assert.equal(context.rendered.sources[0].source_kind,"retailer_catalogue");
+ assert.match(context.rendered.sources[0].url,/atp-autoteile\.de\/de\/search\/mo-4759\//);
 });
